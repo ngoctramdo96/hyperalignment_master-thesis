@@ -1,0 +1,23 @@
+1. state of the art in MDD fMRI classification
+A Systematic Evaluation of Machine Learning–Based Biomarkers for Major Depressive Disorder
+Quantifying Deviations of Brain Structure and Function in Major Depressive Disorder Across Neuroimaging Modalities
+
+2. The concept of neural alignment
+Hyperalignment Modeling shared information encoded in idiosyncratic cortical topographies
+Hybrid hyperalignment- A single high-dimensional model of shared information embedded in cortical patterns of response and functional connectivity
+
+3. Alignment using resting state data
+Group-wise alignment of resting fMRI in space and time
+Are you thinking what I'm thinking- Synchronization of resting fMRI time-series across subjects
+
+4. Cognitive alignment
+On the cognitive alignment between humans and machines
+The Perceptual Primacy of Feeling: Affectless machine vision models robustly predict human visual arousal, valence, and aesthetics
+
+
+The final goal: to have a worling code that can align (neurally) fMRI data in resting state and task data. note: in task data it is very simple anyhow
+
+
+
+
+

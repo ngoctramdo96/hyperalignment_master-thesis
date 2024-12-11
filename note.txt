@@ -1,0 +1,1 @@
+to export all requirement packages, run: !pip freeze > requirements.txt
