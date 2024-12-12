@@ -1,6 +1,7 @@
 #%%
 
 import scipy as sp
+import numpy as np
 
 """
 Created on Tue Jul 11 22:42:56 2017
@@ -19,15 +20,24 @@ def normalizeData(pre_signal):
      norm_vector : 1 x Vertices norm for each time series
     """
 
-    if sp.any(sp.isnan(pre_signal)):
+    if np.any(np.isnan(pre_signal)):
         print('there are NaNs in the data matrix, synchronization\
 may not work')
 
-    pre_signal[sp.isnan(pre_signal)] = 0
-    mean_vector = sp.mean(pre_signal, axis=0, keepdims=True)
+    pre_signal[np.isnan(pre_signal)] = 0
+    mean_vector = np.mean(pre_signal, axis=0, keepdims=True)
     normed_signal = pre_signal - mean_vector
-    norm_vector = sp.linalg.norm(normed_signal, axis=0, keepdims=True)
+    
+    #Frobenius norm for each column (each voxel over time): same as Euclidean but for matrix 
+    norm_vector = np.linalg.norm(normed_signal, axis=0, keepdims=True)
+    
+    # replace 0 with small values to allow diviation 
     norm_vector[norm_vector == 0] = 1e-116
+    
+    #Normalization with Frobenius bring different effect than z-transform
+    #Frobenius normalization makes sure signal in each voxel over time has magnitude of 1 
+    #total energy/magnitude of each voxel is 1 (might be helpful in ML: balancing contribution of features)
+    #results - normed signal can be seen as relative signal of the current timepoint compared to overall signal of the current voxel
     normed_signal = normed_signal / norm_vector
 
     return normed_signal, mean_vector, norm_vector
