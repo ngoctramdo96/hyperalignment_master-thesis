@@ -1,1 +1,6 @@
 to export all requirement packages, run: !pip freeze > requirements.txt
+
+
+# Note for processing data 
+
+- there are still data from voxels lie outside of the brain, e.g. voxel at 2, 40, 50
