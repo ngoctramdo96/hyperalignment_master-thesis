@@ -10,7 +10,7 @@ data_dir = 'C:/Users/Ngoc Tram Do/Desktop/Neuro Master/WS24-25/alignment_rfmri/N
 
 #%%
 # DEFINE DATA AND LOAD META DATA
-sub = "1"
+sub = "7"
 sess = "24"
 run = "14"
 
@@ -112,7 +112,7 @@ TR = resting_path.header.get_zooms()[3]
 # return trieout frequency (wrapping rate around the circle), f component in the formula 
 # return magnitude and amplitude of f 
 
-test_voxel=timeseries_norm[:, 56000]
+test_voxel=timeseries_norm[:, 59000]
 fft_result = np.fft.fft(test_voxel)
 
 # gives the frequencies (f) in Hz (cycles per second) that the FFT will "try out"
@@ -129,3 +129,5 @@ plt.show()
 
 plt.plot(freq, fft_result.real, freq, fft_result.imag)
 plt.show()
+
+#%%
