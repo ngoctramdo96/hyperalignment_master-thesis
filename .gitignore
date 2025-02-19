@@ -3820,3 +3820,5 @@ natural-scenes-dataset/nsddata_timeseries/subj07/timeseries_session21_run11.nii.
 natural-scenes-dataset/nsddata_timeseries/subj07/timeseries_session21_run12.nii.gz
 natural-scenes-dataset/nsddata_timeseries/subj07/timeseries_session21_run13.nii.gz
 natural-scenes-dataset/nsddata_timeseries/subj07/timeseries_session21_run14.nii.gz
+test-func1pt8-MNI-cubic.nii.gz
+test-mean-func1pt8-MNI-cubic.nii.gz

@@ -10,12 +10,12 @@ data_dir = 'C:/Users/Ngoc Tram Do/Desktop/Neuro Master/WS24-25/alignment_rfmri/n
 
 #%%
 # DEFINE DATA AND LOAD META DATA
-sub = "7"
-sess = "24"
+sub = "01"
+sess = "21"
 run = "14"
 
 resting_path =nib.load(os.path.join(
-    data_dir, f"subject{sub}", f"timeseries_session{sess}_run{run}.nii.gz"
+    data_dir, f"subj{sub}", f"timeseries_session{sess}_run{run}.nii.gz"
     ))
 
 print(resting_path.shape)
