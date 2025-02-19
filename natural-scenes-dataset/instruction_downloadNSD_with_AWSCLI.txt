@@ -12,3 +12,9 @@ aws s3 cp s3://natural-scenes-dataset/nsddata/ppdata/subj05/ /path/to/local/dir/
 --include "anat/*" ^
 --include "func1pt8mm/*" ^
 --include "transforms/*"
+
+- pick files with name pattern
+aws s3 cp s3://your-bucket-name/path/to/files/ "C:\your\local\folder" --recursive --no-sign-request ^
+  --exclude "*" ^
+  --include "timeseries_session21_run0[2-9].nii.gz" ^
+  --include "timeseries_session21_run1[0-3].nii.gz"

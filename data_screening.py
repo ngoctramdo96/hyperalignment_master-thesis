@@ -6,7 +6,7 @@ import nibabel as nib
 from nilearn import plotting, image
 import os
 
-data_dir = 'C:/Users/Ngoc Tram Do/Desktop/Neuro Master/WS24-25/alignment_rfmri/NSD_restingstate'
+data_dir = 'C:/Users/Ngoc Tram Do/Desktop/Neuro Master/WS24-25/alignment_rfmri/natural-scenes-dataset/nsddata_timeseries'
 
 #%%
 # DEFINE DATA AND LOAD META DATA
@@ -29,7 +29,7 @@ slices = image.index_img(resting_path, np.arange(0, 8, 2))
 
 for slice in image.iter_img(slices):
     plotting.plot_img(image.index_img(resting_path
-, 4), display_mode="ortho")
+, slice), display_mode="ortho")
 
 #%% 
 # PLOT SOME TIMESERIES

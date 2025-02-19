@@ -9,16 +9,19 @@ from nsdcode.nsd_output import nsd_write_fs
 from nsdcode.utils import makeimagestack
 
 #%%
+### try on one Niftti file first, then see if it works well with ITK 
 subjix = 1
-base_path = os.path.join('/path', 'to', 'NSD')
+# base_path = os.path.join('/path', 'to', 'NSD')
+base_path = "C:/Users/Ngoc Tram Do/Desktop/Neuro Master/WS24-25/alignment_rfmri/natural-scenes-dataset"
 
 # initiate NSDmapdata
 nsd = NSDmapdata(base_path)
 
 nsd_dir = nsd_datalocation(base_path=base_path)
-nsd_betas = nsd_datalocation(base_path=base_path, dir0='betas')
+nsd_timeseries = nsd_datalocation(base_path=base_path, dir0='timeseries')
 
-sourcedata = f'{nsd_betas}/ppdata/subj{subjix:02d}/func1pt8mm/betas_fithrf_GLMdenoise_RR/R2_session01.nii.gz' 
+#%%
+sourcedata = f'{nsd_timeseries}/subj{subjix:02d}/timeseries_session21_run01.nii.gz' 
 sourcespace = 'func1pt8'
 targetspace = 'MNI'
 interpmethod = 'cubic'
@@ -31,4 +34,13 @@ targetdata=nsd.fit(
     badval=0,
     outputfile=f'test-{sourcespace}-{targetspace}-{interpmethod}.nii.gz')
 
-plt.imshow(makeimagestack(targetdata))
+# plt.imshow(makeimagestack(targetdata))
+
+#%%
+import nibabel as nib
+from nilearn import plotting, image
+target_data = nib.load("C:/Users/Ngoc Tram Do/Desktop/Neuro Master/WS24-25/alignment_rfmri/test-func1pt8-MNI-cubic.nii.gz")
+
+plotting.plot_img(image.index_img(target_data, slice), display_mode="ortho")
+
+#%%
