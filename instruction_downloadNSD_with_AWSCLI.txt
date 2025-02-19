@@ -1,0 +1,14 @@
+* Create account on AWS, just follow the instruction (bank account must be given but NSD data belongs to AWS Public Dataset Program, so no cost involved) 
+* Install AWS: https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html#getting-started-install-instructions (no need for configuration and setup credentials since data is public)
+* Browse data in AWS: https://s3.console.aws.amazon.com/s3/buckets/natural-scenes-dataset
+* Download data: pen your command line and start to download data. Some examples below: 
+
+- down only one file: 
+aws s3 cp s3://natural-scenes-dataset/nsddata/experiments/nsd/nsd_screencapture.mp4 /path/to/local/dir/ --no-sign-request
+
+- down a folder with all file in the subfolder (option to choose among the subfolders)
+aws s3 cp s3://natural-scenes-dataset/nsddata/ppdata/subj05/ /path/to/local/dir/ --recursive --no-sign-request ^
+--exclude "*" ^
+--include "anat/*" ^
+--include "func1pt8mm/*" ^
+--include "transforms/*"
