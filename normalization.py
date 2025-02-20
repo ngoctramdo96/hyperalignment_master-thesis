@@ -8,6 +8,7 @@ possible solution:
 
 """
 #%%
+# LOAD PACKAGES 
 import os
 import numpy as np
 import nibabel as nib
@@ -18,33 +19,39 @@ from nsdcode.nsd_output import nsd_write_fs
 from nsdcode.utils import makeimagestack
 
 #%%
-### try on one Niftti file first, then see if it works well with ITK 
-subjix = 1
-# base_path = os.path.join('/path', 'to', 'NSD')
-base_path = "C:/Users/Ngoc Tram Do/Desktop/Neuro Master/WS24-25/alignment_rfmri/natural-scenes-dataset"
+# DEFINE PATHS
+# base_path = "C:/Users/Ngoc Tram Do/Desktop/Neuro Master/WS24-25/alignment_rfmri/natural-scenes-dataset" # my laptop
+base_path = "C:/Users/Tram/Desktop/alignment_rfmri/hyperalignment_rfmri/natural-scenes-dataset" # my PC 
 
-# initiate NSDmapdata
+#%%
+# Initiate NSDmapdata
 nsd = NSDmapdata(base_path)
 nsd_dir = nsd_datalocation(base_path=base_path)
 nsd_timeseries = nsd_datalocation(base_path=base_path, dir0='timeseries')
 
 #%%
-# sourcedata = f'{nsd_timeseries}/subj{subjix:02d}/timeseries_session21_run02.nii.gz' 
-# sourcespace = 'func1pt8'
-# targetspace = 'MNI'
-# interpmethod = 'cubic'
-# targetdata=nsd.fit(
-#     subjix,
-#     sourcespace,
-#     targetspace,
-#     sourcedata,
-#     interptype=interpmethod,
-#     badval=0,
-#     outputfile=f'test-{sourcespace}-{targetspace}-{interpmethod}.nii.gz')
+# Run map from func1pt8 to MNI1mm
+subjects = [1,2]
+runs = [1,2]         #1 and 14 are resting state, the others are task 
+sess = 21
 
-# plt.imshow(makeimagestack(targetdata))
+for subj in subjects:
+    for run in runs:
+        sourcedata = f'{nsd_timeseries}/subj{subj:02d}/timeseries_session{sess}_run{run:02d}.nii.gz' 
+        sourcespace = 'func1pt8'
+        targetspace = 'MNI'
+        interpmethod = 'cubic'
+        nsd.fit(
+            subj,
+            sourcespace,
+            targetspace,
+            sourcedata,
+            interptype=interpmethod,
+            badval=0,
+            outputfile=f'{base_path}/nsddata_timeseries_normalized/subj{subj:02d}_timeseries_session{sess}_run{run:02d}-{sourcespace}-to-{targetspace}-{interpmethod}.nii.gz')
 
 #%%
+# try plotting some part of the large result file 
 # import nibabel as nib
 # from nilearn import plotting
 # target_data = nib.load("C:/Users/Ngoc Tram Do/Desktop/Neuro Master/WS24-25/alignment_rfmri/test-func1pt8-MNI-cubic.nii.gz")
@@ -59,15 +66,15 @@ nsd_timeseries = nsd_datalocation(base_path=base_path, dir0='timeseries')
 
 #%% 
 # Test the same transformation as in tutorial 
-sourcedata = f'{nsd_dir}/ppdata/subj{subjix:02d}/func1pt8mm/mean_session21.nii.gz' 
-sourcespace = 'func1pt8'
-targetspace = 'MNI'
-interpmethod = 'cubic'
-targetdata=nsd.fit(
-    subjix,
-    sourcespace,
-    targetspace,
-    sourcedata,
-    interptype=interpmethod,
-    badval=0,
-    outputfile=f'test-mean-{sourcespace}-{targetspace}-{interpmethod}.nii.gz')
+# sourcedata = f'{nsd_dir}/ppdata/subj{subj:02d}/func1pt8mm/mean_session21.nii.gz' 
+# sourcespace = 'func1pt8'
+# targetspace = 'MNI'
+# interpmethod = 'cubic'
+# targetdata=nsd.fit(
+#     subj,
+#     sourcespace,
+#     targetspace,
+#     sourcedata,
+#     interptype=interpmethod,
+#     badval=0,
+#     outputfile=f'test-mean-{sourcespace}-{targetspace}-{interpmethod}.nii.gz')
