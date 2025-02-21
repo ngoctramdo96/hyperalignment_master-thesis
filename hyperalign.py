@@ -18,6 +18,8 @@ import numpy as np
 import matplotlib.pyplot as plt 
 from hyperalign_func import * 
 import math 
+import csv
+import itertools
 
 base_path = os.getcwd()
 nds_MNInorm_dir = os.path.join(base_path, "natural-scenes-dataset", "nsddata_timeseries_MNInormalized")
@@ -34,6 +36,42 @@ subj = 1
 data = nib.load(
         os.path.join(nds_MNInorm_dir, f"subj{subj:02d}_timeseries_session{sess:02d}_run{run:02d}-func1pt8-to-MNI-cubic.nii.gz")
     )
+
+#%%
+# CREATE CONNECTIVITY MATRIX 
+# Note: to play with some fake data, refer to TEST3 in TEST AREA
+
+# Get voxel coodinates 
+voxel_list = list(itertools.product(range(data.shape[0]), range(data.shape[1]), range(data.shape[2])))  # [(0,0,0), (0,0,1), ..., (1,1,1)]
+num_vox = len(voxel_list)
+
+# Create a memory-mapped NumPy array to store the connectivity matrix 
+output_file = os.path.join(output_dir, f"subj{subj:02d}_timeseries_session{sess:02d}_run{run:02d}_connmat.npy")
+connmat = np.memmap(output_file, dtype=np.float64, mode='w+', shape=(num_vox, num_vox))
+
+for (i, (x1, y1, z1)), (j, (x2, y2, z2)) in itertools.combinations(enumerate(voxel_list), 2):
+    # Extract time series
+    ts1 = data[x1, y1, z1, :]   
+    ts2 = data[x2, y2, z2, :]
+    
+    # Compute Pearson correlation
+    correlation = np.corrcoef(ts1, ts2)[0, 1]  
+    
+    # Store in matrix
+    connmat[i, j] = correlation
+    connmat[j, i] = correlation  # Symmetric matrix
+    
+# Fix diagonal: Set self-correlation to 1
+np.fill_diagonal(connmat, 1)
+
+# export voxel mapping - run once for all subj
+with open(f'{output_dir}/voxel_mapping.csv', "w", newline="") as f:
+    writer = csv.writer(f)
+    writer.writerow(["Voxel_Index", "X", "Y", "Z"])  # Header
+    for idx, (x, y, z) in enumerate(voxel_list):
+        writer.writerow([idx, x, y, z])  # Write voxel index and coordinates
+
+print("Voxel mapping saved to 'voxel_mapping.csv'.")
 
 #%%
 ################################################
@@ -81,7 +119,10 @@ data = nib.load(
 
 #%%
 
-# TEST AREA 
+################################################
+################ TEST AREA #####################
+################################################
+
 
 # # TEST1: TEST FOR RESHAPE
 # array_4d = np.arange(24).reshape(2, 2, 2, 3)
@@ -117,3 +158,34 @@ data = nib.load(
 
 # # slicing along the x axis allow reshape the normalized data to its original 3D space
 # print(np.array_equal(voxel_indices, normalized_indices.reshape(voxel_indices.shape)))
+
+# # TEST3: Fake data to check the calcullation of connectivity matrix 
+# # Small example: 2x2x2 grid with 3 time points
+# data = np.array([
+#     [[[1, 2, 3], [2, 3, 4]],  # (0,0,0)  (0,0,1)
+#      [[3, 4, 5], [4, 5, 6]]], # (0,1,0)  (0,1,1)
+
+#     [[[5, 6, 7], [6, 7, 8]],  # (1,0,0)  (1,0,1)
+#      [[7, 8, 9], [8, 9, 10]]] # (1,1,0)  (1,1,1)
+# ])  # Shape: (2,2,2,3)
+
+# # Get voxel coodinates 
+# voxel_list = list(itertools.product(range(data.shape[0]), range(data.shape[1]), range(data.shape[2])))  # [(0,0,0), (0,0,1), ..., (1,1,1)]
+# num_vox = len(voxel_list)
+
+# # Create a memory-mapped NumPy array to store the connectivity matrix 
+# output_file = os.path.join(output_dir, f"test_timeseries_session{sess:02d}_run{run:02d}_connmat.npy")
+# connmat = np.memmap(output_file, dtype=np.float64, mode='w+', shape=(num_vox, num_vox))
+
+# for (i, (x1, y1, z1)), (j, (x2, y2, z2)) in itertools.combinations(enumerate(voxel_list), 2):
+#     ts1 = data[x1, y1, z1, :]  # Extract time series for voxel 1
+#     ts2 = data[x2, y2, z2, :]  # Extract time series for voxel 2
+    
+#     correlation = np.corrcoef(ts1, ts2)[0, 1]  # Compute Pearson correlation
+    
+#     # Store in matrix
+#     connmat[i, j] = correlation
+#     connmat[j, i] = correlation  # Symmetric matrix
+    
+# # Fix diagonal: Set self-correlation to 1
+# np.fill_diagonal(connmat, 1)
