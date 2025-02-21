@@ -6,17 +6,24 @@ import nibabel as nib
 from nilearn import plotting, image
 import os
 
-data_dir = 'C:/Users/Ngoc Tram Do/Desktop/Neuro Master/WS24-25/alignment_rfmri/natural-scenes-dataset/nsddata_timeseries'
+base_path = os.getcwd()
+data_dir = os.path.join(base_path, "natural-scenes-dataset", "nsddata_timeseries")
+norm_dir = os.path.join(base_path, "natural-scenes-dataset", "nsddata_timeseries_MNInormalized")
 
 #%%
 # DEFINE DATA AND LOAD META DATA
 sub = "01"
 sess = "21"
-run = "14"
+run = "01"
+
+# resting_path =nib.load(os.path.join(
+#     data_dir, f"subj{sub}", f"timeseries_session{sess}_run{run}.nii.gz"
+#     ))
 
 resting_path =nib.load(os.path.join(
-    data_dir, f"subj{sub}", f"timeseries_session{sess}_run{run}.nii.gz"
+    norm_dir, f"subj{sub}_timeseries_session{sess}_run{run}-func1pt8-to-MNI-cubic.nii.gz"
     ))
+
 
 print(resting_path.shape)
 print(resting_path.header.get_zooms())
@@ -25,17 +32,16 @@ print(resting_path.header.get_xyzt_units())
 
 #%%
 # PLOT SOME SLICES
+
 slices = image.index_img(resting_path, np.arange(0, 8, 2))
 
 for slice in image.iter_img(slices):
-    plotting.plot_img(image.index_img(resting_path
-, slice), display_mode="ortho")
+    plotting.plot_img(slice, display_mode="ortho")
 
 #%% 
 # PLOT SOME TIMESERIES
 resting_df = resting_path.get_fdata()
-
-for x in np.arange(20, 40, 1):
+for x in np.arange(50, 200, 1):
     voxel = resting_df[x, 30, 20, :]
     plt.plot(voxel)#, label=f"X={x}")
     plt.legend()
@@ -44,13 +50,13 @@ plt.show()
 for y in np.arange(0, 10, 1):
     voxel = resting_df[y, 35, 40, :]
     plt.plot(voxel)
-    plt.legend()
+    # plt.legend()
 plt.show()
 
 for z in np.arange(20, 40, 1):
     voxel = resting_df[35, 35, z, :]
     plt.plot(voxel)
-    plt.legend()
+    # plt.legend()
 plt.show()
 
 
@@ -73,6 +79,7 @@ std = timeseries.std(axis=0)
 std_safe = np.where(std == 0, 1, std) #deal with voxel with constant activity or no activity at all
 
 timeseries_norm = (timeseries - mean) / std_safe
+
 
 #TEST reshape
 # array_4d = np.arange(24).reshape(2, 2, 2, 3)
