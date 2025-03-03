@@ -56,3 +56,37 @@ for i in range(transposed_A.shape[0]):
 
 plt.tight_layout()
 plt.show()
+
+#%%
+from nilearn import datasets, image
+import matplotlib.pyplot as plt
+import nibabel as nib 
+import os 
+
+subj = "01"
+
+base_path = "D:/nsd_tram/natural-scenes-dataset"
+template_dir = os.path.join(base_path, "nsddata", "templates")
+output_dir = os.path.join(base_path, "output")
+timeseries_dir = os.path.join(base_path, "nsddata_timeseries", "ppdata", f'subj{subj}')
+
+
+# Load the MNI152 template
+mni_image_5mm = datasets.load_mni152_template(resolution=5)
+mni_image_1mm = nib.load(os.path.join(template_dir, "MNI152_T1_1mm.nii.gz"))
+func = nib.load(os.path.join(timeseries_dir, "func1mm", "timeseries", "timeseries_session21_run01.nii.gz"))
+
+nib.save(mni_image_5mm, 'output_image.nii.gz')
+# Print basic information
+print(mni_image_5mm.affine)
+print(mni_image_1mm.affine)
+print(func.affine)
+
+
+plt.imshow(mni_image_1mm.get_fdata()[:, :, 20])
+plt.imshow(mni_image_5mm.get_fdata()[:, :, 20])
+plt.imshow(func.get_fdata()[:, :, 20, 30])
+
+#%%
+
+x = image.resample_to_img(mni_image_1mm, mni_image_5mm, interpolation="linear")

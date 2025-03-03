@@ -9,17 +9,21 @@ import os
 base_path = os.getcwd()
 data_dir = os.path.join(base_path, "natural-scenes-dataset", "nsddata_timeseries")
 norm_dir = os.path.join(base_path, "natural-scenes-dataset", "nsddata_timeseries_MNInormalized")
+transform_dir = os.path.join(base_path, "natural-scenes-dataset", "nsddata", "ppdata")
 
 #%%
-# DEFINE DATA AND LOAD META DATA
+# DEFINE DATA
 sub = "01"
 sess = "21"
 run = "01"
+transform_dir = os.path.join(base_path, "natural-scenes-dataset", "nsddata", "ppdata", f'subj{sub}', "transforms")
 
 # resting_path =nib.load(os.path.join(
 #     data_dir, f"subj{sub}", f"timeseries_session{sess}_run{run}.nii.gz"
 #     ))
 
+#%%
+# LOAD DATA
 resting_path =nib.load(os.path.join(
     norm_dir, f"subj{sub}_timeseries_session{sess}_run{run}-func1pt8-to-MNI-cubic.nii.gz"
     ))
@@ -138,3 +142,18 @@ plt.plot(freq, fft_result.real, freq, fft_result.imag)
 plt.show()
 
 #%%
+# Screen tranformation files 
+data =nib.load(os.path.join(
+    transform_dir, "func1pt8-to-MNI.nii.gz"
+    ))
+
+
+print(data.shape)
+print(data.header.get_zooms())
+print(data.header)
+print(data.affine)
+
+#%%
+## TEST AREA ##
+import numpy as np
+affine = np.diag([1]*3 + [1])

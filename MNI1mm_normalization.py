@@ -1,13 +1,4 @@
 #%%
-"""
-PROBLEM FOUND 
-one run contain too many timepoint, normalize results in extreme large file 
-possible solution:
-* map only the mean 
-* then use the mean to map the rest
-
-"""
-#%%
 # LOAD PACKAGES 
 import os
 import numpy as np
@@ -19,26 +10,23 @@ from nsdcode.nsd_output import nsd_write_fs
 from nsdcode.utils import makeimagestack
 
 #%%
-# DEFINE PATHS
-# base_path = "C:/Users/Ngoc Tram Do/Desktop/Neuro Master/WS24-25/alignment_rfmri/natural-scenes-dataset" # my laptop
-base_path = "C:/Users/Tram/Desktop/alignment_rfmri/hyperalignment_rfmri/natural-scenes-dataset" # my PC 
-
-#%%
 # Initiate NSDmapdata
+base_path = "D:/nsd_tram/natural-scenes-dataset"
+
 nsd = NSDmapdata(base_path)
 nsd_dir = nsd_datalocation(base_path=base_path)
 nsd_timeseries = nsd_datalocation(base_path=base_path, dir0='timeseries')
 
 #%%
-# Run map from func1pt8 to MNI1mm
+# Run map from func1mm to MNI1mm
 subjects = [1,2]
 runs = [1,2]         #1 and 14 are resting state, the others are task 
 sess = 21
 
 for subj in subjects:
     for run in runs:
-        sourcedata = f'{nsd_timeseries}/subj{subj:02d}/timeseries_session{sess}_run{run:02d}.nii.gz' 
-        sourcespace = 'func1pt8'
+        sourcedata = f'{nsd_timeseries}/ppdata/subj{subj:02d}/func1mm/timeseries/timeseries_session{sess}_run{run:02d}.nii.gz' 
+        sourcespace = 'func1pt0'
         targetspace = 'MNI'
         interpmethod = 'cubic'
         nsd.fit(
@@ -48,7 +36,7 @@ for subj in subjects:
             sourcedata,
             interptype=interpmethod,
             badval=0,
-            outputfile=f'{base_path}/nsddata_timeseries_normalized/subj{subj:02d}_timeseries_session{sess}_run{run:02d}-{sourcespace}-to-{targetspace}-{interpmethod}.nii.gz')
+            outputfile=f'{base_path}/nsddata_timeseries_MNInormalized/subj{subj:02d}_timeseries_session{sess}_run{run:02d}-{sourcespace}-to-{targetspace}-{interpmethod}.nii.gz')
 
 #%%
 # try plotting some part of the large result file 
