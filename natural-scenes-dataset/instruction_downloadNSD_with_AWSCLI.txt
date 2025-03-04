@@ -1,7 +1,7 @@
 * Create account on AWS, just follow the instruction (bank account must be given but NSD data belongs to AWS Public Dataset Program, so no cost involved) 
 * Install AWS: https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html#getting-started-install-instructions (no need for configuration and setup credentials since data is public)
 * Browse data in AWS: https://s3.console.aws.amazon.com/s3/buckets/natural-scenes-dataset
-* Download data: pen your command line and start to download data. Some examples below: 
+* Download data: open your command line and start to download data. Some examples below: 
 
 - down only one file: 
 aws s3 cp s3://natural-scenes-dataset/nsddata/experiments/nsd/nsd_screencapture.mp4 /path/to/local/dir/ --no-sign-request
@@ -18,3 +18,14 @@ aws s3 cp s3://your-bucket-name/path/to/files/ "C:\your\local\folder" --recursiv
   --exclude "*" ^
   --include "timeseries_session21_run0[2-9].nii.gz" ^
   --include "timeseries_session21_run1[0-3].nii.gz"
+
+
+
+------
+aws s3 cp s3://natural-scenes-dataset/nsddata/ppdata/subj07/func1mm/ "C:\Users\Tram\Desktop\hyperalignment_rfmri\natural-scenes-dataset\nsddata\ppdata\subj07\func1mm" --recursive --no-sign-request
+
+
+aws s3 cp s3://natural-scenes-dataset/nsddata_timeseries/ppdata/subj07/func1mm/timeseries/ "D:\nsd_tram\nsddata_timeseries\ppdata\subj07\func1mm\timeseries" --recursive --no-sign-request ^
+  --exclude "*" ^
+  --include "timeseries_session21_run0[1-9].nii.gz" ^
+  --include "timeseries_session21_run1[0-4].nii.gz"

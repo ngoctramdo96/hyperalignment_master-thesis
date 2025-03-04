@@ -11,16 +11,17 @@ then need to map normalized back to 4D
 
 #%%
 # LOAD PACKAGES and DEFINE PATH
+%matplotlib inline
 import nibabel as nib
 from nilearn import plotting, image
 import os
 import numpy as np
-import matplotlib.pyplot as plt 
+import matplotlib.pyplot as plt
 # from hyperalign_func import * 
-import math 
-import csv
 import itertools
 import pandas as pd 
+import hypertools as hyp 
+from mpl_toolkits.mplot3d import Axes3D
 
 base_path = "D:/nsd_tram/natural-scenes-dataset"
 nds_MNInorm_dir = os.path.join(base_path, "nsddata_timeseries_MNInormalized")
@@ -30,7 +31,7 @@ os.makedirs(output_dir, exist_ok=True)
 
 #%%
 # Functions
-def voxel_tracking(img, coordinate):
+def voxel_tracking(img, input, type="coord_to_num"):
     """_summary_
 
     Args:
@@ -41,32 +42,37 @@ def voxel_tracking(img, coordinate):
         _type_: _description_
     """
     voxel_coord = np.array(list(itertools.product(range(img.shape[0]), 
-                                                    range(img.shape[1]), 
-                                                    range(img.shape[2])))) # [(0,0,0), (0,0,1), ..., (1,1,1)]
-    voxel_number = np.where(np.all(voxel_coord == coordinate, axis=1))[0]
+                                                range(img.shape[1]), 
+                                                range(img.shape[2])))) # [(0,0,0), (0,0,1), ..., (1,1,1)]
     
-    return voxel_number
+    if type == "coord_to_num":
+        result = np.where(np.all(voxel_coord == input, axis=1))[0]
+    elif type == "num_to_coord":
+        result = voxel_coord[input]
+        
+    return result 
     
-def extract_local_img(img, source_voxel_coor, sl_radius):
+def extract_local_img(img, center_voxel_coord, sl_radius):
     """
     Extracts a local region from a 3D image array around a given voxel coordinate.
 
     Args:
         img (Nifti): 4D image array.
-        source_voxel_coor (np.ndarray): (x, y, z) coordinate of the voxel.
+        center_voxel_coord (np.ndarray): (x, y, z) coordinate of the voxel.
         sl_radius (int): Radius defining the neighborhood to extract.
 
     Returns:
         np.ndarray: Extracted local image region.
     """
-    source_voxel_coor = np.array(source_voxel_coor)  # Ensure it's an array
+    center_voxel_coord = np.array(center_voxel_coord)  # Ensure it's an array
     
     # Compute markers (boundaries for slicing)
-    marker_neg = np.maximum(source_voxel_coor - sl_radius, 0)
-    marker_pos = np.minimum(source_voxel_coor + sl_radius, img.shape[:-1])+1
+    marker_neg = np.maximum(center_voxel_coord - sl_radius, 0)
+    marker_pos = np.minimum(center_voxel_coord + sl_radius, img.shape[:-1])+1
     
     # Extract the local region
-    local_img_array = img[marker_neg[0]:marker_pos[0], marker_neg[1]:marker_pos[1], marker_neg[2]:marker_pos[2], :]
+    slicer = tuple(slice(start, stop) for start, stop in zip(marker_neg, marker_pos))
+    local_img_array = img.slicer[slicer].get_fdata()
     local_img_flattened = local_img_array.reshape(-1, local_img_array.shape[-1])
     
     # Extract voxel numbers 
@@ -78,7 +84,7 @@ def extract_local_img(img, source_voxel_coor, sl_radius):
     
     voxel_numbers = []
     for coord in voxel_coordinates:
-        voxel_numbers.append(f'v{voxel_tracking(img, coord)[0]}')
+        voxel_numbers.append(f'v{voxel_tracking(img, coord, type="coord_to_num")[0]}')
         
     local_img_df = pd.DataFrame(data=local_img_flattened.T, columns=voxel_numbers)
     
@@ -87,7 +93,6 @@ def extract_local_img(img, source_voxel_coor, sl_radius):
 def cal_connectivity_mat(img_df):
     conn_mat = np.corrcoef(img_df.T)
     conn_df = pd.DataFrame(conn_mat, index=img_df.columns, columns=img_df.columns)
-
     return conn_df
 
 #TEST: 
@@ -99,35 +104,119 @@ def cal_connectivity_mat(img_df):
 # conn_df = cal_connectivity_mat(result)
     
 #%%
-def hyperalignment(source_img, target_img, mode = "cha", sl_radius = 1):
+def hyperalignment(img_list, mode = "cha", searchlight=True, sl_radius = 1, test=True):
 
     """
-    image: 4D Nifti image 
+    image: 4D Nifti images, all same shape 
     mode: only develope for connectivity hyperalignment for now ("cha")
     sl_radius: seach light radius, only build case for search light hyperalignment for now 
     """
-    # check if source and taget image have the same shape: 
-    if source_img.shape != target_img.shape: 
-        raise ValueError(f"Shape mismatch: source_img has shape {source_img.shape}, but target_img has shape {target_img.shape}")
+
+    voxel_coord = np.array(list(itertools.product(range(img_list[0].shape[0]), 
+                                                range(img_list[0].shape[1]), 
+                                                range(img_list[0].shape[2])
+                                                )
+                                )
+                           )
     
-    if mode == "cha": # FIX ME 
-        for voxel in all voxel:
-            
-        # build local connectivity matrix
+    if test == True:
+        fr = 20 
+        to = 21
+        voxel_coord = np.array(list(itertools.product(range(fr, to), 
+                                            range(fr, to), 
+                                            range(fr, to)
+                                            )
+                                    )
+                               )
         
-
-
+    if searchlight == True: 
+        for center_voxel in voxel_coord:
+            unaligned_df = []
+            
+            # extract local image
+            for img in img_list: 
+                local_img = extract_local_img(img, center_voxel, sl_radius)
+            
+                # build local connectivity matrix
+                if mode == "cha":
+                    conn_df = cal_connectivity_mat(local_img)
+                    unaligned_df.append(conn_df)
+                
+            # local alignment
+            #FIX ME: use from nltools.stats import align so that it return the transformation matrix as well or PYMVPA 
+            # check if it implement iteration as well 
+            aligned_arrays = hyp.align(unaligned_df)
+            
+            # reform to df and add voxel info
+            voxel_info = unaligned_df[0].columns
+            aligned_df = []
+            for array in aligned_arrays:
+                aligned_df.append(pd.DataFrame(array, index=voxel_info, columns=voxel_info))
+                
+            
+            if test==True:
+                #visualize unaligned data 
+                fig, axes = plt.subplots(int(len(unaligned_df)/3)+1, 3, figsize=(15, 5))
+                
+                for i, input in enumerate(unaligned_df):
+                    plot = axes[i].imshow(input.values, cmap="autumn")
+                
+                fig.colorbar(plot, ax=axes, orientation='horizontal', fraction=0.02, pad=0.1)
+                plt.show()
+                
+                # visualize aligned data 
+                fig, axes = plt.subplots(int(len(aligned_df)/3)+1, 3, figsize=(15, 5))
+                
+                for i, input in enumerate(aligned_df):
+                    plot = axes[i].imshow(input, cmap="autumn")
+                
+                fig.colorbar(plot, ax=axes, orientation='horizontal', fraction=0.02, pad=0.1)
+                plt.show()
+                
+                # visualize (implicitly lower the dimension)
+                fig = plt.figure(figsize=(10, 8))
+                ax1 = fig.add_subplot(121, projection='3d')
+                ax2 = fig.add_subplot(122, projection='3d')
+                
+                num_tp = 10
+                # num_tp = len(unaligned_df[0]) #all
+                unaligned_sample = [data.iloc[:num_tp, :].values for data in unaligned_df]
+                aligned_sample = [data.iloc[:num_tp, :].values for data in aligned_df]
+                
+                hyp.plot(unaligned_sample, ax = ax1)
+                hyp.plot(aligned_sample, ax = ax2)
+                
+                plt.show()
+                        
+                        
+    return aligned_df, unaligned_df 
+                
 #%%
 # LOAD DATA
 res = 5 
 sess = 21
 run = 1
-subj = 1 
+source_subj = 1
+target_subj = 2 
 
-data = nib.load(
-        os.path.join(nds_MNInorm_dir, f"subj{subj:02d}_timeseries_session{sess:02d}_run{run:02d}-MNI{res}mm-masked.nii.gz")
+img1 = nib.load(
+        os.path.join(nds_MNInorm_dir, f"subj{source_subj:02d}_timeseries_session{sess:02d}_run{run:02d}-MNI{res}mm-masked.nii.gz")
     )
 
+img2 = nib.load(
+        os.path.join(nds_MNInorm_dir, f"subj{target_subj:02d}_timeseries_session{sess:02d}_run{run:02d}-MNI{res}mm-masked.nii.gz")
+    )
+
+#%%
+aligned_df, unaligned_df = hyperalignment([img1, img2], mode="cha", searchlight=True, sl_radius = 1, test=True)
+
+
+#%%
+# ICS before and after hyperalignment
+# from nltools.stats import isc
+# stats_phase = isc(sub_rois, method='phase_randomize', n_bootstraps=5000, return_bootstraps=True)
+
+# print(f"ISC: {stats_phase['isc']:.02}, p = {stats_phase['p']:.03}")
 
 #%%
 ################################################
