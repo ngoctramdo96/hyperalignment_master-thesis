@@ -7,6 +7,10 @@ for sanity check of normalization:
 
 normalize 1 subject, then warp mean image to MNI, open MNI, mean and normalized 
 then need to map normalized back to 4D
+
+note: align from nltools: 
+dict_keys(['transformed', 'common_model', 'transformation_matrix', 'disparity', 'scale', 'isc'])
+
 """
 
 #%%
@@ -20,8 +24,7 @@ import matplotlib.pyplot as plt
 # from hyperalign_func import * 
 import itertools
 import pandas as pd 
-import hypertools as hyp 
-from mpl_toolkits.mplot3d import Axes3D
+from nltools.stats import align
 
 base_path = "D:/nsd_tram/natural-scenes-dataset"
 nds_MNInorm_dir = os.path.join(base_path, "nsddata_timeseries_MNInormalized")
@@ -92,8 +95,8 @@ def extract_local_img(img, center_voxel_coord, sl_radius):
 
 def cal_connectivity_mat(img_df):
     conn_mat = np.corrcoef(img_df.T)
-    conn_df = pd.DataFrame(conn_mat, index=img_df.columns, columns=img_df.columns)
-    return conn_df
+    voxel_numbers = img_df.columns
+    return conn_mat, voxel_numbers
 
 #TEST: 
 # img = np.arange(125).reshape(5, 5, 5, 1)
@@ -131,7 +134,7 @@ def hyperalignment(img_list, mode = "cha", searchlight=True, sl_radius = 1, test
         
     if searchlight == True: 
         for center_voxel in voxel_coord:
-            unaligned_df = []
+            unaligned_arrays = []
             
             # extract local image
             for img in img_list: 
@@ -139,19 +142,23 @@ def hyperalignment(img_list, mode = "cha", searchlight=True, sl_radius = 1, test
             
                 # build local connectivity matrix
                 if mode == "cha":
-                    conn_df = cal_connectivity_mat(local_img)
-                    unaligned_df.append(conn_df)
+                    conn_mat, voxel_numbers = cal_connectivity_mat(local_img)
+                    unaligned_arrays.append(conn_mat)
                 
             # local alignment
-            #FIX ME: use from nltools.stats import align so that it return the transformation matrix as well or PYMVPA 
             # check if it implement iteration as well 
-            aligned_arrays = hyp.align(unaligned_df)
+            # FIX ME 
+            aligned_outputs = align(unaligned_arrays, method='procrustes')
+            aligned_arrays = aligned_outputs['transformed']
             
             # reform to df and add voxel info
-            voxel_info = unaligned_df[0].columns
             aligned_df = []
             for array in aligned_arrays:
-                aligned_df.append(pd.DataFrame(array, index=voxel_info, columns=voxel_info))
+                aligned_df.append(pd.DataFrame(array, index=voxel_numbers, columns=voxel_numbers))
+            
+            unaligned_df = []
+            for array in unaligned_arrays:
+                unaligned_df.append(pd.DataFrame(array, index=voxel_numbers, columns=voxel_numbers))
                 
             
             if test==True:
@@ -174,22 +181,22 @@ def hyperalignment(img_list, mode = "cha", searchlight=True, sl_radius = 1, test
                 plt.show()
                 
                 # visualize (implicitly lower the dimension)
-                fig = plt.figure(figsize=(10, 8))
-                ax1 = fig.add_subplot(121, projection='3d')
-                ax2 = fig.add_subplot(122, projection='3d')
+                # fig = plt.figure(figsize=(10, 8))
+                # ax1 = fig.add_subplot(121, projection='3d')
+                # ax2 = fig.add_subplot(122, projection='3d')
                 
-                num_tp = 10
-                # num_tp = len(unaligned_df[0]) #all
-                unaligned_sample = [data.iloc[:num_tp, :].values for data in unaligned_df]
-                aligned_sample = [data.iloc[:num_tp, :].values for data in aligned_df]
+                # num_tp = 10
+                # # num_tp = len(unaligned_df[0]) #all
+                # unaligned_sample = [data.iloc[:num_tp, :].values for data in unaligned_df]
+                # aligned_sample = [data.iloc[:num_tp, :].values for data in aligned_df]
                 
-                hyp.plot(unaligned_sample, ax = ax1)
-                hyp.plot(aligned_sample, ax = ax2)
+                # hyp.plot(unaligned_sample, ax = ax1)
+                # hyp.plot(aligned_sample, ax = ax2)
                 
                 plt.show()
                         
                         
-    return aligned_df, unaligned_df 
+    return aligned_outputs, aligned_df, unaligned_df 
                 
 #%%
 # LOAD DATA
@@ -208,8 +215,11 @@ img2 = nib.load(
     )
 
 #%%
-aligned_df, unaligned_df = hyperalignment([img1, img2], mode="cha", searchlight=True, sl_radius = 1, test=True)
+aligned_output, aligned_df, unaligned_df = hyperalignment([img1, img2], mode="cha", searchlight=True, sl_radius = 1, test=True)
 
+# calculate isc before alignment? 
+# what is scale 
+# how is disparity calculated 
 
 #%%
 # ICS before and after hyperalignment
