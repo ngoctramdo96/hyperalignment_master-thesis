@@ -32,29 +32,7 @@ nds_MNInorm_dir = os.path.join(base_path, "nsddata_timeseries_MNInormalized")
 output_dir = os.path.join(base_path, "output")
 os.makedirs(output_dir, exist_ok=True)
 
-#%%
-# Functions
-def voxel_tracking(img, input, type="coord_to_num"):
-    """_summary_
-
-    Args:
-        img (_type_): _description_
-        coordinate (tuple): _description_
-
-    Returns:
-        _type_: _description_
-    """
-    voxel_coord = np.array(list(itertools.product(range(img.shape[0]), 
-                                                range(img.shape[1]), 
-                                                range(img.shape[2])))) # [(0,0,0), (0,0,1), ..., (1,1,1)]
-    
-    if type == "coord_to_num":
-        result = np.where(np.all(voxel_coord == input, axis=1))[0]
-    elif type == "num_to_coord":
-        result = voxel_coord[input]
-        
-    return result 
-    
+#%%    
 def extract_local_img(img, center_voxel_coord, sl_radius):
     """
     Extracts a local region from a 3D image array around a given voxel coordinate.
@@ -85,18 +63,20 @@ def extract_local_img(img, center_voxel_coord, sl_radius):
                                     )
                   )
     
-    voxel_numbers = []
-    for coord in voxel_coordinates:
-        voxel_numbers.append(f'v{voxel_tracking(img, coord, type="coord_to_num")[0]}')
+    # voxel_numbers = []
+    # for coord in voxel_coordinates:
+    #     voxel_numbers.append(f'v{voxel_tracking(img, coord, type="coord_to_num")[0]}')
         
-    local_img_df = pd.DataFrame(data=local_img_flattened.T, columns=voxel_numbers)
+    local_img_df = pd.DataFrame(data=local_img_flattened.T, columns=voxel_coordinates)
+
+
     
     return local_img_df
 
 def cal_connectivity_mat(img_df):
     conn_mat = np.corrcoef(img_df.T)
-    voxel_numbers = img_df.columns
-    return conn_mat, voxel_numbers
+    voxel_coords = img_df.columns
+    return conn_mat, voxel_coords
 
 #TEST: 
 # img = np.arange(125).reshape(5, 5, 5, 1)
@@ -132,7 +112,13 @@ def hyperalignment(img_list, mode = "cha", searchlight=True, sl_radius = 1, test
                                     )
                                )
         
-    if searchlight == True: 
+    if searchlight == True:
+        # Initialize dictionary of transformation matrices for each subject
+        # Matrix size based on flattened image dimensions (excluding time dimension)
+        spatial_dims = np.prod(img_list[0].shape[:-1])  # multiply x*y*z dimensions
+        whole_brain_trans_matrices = {i: np.zeros((spatial_dims, spatial_dims)) 
+                                    for i in range(len(img_list))}
+        
         for center_voxel in voxel_coord:
             unaligned_arrays = []
             
@@ -142,27 +128,37 @@ def hyperalignment(img_list, mode = "cha", searchlight=True, sl_radius = 1, test
             
                 # build local connectivity matrix
                 if mode == "cha":
-                    conn_mat, voxel_numbers = cal_connectivity_mat(local_img)
+                    conn_mat, voxel_coords = cal_connectivity_mat(local_img)
                     unaligned_arrays.append(conn_mat)
                 
             # local alignment
-            # check if it implement iteration as well 
-            # FIX ME 
             aligned_outputs = align(unaligned_arrays, method='procrustes')
-            aligned_arrays = aligned_outputs['transformed']
+            transform_matrices = aligned_outputs['transformation_matrix']
             
-            # reform to df and add voxel info
-            aligned_df = []
-            for array in aligned_arrays:
-                aligned_df.append(pd.DataFrame(array, index=voxel_numbers, columns=voxel_numbers))
+            # # For each subject's transformation matrix
+            # for subj_idx, transform_matrix in enumerate(transform_matrices):
+            #     # Get the voxel indices from voxel_coords
+            #     for i, coord in enumerate(voxel_coords):
+            #         for j, coord2 in enumerate(voxel_coords):
+            #             # Convert local coordinates to global brain coordinates
+            #             global_i = coord[0] * img_list[0].shape[1] * img_list[0].shape[2] + coord[1] * img_list[0].shape[2] + coord[2]
+            #             global_j = coord2[0] * img_list[0].shape[1] * img_list[0].shape[2] + coord2[1] * img_list[0].shape[2] + coord2[2]
+                        
+            #             # Add transformation value to subject's whole brain transformation matrix
+            #             whole_brain_trans[subj_idx][global_i, global_j] += transform_matrix[i, j]
             
-            unaligned_df = []
-            for array in unaligned_arrays:
-                unaligned_df.append(pd.DataFrame(array, index=voxel_numbers, columns=voxel_numbers))
-                
             
             if test==True:
+                aligned_arrays = aligned_outputs['transformed']
+                aligned_df = []
+                for array in aligned_arrays:
+                    aligned_df.append(pd.DataFrame(array, index=voxel_coords, columns=voxel_coords))
+
+                unaligned_df = []
+                for array in unaligned_arrays:
+                    unaligned_df.append(pd.DataFrame(array, index=voxel_coords, columns=voxel_coords))
                 #visualize unaligned data 
+                
                 fig, axes = plt.subplots(int(len(unaligned_df)/3)+1, 3, figsize=(15, 5))
                 
                 for i, input in enumerate(unaligned_df):
@@ -196,7 +192,7 @@ def hyperalignment(img_list, mode = "cha", searchlight=True, sl_radius = 1, test
                 plt.show()
                         
                         
-    return aligned_outputs, aligned_df, unaligned_df 
+    return aligned_outputs, unaligned_df 
                 
 #%%
 # LOAD DATA
