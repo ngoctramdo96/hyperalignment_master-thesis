@@ -1,0 +1,281 @@
+
+#%%
+from hyperalign_procrustes import procrustes_hyperalign, calculate_mean_ISC, procrustes_hyperalign_multiple
+from hyperalign_visualization import plot_aligned_signals, plot_aligned_matrices
+import numpy as np
+import matplotlib.pyplot as plt
+
+#%%
+# HYPERALIGNMENT TESTING - 2 TASK DATA
+
+# Create synthetic test data
+np.random.seed(42)  # For reproducibility
+
+# Number of timepoints and voxels
+n_timepoints = 100
+n_voxels = 50
+
+# Create underlying patterns
+t = np.linspace(0, 4*np.pi, n_timepoints)
+pattern1 = np.sin(t)[:, np.newaxis]
+pattern2 = np.cos(t)[:, np.newaxis]
+
+# Create subject 1 data with two clear patterns
+data1 = np.hstack([
+    pattern1 * np.random.uniform(0.5, 1.5, (1, 25)),  # First half responds like pattern 1
+    pattern2 * np.random.uniform(0.5, 1.5, (1, 25))   # Second half responds like pattern 2
+])
+
+# Create rotation matrix
+theta = np.pi/2  # 90 degree rotation instead of 45
+scale = 2.0  # Scale up subject 2's data
+shift = 1.0  # Add a constant shift
+
+rotation = np.array([[np.cos(theta), -np.sin(theta)],
+                    [np.sin(theta), np.cos(theta)]])
+
+# Create subject 2 data by rotating subject 1's patterns and adding noise
+patterns = np.hstack([pattern1, pattern2])  # Combine patterns
+rotated_patterns = patterns @ rotation   # Apply rotation to patterns
+
+base_data2 = np.hstack([
+    rotated_patterns[:, 0:1] * np.random.uniform(0.5, 1.5, (1, 25)),  # First rotated pattern
+    rotated_patterns[:, 1:2] * np.random.uniform(0.5, 1.5, (1, 25))   # Second rotated pattern
+])
+
+# Apply scale and shift transformations
+base_data2 = scale * base_data2 + shift
+
+noise = np.random.normal(0, 0.2, base_data2.shape)
+data2 = base_data2 + noise
+
+# Run hyperalignment
+result = procrustes_hyperalign(data1, data2, method="RHA", normalize_method="euclidean")
+
+# Print alignment metrics
+print("Initial disparity:", result['initial_disparity'])
+print("Final disparity:", result['final_disparity'])
+print("Initial ISC:", result['initial_isc'])
+print("Final ISC:", result['final_isc'])
+
+# Plot results
+plot_aligned_signals(result['normalized_data_list'], result['aligned_data_list'], n_voxels=3)
+plot_aligned_matrices(result['normalized_data_list'], result['aligned_data_list'], n_voxels=50)
+
+#%%
+
+
+#%%
+# HYPERALIGNMENT TESTING - 2 CONNECTIVITY MATRICES
+# Create two simple connectivity matrices that are rotated 90 degrees relative to each other
+n = 10  # Size of matrices
+t = np.linspace(0, 2*np.pi, n)
+x, y = np.meshgrid(t, t)
+
+# Create first connectivity matrix with a diagonal pattern
+conn1 = np.sin(x - y) 
+conn1 = (conn1 + 1) / 2  # Normalize to 0-1 range
+np.fill_diagonal(conn1, 1)  # Set diagonal to 1
+
+# Create second connectivity matrix rotated 90 degrees
+conn2 = np.cos(x - y)  # sin(x + 90°) = cos(x)
+conn2 = (conn2 + 1) / 2  # Normalize to 0-1 range
+np.fill_diagonal(conn2, 1)  # Set diagonal to 1
+
+# Run hyperalignment on these matrices
+result = procrustes_hyperalign(conn1, conn2, method="RHA", normalize_method="euclidean") #set RHA to skip con_matt calculation
+
+print("\nSimple Rotated Matrices Hyperalignment Results:")
+print("Initial disparity:", result['initial_disparity'])
+print("Final disparity:", result['final_disparity'])
+print("Initial ISC:", result['initial_isc'])
+print("Final ISC:", result['final_isc'])
+
+# Plot aligned results
+plot_aligned_matrices(result['normalized_data_list'], result['aligned_data_list'], n_voxels=n)
+
+#%%
+# Try apply tranformation matrix from resting to task data
+
+# Create synthetic test data
+
+# Number of timepoints and voxels
+n_timepoints = 100
+n_voxels = 50
+
+# Create underlying patterns
+t = np.linspace(0, 4*np.pi, n_timepoints)
+pattern1 = np.sin(t)[:, np.newaxis]
+pattern2 = np.cos(t)[:, np.newaxis]
+
+# Create subject 1 data with two clear patterns
+data1 = np.hstack([
+    pattern1 * np.random.uniform(0.5, 1.5, (1, 25)),  # First half responds like pattern 1
+    pattern2 * np.random.uniform(0.5, 1.5, (1, 25))   # Second half responds like pattern 2
+])
+
+# Create rotation matrix
+theta = np.pi/2  # 90 degree rotation instead of 45
+scale = 2.0  # Scale up subject 2's data
+shift = 1.0  # Add a constant shift
+
+rotation = np.array([[np.cos(theta), -np.sin(theta)],
+                    [np.sin(theta), np.cos(theta)]])
+
+# Create subject 2 data by rotating subject 1's patterns and adding noise
+patterns = np.hstack([pattern1, pattern2])  # Combine patterns
+rotated_patterns = patterns @ rotation   # Apply rotation to patterns
+
+base_data2 = np.hstack([
+    rotated_patterns[:, 0:1] * np.random.uniform(0.5, 1.5, (1, 25)),  # First rotated pattern
+    rotated_patterns[:, 1:2] * np.random.uniform(0.5, 1.5, (1, 25))   # Second rotated pattern
+])
+
+# Apply scale and shift transformations
+base_data2 = scale * base_data2 + shift
+
+noise = np.random.normal(0, 0.2, base_data2.shape)
+data2 = base_data2 + noise
+
+# Run hyperalignment 
+# Fake data so it's not really replicate the resting state data. 
+# The input from CHA should actually be resting state data and not connectivity from task data
+
+result_task = procrustes_hyperalign(data1, data2, method="RHA", normalize_method="euclidean")
+result_rest = procrustes_hyperalign(data1, data2, method="CHA", normalize_method="euclidean")
+
+# Apply transformation matrix from resting to task data
+data1_target = result_task['normalized_data_list'][0]
+
+data2_untransformed = result_task['normalized_data_list'][1]
+data2_transformed_rest = data2_untransformed @ result_rest['transformation_matrices'][1]
+data2_transformed_task = result_task['aligned_data_list'][1]
+
+# Calculate disparity between 2 types of transformed data
+disparity_trans_vs_trans = np.linalg.norm(data2_transformed_rest - data2_transformed_task, 'fro')
+print("Disparity when apply transformation matrix from task to task data:", result_task['final_disparity'])
+print("Disparity when apply transformation matrix from resting to task data:", disparity_trans_vs_trans)
+
+# Calculate ISC between 2 types of transformed data
+isc_trans_vs_trans = calculate_mean_ISC(data2_transformed_rest, data2_transformed_task)
+print("ISC between transformed data using resting-based matrix and task-based matrix:", isc_trans_vs_trans)
+
+# Plot aligned signals
+voxel_indices = np.random.choice(data2_transformed_rest.shape[1], 3, replace=False)
+
+for voxel_idx in voxel_indices:
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4))
+    ax1.plot(data2_untransformed[:, voxel_idx])
+    ax1.plot(data2_transformed_task[:, voxel_idx])
+    ax1.legend(['untransformed', 'transformed'])
+    ax1.set_title('Using transformation from task')
+
+    ax2.plot(data2_untransformed[:, voxel_idx])
+    ax2.plot(data2_transformed_rest[:, voxel_idx])
+    ax2.legend(['untransformed', 'transformed'])
+    ax2.set_title('Using transformation from resting ')
+    plt.show()
+    
+# Calculate disparity between 2 types of transformed data and target data
+disparity_trans_vs_target = np.linalg.norm(data2_transformed_rest - data1_target, 'fro')
+print("Disparity between transformed data using task-based matrix and target data", result_task['final_disparity'])
+print("Disparity between transformed data using resting-based matrix and target data:", disparity_trans_vs_target)
+
+    
+# Calculate ISC between transformed data and target data
+isc_trans_vs_target = calculate_mean_ISC(data2_transformed_rest, data1_target)
+print("ISC between transformed data using task-based matrix and target data", result_task['final_isc'])
+print("ISC between transformed data using resting-based matrix and target data:", isc_trans_vs_target)
+
+# Plot aligned signals
+voxel_indices = np.random.choice(data2_transformed_rest.shape[1], 3, replace=False)
+
+for voxel_idx in voxel_indices:
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4))
+    
+    # Plot data in both axes
+    ax1.plot(data1_target[:, voxel_idx])
+    ax1.plot(data2_transformed_task[:, voxel_idx])
+    ax1.legend(['target', 'transformed'])
+    ax1.set_title('Using transformation from task')
+
+    ax2.plot(data1_target[:, voxel_idx])
+    ax2.plot(data2_transformed_rest[:, voxel_idx])
+    ax2.legend(['target', 'transformed'])
+    ax2.set_title('Using transformation from resting')
+    
+    # Get min and max y values across both plots
+    ymin = min(data1_target[:, voxel_idx].min(),
+               data2_transformed_task[:, voxel_idx].min(),
+               data2_transformed_rest[:, voxel_idx].min())
+    ymax = max(data1_target[:, voxel_idx].max(),
+               data2_transformed_task[:, voxel_idx].max(), 
+               data2_transformed_rest[:, voxel_idx].max())
+    
+    # Set same y axis limits for both plots
+    ax1.set_ylim(ymin, ymax)
+    ax2.set_ylim(ymin, ymax)
+    
+    plt.show()
+
+
+#%%
+# Multiple subjects hyperalignment
+# Load data
+# Create 5 subjects with similar underlying patterns but different transformations
+data_list = []
+for i in range(5):
+    # Create rotation matrix with different angles for each subject
+    theta = np.pi/2 * i  # Rotate by different multiples of 90 degrees
+    rotation = np.array([[np.cos(theta), -np.sin(theta)],
+                        [np.sin(theta), np.cos(theta)]])
+    
+    # Create patterns with subject-specific transformations
+    patterns = np.hstack([pattern1, pattern2])
+    rotated_patterns = patterns @ rotation
+    
+    # Add subject-specific scaling and noise
+    scale = 1.0 + 0.5 * i  # Increasing scale for each subject
+    base_data = np.hstack([
+        rotated_patterns[:, 0:1] * np.random.uniform(0.5, 1.5, (1, 50)),
+        rotated_patterns[:, 1:2] * np.random.uniform(0.5, 1.5, (1, 50))
+    ])
+    base_data = scale * base_data
+    noise = np.random.normal(0, 0.2, base_data.shape)
+    data = base_data + noise
+    
+    data_list.append(data)
+
+# Perform hyperalignment
+result = procrustes_hyperalign_multiple(data_list, method="RHA", iterations=3, normalize_method="euclidean")
+
+# Plot aligned signals
+plot_aligned_signals(result['normalized_data_list'], result['aligned_data_list'], n_voxels=3)
+plot_aligned_matrices(result['normalized_data_list'], result['aligned_data_list'], n_voxels=50)  
+
+
+print("Initial disparity mean:", result['initial_disparity'], 
+      "Final disparity mean:", result['final_disparity'])
+
+print("Initial ISC mean:", result['initial_isc'],
+      "Final ISC mean:", result['final_isc'])
+
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4))
+im1 = ax1.imshow(result['initial_disparity_mat'], cmap='autumn')
+im2 = ax2.imshow(result['final_disparity_mat'], cmap='autumn')
+ax1.set_title('Initial disparity')
+ax2.set_title('Final disparity')
+fig.colorbar(im1, ax=ax1)
+fig.colorbar(im2, ax=ax2)
+plt.show()
+
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4))
+im1 = ax1.imshow(result['initial_isc_mat'], cmap='autumn')
+im2 = ax2.imshow(result['final_isc_mat'], cmap='autumn')
+ax1.set_title('Initial ISC')
+ax2.set_title('Final ISC')
+fig.colorbar(im1, ax=ax1)
+fig.colorbar(im2, ax=ax2)
+plt.show()
+
+#%%
