@@ -1,12 +1,14 @@
 
 #%%
-from hyperalign_procrustes import procrustes_hyperalign, calculate_mean_ISC, procrustes_hyperalign_multiple
-from hyperalign_visualization import plot_aligned_signals, plot_aligned_matrices
+from hyperalign_procrustes import *
+from hyperalign_searchlight import *
+from hyperalign_visualization import *
 import numpy as np
 import matplotlib.pyplot as plt
 
 #%%
-# HYPERALIGNMENT TESTING - 2 TASK DATA
+# HYPERALIGNMENT TESTING - 2 TASK DATA #
+#######################################
 
 # Create synthetic test data
 np.random.seed(42)  # For reproducibility
@@ -59,14 +61,18 @@ print("Initial ISC:", result['initial_isc'])
 print("Final ISC:", result['final_isc'])
 
 # Plot results
-plot_aligned_signals(result['normalized_data_list'], result['aligned_data_list'], n_voxels=3)
-plot_aligned_matrices(result['normalized_data_list'], result['aligned_data_list'], n_voxels=50)
+normalized_data_list = [euclidean_normalize(data1), euclidean_normalize(data2)]
+aligned_data_list = result['aligned_data_list']
+
+plot_aligned_signals(normalized_data_list, aligned_data_list, n_voxels=3)
+plot_aligned_matrices(normalized_data_list, aligned_data_list, n_voxels=50)
+
+
 
 #%%
+# HYPERALIGNMENT TESTING - 2 CONNECTIVITY MATRICES#
+###################################################
 
-
-#%%
-# HYPERALIGNMENT TESTING - 2 CONNECTIVITY MATRICES
 # Create two simple connectivity matrices that are rotated 90 degrees relative to each other
 n = 10  # Size of matrices
 t = np.linspace(0, 2*np.pi, n)
@@ -92,13 +98,15 @@ print("Initial ISC:", result['initial_isc'])
 print("Final ISC:", result['final_isc'])
 
 # Plot aligned results
-plot_aligned_matrices(result['normalized_data_list'], result['aligned_data_list'], n_voxels=n)
+normalized_data_list = [euclidean_normalize(conn1), euclidean_normalize(conn2)]
+aligned_data_list = result['aligned_data_list']
+plot_aligned_matrices(normalized_data_list, aligned_data_list, n_voxels=n)
 
 #%%
-# Try apply tranformation matrix from resting to task data
+# APPLY TRANSFORMATION MATRIX FROM RESTING TO TASK DATA #
+#########################################################
 
 # Create synthetic test data
-
 # Number of timepoints and voxels
 n_timepoints = 100
 n_voxels = 50
@@ -145,9 +153,9 @@ result_task = procrustes_hyperalign(data1, data2, method="RHA", normalize_method
 result_rest = procrustes_hyperalign(data1, data2, method="CHA", normalize_method="euclidean")
 
 # Apply transformation matrix from resting to task data
-data1_target = result_task['normalized_data_list'][0]
+data1_target = euclidean_normalize(data1)
 
-data2_untransformed = result_task['normalized_data_list'][1]
+data2_untransformed = euclidean_normalize(data2)
 data2_transformed_rest = data2_untransformed @ result_rest['transformation_matrices'][1]
 data2_transformed_task = result_task['aligned_data_list'][1]
 
@@ -220,7 +228,9 @@ for voxel_idx in voxel_indices:
 
 
 #%%
-# Multiple subjects hyperalignment
+# MULTIPLE SUBJECTS HYPERALIGNMENT TESTING #
+###########################################
+
 # Load data
 # Create 5 subjects with similar underlying patterns but different transformations
 data_list = []
@@ -249,16 +259,18 @@ for i in range(5):
 # Perform hyperalignment
 result = procrustes_hyperalign_multiple(data_list, method="RHA", iterations=3, normalize_method="euclidean")
 
-# Plot aligned signals
-plot_aligned_signals(result['normalized_data_list'], result['aligned_data_list'], n_voxels=3)
-plot_aligned_matrices(result['normalized_data_list'], result['aligned_data_list'], n_voxels=50)  
+# Plot aligned signals      
+normalized_data_list = [euclidean_normalize(data) for data in data_list]
+aligned_data_list = result['aligned_data_list']
+plot_aligned_signals(normalized_data_list, aligned_data_list, n_voxels=3)
+plot_aligned_matrices(normalized_data_list, aligned_data_list, n_voxels=50)  
 
 
-print("Initial disparity mean:", result['initial_disparity'], 
-      "Final disparity mean:", result['final_disparity'])
+print("Initial disparity mean:", result['initial_disparity_mat'].mean(), 
+      "Final disparity mean:", result['final_disparity_mat'].mean())
 
-print("Initial ISC mean:", result['initial_isc'],
-      "Final ISC mean:", result['final_isc'])
+print("Initial ISC mean:", result['initial_isc_mat'].mean(),
+      "Final ISC mean:", result['final_isc_mat'].mean())
 
 fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4))
 im1 = ax1.imshow(result['initial_disparity_mat'], cmap='autumn')
@@ -277,5 +289,27 @@ ax2.set_title('Final ISC')
 fig.colorbar(im1, ax=ax1)
 fig.colorbar(im2, ax=ax2)
 plt.show()
+
+#%%
+# SEARCHLIGHT HYPERALIGNMENT TESTING - MULTIPLE SUBJECTS #
+##########################################################
+
+from hyperalign_procrustes import *
+from hyperalign_searchlight import *
+from hyperalign_visualization import *
+import numpy as np
+import matplotlib.pyplot as plt
+
+# Create 2D data for 3 subjects with 10 timepoints and 125 voxels (5x5x5=125)
+data_list = [np.random.randn(10, 125) for _ in range(3)]
+radius = 1
+stride = 1
+method = "RHA"
+iterations = 3
+normalize_method = "euclidean"
+ref_subject = None
+save_transmat = False
+
+results = searchlight_hyperalignment(data_list, image_shape=(5, 5, 5), radius=1, stride=1, method="RHA", iterations=3, normalize_method="euclidean", ref_subject=None, save_transmat=False)
 
 #%%

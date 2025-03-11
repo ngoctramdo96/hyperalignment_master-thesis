@@ -1,14 +1,32 @@
 import numpy as np
 from scipy.linalg import orthogonal_procrustes
+import nibabel as nib
+
+def create_data_matrix(nifti_obj):
+    """
+    nifti_data: 4D fMRI data #only need to be loaded
+    Load 4D fMRI data and return a data matrix of shape (timepoints, voxels)
+    """
+    #Load 4D fMRI data
+    data_matrix = nifti_obj.get_fdata().reshape(-1, nifti_obj.shape[3]).T
+    return data_matrix
 
 def euclidean_normalize(data):
+    """
+    data (np.ndarray): data matrix of shape (timepoints, voxels) or (voxels, voxels) connectivity matrix
+    Center and scale the data matrix.
+    """
     data_centered = data - np.mean(data, axis=0)
     data_norm = np.linalg.norm(data_centered, 'fro')
     return data_centered / data_norm
 
-def zscore(data):
-    data_centered = data - np.mean(data, axis=0)
-    data_std = np.std(data_centered, axis=0)
+def zscore(data, axis=0):
+    """
+    data (np.ndarray): data matrix of shape (timepoints, voxels) or (voxels, voxels) connectivity matrix/transformation matrix
+    Center and scale the data matrix.
+    """
+    data_centered = data - np.mean(data, axis=axis)
+    data_std = np.std(data_centered, axis=axis)
     return data_centered / data_std
 
 def create_conn_mat(data):
@@ -17,7 +35,7 @@ def create_conn_mat(data):
     Args:
         data (np.ndarray): Data matrix of shape (timepoints, voxels)
     Returns:
-        np.ndarray: Connectivity matrix of shape (voxels, voxels)
+        conn_mat (np.ndarray): Connectivity matrix of shape (voxels, voxels)
     """
     conn_mat = np.corrcoef(data.T)
     return conn_mat
@@ -46,14 +64,19 @@ def procrustes_hyperalign(data1, data2, method, normalize_method="euclidean"):
         
     Returns:
         dict containing:
-            aligned_data1 (np.ndarray): Aligned version of data1
-            aligned_data2 (np.ndarray): Aligned version of data2 
-            transformation_matrix (np.ndarray): The orthogonal transformation matrix
+            aligned_data_list (list of np.ndarray): List of aligned data
+            transformation_matrices (list of np.ndarray): List of orthogonal transformation matrices
             initial_disparity (float): The disparity between matrices before alignment
             final_disparity (float): The disparity between matrices after alignment
-            initial_isc_mean (float): Mean intersubject correlation before alignment
-            final_isc_mean (float): Mean intersubject correlation after alignment
+            initial_isc (float): Mean intersubject correlation before alignment
+            final_isc (float): Mean intersubject correlation after alignment
     """
+    
+    # transform 4D fMRI data to data matrix
+    if str(type(data1).__name__) == "Nifti1Image":
+        data1 = create_data_matrix(data1)
+    if str(type(data2).__name__) == "Nifti1Image":
+        data2 = create_data_matrix(data2)
         
     # Euclidean normalization: center and scale the data matrices
     """
@@ -94,7 +117,6 @@ def procrustes_hyperalign(data1, data2, method, normalize_method="euclidean"):
     final_isc = calculate_mean_ISC(data1_normalized, aligned_data2)
     
     return {
-        'normalized_data_list': [data1_normalized, data2_normalized],
         'aligned_data_list': [data1_normalized, aligned_data2],
         'transformation_matrices': [np.eye(data1_normalized.shape[1]), R],
         'initial_disparity': initial_disparity,
@@ -104,26 +126,27 @@ def procrustes_hyperalign(data1, data2, method, normalize_method="euclidean"):
     }
     
 
-def procrustes_hyperalign_multiple(data_list, method, iterations=3, normalize_method="euclidean"):
+def procrustes_hyperalign_multiple(data_list, method, iterations=3, normalize_method="euclidean", ref_subject=None):
     """
     Performs Procrustes hyperalignment between multiple fMRI data matrices.
     
     Args:
-        data_list (list of np.ndarray): List of fMRI data matrices of shape (timepoints, voxels)
+        data_list (list of np.ndarray): List of fMRI data matrices of shape (timepoints, voxels) or Nifti1Image
         method (str): The method to use for hyperalignment. Either "RHA" or "CHA"
         normalize_method (str): The method to use for normalization. Either "euclidean" or "zscore" or "none"
-        
+        ref_subject (int): The index of the reference subject, if None, align to common model, index starts from 0
     Returns:
         dict containing:
-            normalized_data_list (list of np.ndarray): List of normalized data
-            aligned_data (np.ndarray): Aligned version of data
-            transformation_matrix (np.ndarray): The orthogonal transformation matrix
-            common_model (np.ndarray): The mean of all aligned data
-            initial_disparity (float): The disparity between matrices before alignment
-            final_disparity (float): The disparity between matrices after alignment
-            initial_isc_mean (float): Mean intersubject correlation before alignment
-            final_isc_mean (float): Mean intersubject correlation after alignment
+            transformation_matrices (list of np.ndarray): List of orthogonal transformation matrices
+            common_model (np.ndarray): The mean of all aligned data, equal the reference subject's data if ref_subject is not None
+            initial_disparity_mat (np.ndarray): Matrix of initial disparities between all pairs of subjects
+            final_disparity_mat (np.ndarray): Matrix of final disparities between all pairs of subjects
+            initial_isc_mat (np.ndarray): Matrix of initial ISCs between all pairs of subjects
+            final_isc_mat (np.ndarray): Matrix of final ISCs between all pairs of subjects
     """
+    # transform 4D fMRI data to data matrix
+    if str(type(data_list[0]).__name__) == "Nifti1Image":        
+        data_list = [create_data_matrix(data) for data in data_list]
     
     # Euclidean normalization: center and scale the data matrices
     """
@@ -138,31 +161,43 @@ def procrustes_hyperalign_multiple(data_list, method, iterations=3, normalize_me
     elif normalize_method == "none":
         normalized_data_list = data_list
     
+    if ref_subject is None:
     # Initialize lists to store aligned data and transformation matrices
-    aligned_data_list = [normalized_data_list[0]]  # First subject is initial reference
-    
-    # Iteratively align each subject to mean of previously aligned data - first iteration
-    for data in normalized_data_list[1:]:
-        # Calculate mean of previously aligned data
-        reference = np.mean(aligned_data_list, axis=0)  # Takes mean across first dimension (subjects)
-    
-        # Align current subject to the mean of previously aligned data
-        result = procrustes_hyperalign(reference, data, method, normalize_method="none")['aligned_data_list'][1]
-
-        # Store results
-        aligned_data_list.append(result)
+        aligned_data_list = [normalized_data_list[0]]  # First subject is initial reference
         
-    # Subsequent iterations to refine alignment
-    transformation_matrices = []
-    for _ in range(iterations - 1):
-        reference = np.mean(aligned_data_list, axis=0)
-        aligned_data_list = []
-        for data in normalized_data_list: #align all subject to the new mean 
+        # Iteratively align each subject to mean of previously aligned data - first iteration
+        for data in normalized_data_list[1:]:
+            # Calculate mean of previously aligned data
+            reference = np.mean(aligned_data_list, axis=0)  # Takes mean across first dimension (subjects)
+        
+            # Align current subject to the mean of previously aligned data
+            result = procrustes_hyperalign(reference, data, method, normalize_method="none")['aligned_data_list'][1]
+
+            # Store results
+            aligned_data_list.append(result)
+            
+        # Subsequent iterations to refine alignment
+        transformation_matrices = []
+        for _ in range(iterations - 1):
+            reference = np.mean(aligned_data_list, axis=0)
+            aligned_data_list = []
+            for data in normalized_data_list: #align all subject to the new mean 
+                result = procrustes_hyperalign(reference, data, method, normalize_method="none")
+                aligned_data_list.append(result['aligned_data_list'][1])
+                transformation_matrices.append(result['transformation_matrices'][1])
+        
+        common_model = reference # last iteration's reference
+    
+    elif ref_subject is not None:
+        reference = normalized_data_list[ref_subject]
+        aligned_data_list = [reference]
+        transformation_matrices = [np.eye(reference.shape[1])]
+        for data in normalized_data_list:
             result = procrustes_hyperalign(reference, data, method, normalize_method="none")
             aligned_data_list.append(result['aligned_data_list'][1])
             transformation_matrices.append(result['transformation_matrices'][1])
-    
-    common_model = reference # last iteration's reference
+        
+        common_model = reference # reference subject's data
     
     # Calculate initial and final disparities between all pairs of subjects
     n_subjects = len(normalized_data_list)
@@ -199,19 +234,12 @@ def procrustes_hyperalign_multiple(data_list, method, iterations=3, normalize_me
 
     
     return {
-        'normalized_data_list': normalized_data_list,
         'aligned_data_list': aligned_data_list,
         'transformation_matrices': transformation_matrices,
         'common_model': common_model,
         'initial_disparity_mat': initial_disparity_mat,
         'final_disparity_mat': final_disparity_mat,
-        'initial_disparity': np.mean(initial_disparity_mat),
-        'final_disparity': np.mean(final_disparity_mat),
         'initial_isc_mat': initial_isc_mat,
         'final_isc_mat': final_isc_mat,
-        'initial_isc': np.mean(initial_isc_mat),
-        'final_isc': np.mean(final_isc_mat)
     }
-    
-    
 

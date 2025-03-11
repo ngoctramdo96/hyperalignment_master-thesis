@@ -1,121 +1,214 @@
+#%%
 import numpy as np
-from scipy.spatial.distance import cdist
-from hyperalign_procrustes import procrustes_hyperalign_multiple
+from hyperalign_procrustes import procrustes_hyperalign_multiple, create_data_matrix, zscore
 
-def get_searchlight_indices(coords, center, radius):
+def voxel_tracking(input, image_shape, type):
+    x, y, z = np.meshgrid(np.arange(image_shape[0]), 
+                         np.arange(image_shape[1]),
+                         np.arange(image_shape[2]))
+    coords = np.column_stack((x.ravel(), y.ravel(), z.ravel()))
+    
+    coord_dict = {tuple(coord): idx for idx, coord in enumerate(coords)}
+    
+    if type=="index_to_coord":
+        return [key for key, value in coord_dict.items() if value == input]
+    elif type=="coord_to_index":
+        return coord_dict[input] 
+    
+def get_searchlight_indices(center, radius=1, min_coords=None, max_coords=None):
     """
-    Get indices of voxels within a spherical searchlight.
+    Get indices of points in a 3x3x3 cube centered around the given point,
+    only including points that fall within the valid coordinate bounds.
     
     Args:
-        coords (np.ndarray): Array of voxel coordinates, shape (n_voxels, 3)
-        center (np.ndarray): Coordinates of searchlight center
-        radius (float): Radius of searchlight sphere in voxel units
+        center (np.ndarray): Coordinates of searchlight center (x,y,z)
+        radius (int): Radius in voxel units (default=1, determines cube size)
+        min_coords (np.ndarray, optional): Minimum valid coordinates (x,y,z)
+        max_coords (np.ndarray, optional): Maximum valid coordinates (x,y,z)
         
     Returns:
-        np.ndarray: Indices of voxels within the searchlight sphere
+        np.ndarray: Array of coordinates for valid points in the cube
     """
-    distances = cdist([center], coords)[0]
-    return np.where(distances <= radius)[0]
+    # Generate ranges for each dimension
+    x_range = np.arange(center[0] - radius, center[0] + radius + 1)
+    y_range = np.arange(center[1] - radius, center[1] + radius + 1)
+    z_range = np.arange(center[2] - radius, center[2] + radius + 1)
+    
+    # Create meshgrid of all points
+    x, y, z = np.meshgrid(x_range, y_range, z_range)
+    
+    # Stack coordinates into a single array
+    all_points = np.column_stack((x.ravel(), y.ravel(), z.ravel()))
+    
+    # If bounds are provided, filter points to only include those within bounds
+    if min_coords is not None and max_coords is not None:
+        # Create mask for points within bounds
+        within_bounds = np.all((all_points >= min_coords) & (all_points <= max_coords), axis=1)
+        all_points = all_points[within_bounds]
+    
+    return all_points.astype(int)
 
-def create_searchlight_centers(coords, radius, stride=1):
+#%%
+# Test get_searchlight_indices
+# center = np.array([5, 5, 5])
+# radius = 1
+# min_coords = np.array([0, 0, 0]) 
+# max_coords = np.array([10, 10, 10])
+
+# # Get indices for a searchlight centered at (5,5,5)
+# indices = get_searchlight_indices(center, radius, min_coords, max_coords)
+# print("Searchlight indices shape:", indices.shape)
+# print("Sample indices:\n", indices[:5])
+
+# # Test edge case - searchlight at volume boundary
+# edge_center = np.array([0, 0, 0])
+# edge_indices = get_searchlight_indices(edge_center, radius, min_coords, max_coords)
+# print("\nEdge searchlight indices shape:", edge_indices.shape)
+# print("Edge indices:\n", edge_indices)
+
+# # Test without boundary constraints
+# unbounded_indices = get_searchlight_indices(center, radius)
+# print("\nUnbounded searchlight indices shape:", unbounded_indices.shape)
+# print("Unbounded indices:\n", unbounded_indices[:5])
+
+#%%
+def determine_local_images(image_shape, radius=1, stride=1, min_voxels=0):
     """
-    Create centers for searchlight spheres across the brain volume.
+    Determine local images for searchlight spheres across the brain volume.
     
     Args:
-        coords (np.ndarray): Array of voxel coordinates, shape (n_voxels, 3)
-        radius (float): Radius of searchlight sphere in voxel units
+        image_shape (tuple): Shape of the brain volume (x, y, z)
+        radius (int): Radius in voxel units (1 radius = 1 voxel)
         stride (int): Step size for moving searchlight centers
-        
+        min_voxels (int): Minimum number of voxels in a searchlight
     Returns:
         list: List of searchlight center coordinates
         list: List of voxel indices for each searchlight
     """
-    # Get min and max coordinates to define the volume bounds
-    min_coords = np.min(coords, axis=0)
-    max_coords = np.max(coords, axis=0)
+    # Define volume bounds from image shape
+    min_coords = np.array([0, 0, 0])
+    max_coords = np.array([s-1 for s in image_shape])
     
-    centers = []
-    indices_list = []
+    # Generate all possible coordinates
+    x, y, z = np.meshgrid(np.arange(image_shape[0]), 
+                         np.arange(image_shape[1]),
+                         np.arange(image_shape[2]))
+    coords = np.column_stack((x.ravel(), y.ravel(), z.ravel()))
+    
+    # Create a dictionary for fast coordinate lookup
+    res_dict = {}
     
     # Generate centers across the volume
-    for x in range(int(min_coords[0]), int(max_coords[0])+1, stride):
-        for y in range(int(min_coords[1]), int(max_coords[1])+1, stride):
-            for z in range(int(min_coords[2]), int(max_coords[2])+1, stride):
+    for x in range(0, image_shape[0], stride):
+        for y in range(0, image_shape[1], stride):
+            for z in range(0, image_shape[2], stride):
                 center = np.array([x, y, z])
-                indices = get_searchlight_indices(coords, center, radius)
-                
-                # Only keep searchlights with enough voxels
-                if len(indices) >= 10:  # Minimum number of voxels threshold
-                    centers.append(center)
-                    indices_list.append(indices)
-                    
-    return centers, indices_list
+                res_dict[tuple(center)] = {'coords': [], 'indices': []}
 
-def searchlight_hyperalignment(data_list, coords, radius=3, stride=2, method="RHA", 
-                             iterations=3, normalize_method="euclidean"):
+                # Get neighbor coordinates, passing bounds to filter invalid points
+                local_img_coords = get_searchlight_indices(center, radius, min_coords, max_coords)
+
+                # Only keep searchlights with enough voxels
+                if len(local_img_coords) >= min_voxels:
+                    for coord in local_img_coords:
+                        coord_tuple = tuple(coord)
+                        res_dict[tuple(center)]['coords'].append(coord_tuple)
+                        res_dict[tuple(center)]['indices'].append(voxel_tracking(coord_tuple, image_shape, "coord_to_index"))
+
+    # Usage example
+    # image_shape = (4, 4, 4)
+    # coords_dict, indices_dict = determine_local_images(image_shape=image_shape, radius=1, stride=1)
+
+    return res_dict
+
+
+#%%
+def searchlight_hyperalignment(data_list, image_shape, radius, stride, method="CHA", iterations=3, 
+                               normalize_method="euclidean", ref_subject=None, save_transmat=False):
     """
     Perform searchlight-based hyperalignment.
     
     Args:
-        data_list (list): List of subject data arrays, each of shape (timepoints, voxels)
-        coords (np.ndarray): Array of voxel coordinates, shape (n_voxels, 3)
+        data_list (list): List of subject data arrays, each of shape (timepoints, voxels) or Nifti1Image
         radius (float): Radius of searchlight sphere in voxel units
         stride (int): Step size for moving searchlight centers
         method (str): Hyperalignment method ("RHA" or "CHA")
         iterations (int): Number of iterations for alignment
         normalize_method (str): Normalization method ("euclidean", "zscore", or "none")
-        
+        ref_subject (int): The index of the reference subject, if None, align to common model, index starts from 0
     Returns:
-        dict: Results containing aligned data, transformation matrices, and performance metrics
+        dict: Results containing transformation matrices and performance metrics for each searchlight
     """
-    # Get searchlight centers and their corresponding voxel indices
-    centers, searchlight_indices = create_searchlight_centers(coords, radius, stride)
+    
+    # Get all searchlight centers and their corresponding voxel indices
+    local_images_dict = determine_local_images(image_shape, radius, stride)
     
     n_subjects = len(data_list)
     n_voxels = data_list[0].shape[1]
     
-    # Initialize transformation matrices for each subject
+    # Initialize transformation matrices for each subject (identity matrix)
     transformation_matrices = [np.eye(n_voxels) for _ in range(n_subjects)]
     
     # Process each searchlight
-    for center_idx, indices in enumerate(searchlight_indices):
+    initial_disparity_list = []
+    final_disparity_list = []
+    initial_isc_list = []
+    final_isc_list = []
+    
+    # Local hyperalignment for each searchlight
+    for center, local_image_info in local_images_dict.items():
         # Extract data for current searchlight
-        searchlight_data = [subj_data[:, indices] for subj_data in data_list]
-        
+        if str(type(data_list[0]).__name__) == "Nifti1Image":
+            local_image_data = []
+            for subj_data in data_list:
+                local_image_data.append(create_data_matrix(subj_data.slicer[local_image_info['coords'] + (slice(None),)]))
+        else:
+            local_image_data = []
+            for subj_data in data_list:
+                local_image_data.append(subj_data[:, local_image_info['indices']])
+            
         # Perform hyperalignment on searchlight data
-        results = procrustes_hyperalign_multiple(
-            searchlight_data, 
+        local_results = procrustes_hyperalign_multiple(
+            local_image_data, 
             method=method,
             iterations=iterations,
-            normalize_method=normalize_method
+            normalize_method=normalize_method,
+            ref_subject=ref_subject
         )
+        local_trans_mat = local_results['transformation_matrices']
+        
+        initial_disparity_list.append(local_results['initial_disparity_mat'].mean())
+        final_disparity_list.append(local_results['final_disparity_mat'].mean())
+        initial_isc_list.append(local_results['initial_isc_mat'].mean())
+        final_isc_list.append(local_results['final_isc_mat'].mean())
         
         # Update transformation matrices for each subject
         for subj in range(n_subjects):
-            if subj > 0:  # Skip reference subject
-                # Update only the rows and columns corresponding to this searchlight
-                for i, idx in enumerate(indices):
-                    for j, jdx in enumerate(indices):
-                        transformation_matrices[subj][idx, jdx] = \
-                            results['transformation_matrices'][subj-1][i, j]
+            # Update only the rows and columns corresponding to this searchlight
+            for i, idx in enumerate(local_image_info['indices']):
+                for j, jdx in enumerate(local_image_info['indices']):
+                    transformation_matrices[subj][idx, jdx] += local_trans_mat[subj][i, j]
+                    
+        # z-score each column to prevent scaling effects:
+        for subj in range(n_subjects):
+            transformation_matrices[subj] = zscore(transformation_matrices[subj], axis=0)
+                    
+        if ref_subject is not None:
+            transformation_matrices[ref_subject] = np.eye(n_voxels)
     
-    # Apply final transformations to get aligned data
-    aligned_data_list = [
-        data_list[0]  # Reference subject remains unchanged
-    ]
-    
-    # Apply transformations to other subjects
-    for i in range(1, n_subjects):
-        aligned_data = data_list[i] @ transformation_matrices[i]
-        aligned_data_list.append(aligned_data)
-    
-    # Calculate final common model
-    common_model = np.mean(aligned_data_list, axis=0)
-    
+    # Save transformation matrices
+    if save_transmat:
+        if ref_subject is not None:
+            np.save(f'sl_transmat_{method}_{normalize_method}_{ref_subject}.npy', transformation_matrices)
+        else:
+            np.save(f'sl_transmat_{method}_{normalize_method}_commonmodel.npy', transformation_matrices)
+
     return {
-        'aligned_data_list': aligned_data_list,
         'transformation_matrices': transformation_matrices,
-        'common_model': common_model,
-        'searchlight_centers': centers,
-        'searchlight_indices': searchlight_indices
+        'initial_disparity_list': initial_disparity_list,
+        'final_disparity_list': final_disparity_list,
+        'initial_isc_list': initial_isc_list,
+        'final_isc_list': final_isc_list
     }
+
+#%%
