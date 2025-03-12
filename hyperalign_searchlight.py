@@ -1,6 +1,6 @@
 #%%
 import numpy as np
-from hyperalign_procrustes import procrustes_hyperalign_multiple, create_data_matrix, zscore
+from hyperalign_procrustes import procrustes_hyperalign, create_data_matrix, zscore
 
 def voxel_tracking(input, image_shape, type):
     x, y, z = np.meshgrid(np.arange(image_shape[0]), 
@@ -96,14 +96,14 @@ def determine_local_images(image_shape, radius=1, stride=1, min_voxels=0):
     coords = np.column_stack((x.ravel(), y.ravel(), z.ravel()))
     
     # Create a dictionary for fast coordinate lookup
-    res_dict = {}
+    local_images_dict = {}
     
     # Generate centers across the volume
     for x in range(0, image_shape[0], stride):
         for y in range(0, image_shape[1], stride):
             for z in range(0, image_shape[2], stride):
                 center = np.array([x, y, z])
-                res_dict[tuple(center)] = {'coords': [], 'indices': []}
+                local_images_dict[tuple(center)] = {'coords': [], 'indices': []}
 
                 # Get neighbor coordinates, passing bounds to filter invalid points
                 local_img_coords = get_searchlight_indices(center, radius, min_coords, max_coords)
@@ -112,36 +112,39 @@ def determine_local_images(image_shape, radius=1, stride=1, min_voxels=0):
                 if len(local_img_coords) >= min_voxels:
                     for coord in local_img_coords:
                         coord_tuple = tuple(coord)
-                        res_dict[tuple(center)]['coords'].append(coord_tuple)
-                        res_dict[tuple(center)]['indices'].append(voxel_tracking(coord_tuple, image_shape, "coord_to_index"))
+                        local_images_dict[tuple(center)]['coords'].append(coord_tuple)
+                        local_images_dict[tuple(center)]['indices'].append(voxel_tracking(coord_tuple, image_shape, "coord_to_index"))
 
     # Usage example
     # image_shape = (4, 4, 4)
     # coords_dict, indices_dict = determine_local_images(image_shape=image_shape, radius=1, stride=1)
 
-    return res_dict
+    return local_images_dict
 
 
 #%%
-def searchlight_hyperalignment(data_list, image_shape, radius, stride, method="CHA", iterations=3, 
+def searchlight_hyperalign(data_list, image_shape, radius, stride, method="CHA", iterations=3, 
                                normalize_method="euclidean", ref_subject=None, save_transmat=False):
     """
     Perform searchlight-based hyperalignment.
     
     Args:
         data_list (list): List of subject data arrays, each of shape (timepoints, voxels) or Nifti1Image
+        image_shape (tuple): Shape of the brain volume (x, y, z, timepoints)
         radius (float): Radius of searchlight sphere in voxel units
         stride (int): Step size for moving searchlight centers
         method (str): Hyperalignment method ("RHA" or "CHA")
         iterations (int): Number of iterations for alignment
         normalize_method (str): Normalization method ("euclidean", "zscore", or "none")
         ref_subject (int): The index of the reference subject, if None, align to common model, index starts from 0
+        save_transmat (bool): Whether to save the transformation matrices
     Returns:
         dict: Results containing transformation matrices and performance metrics for each searchlight
     """
     
     # Get all searchlight centers and their corresponding voxel indices
-    local_images_dict = determine_local_images(image_shape, radius, stride)
+    # Dict contain the center coordinates as keys, and the coords and indices of the voxels in the searchlight as values
+    local_images_dict = determine_local_images(image_shape[:-1], radius, stride)
     
     n_subjects = len(data_list)
     n_voxels = data_list[0].shape[1]
@@ -150,26 +153,52 @@ def searchlight_hyperalignment(data_list, image_shape, radius, stride, method="C
     transformation_matrices = [np.eye(n_voxels) for _ in range(n_subjects)]
     
     # Process each searchlight
-    initial_disparity_list = []
-    final_disparity_list = []
-    initial_isc_list = []
-    final_isc_list = []
+    initial_local_disparity = []
+    final_local_disparity = []
+    initial_local_isc = []
+    final_local_isc = []
     
     # Local hyperalignment for each searchlight
+    num_processed_center = 0
+    total_centers = len(local_images_dict.keys())
+    
     for center, local_image_info in local_images_dict.items():
         # Extract data for current searchlight
+        
+        # in case of Nifti1Image
         if str(type(data_list[0]).__name__) == "Nifti1Image":
+            
+            # local images of all subjects
             local_image_data = []
-            for subj_data in data_list:
-                local_image_data.append(create_data_matrix(subj_data.slicer[local_image_info['coords'] + (slice(None),)]))
+            
+            for subj_image in data_list:
+                # extract data of all neighboring voxels in the searchlight
+                subj_voxel_data = []
+                for coord in local_image_info['coords']:
+                    subj_voxel_data.append(subj_image.slicer[
+                        coord[0]:coord[0]+1,
+                        coord[1]:coord[1]+1,
+                        coord[2]:coord[2]+1,
+                        :
+                    ].get_fdata())
+                
+                # concatenate the data of all neighboring voxels in the searchlight
+                subj_local_image = np.concatenate(subj_voxel_data, axis=0)
+                
+                # flatten the data of all neighboring voxels into shape (timepoints, voxels)
+                subj_local_data = create_data_matrix(subj_local_image)
+                local_image_data.append(subj_local_data)
+        
+        # in case of numpy array
         else:
             local_image_data = []
             for subj_data in data_list:
                 local_image_data.append(subj_data[:, local_image_info['indices']])
-            
+        
+
         # Perform hyperalignment on searchlight data
-        local_results = procrustes_hyperalign_multiple(
-            local_image_data, 
+        local_results = procrustes_hyperalign(
+            local_image_data,
             method=method,
             iterations=iterations,
             normalize_method=normalize_method,
@@ -177,24 +206,31 @@ def searchlight_hyperalignment(data_list, image_shape, radius, stride, method="C
         )
         local_trans_mat = local_results['transformation_matrices']
         
-        initial_disparity_list.append(local_results['initial_disparity_mat'].mean())
-        final_disparity_list.append(local_results['final_disparity_mat'].mean())
-        initial_isc_list.append(local_results['initial_isc_mat'].mean())
-        final_isc_list.append(local_results['final_isc_mat'].mean())
-        
-        # Update transformation matrices for each subject
+                
+        # Calculate whole brain transformation matrices for each subject
         for subj in range(n_subjects):
             # Update only the rows and columns corresponding to this searchlight
             for i, idx in enumerate(local_image_info['indices']):
                 for j, jdx in enumerate(local_image_info['indices']):
                     transformation_matrices[subj][idx, jdx] += local_trans_mat[subj][i, j]
-                    
+        
         # z-score each column to prevent scaling effects:
         for subj in range(n_subjects):
             transformation_matrices[subj] = zscore(transformation_matrices[subj], axis=0)
-                    
+        
+        # Set the reference subject's transformation matrix to the identity matrix
         if ref_subject is not None:
             transformation_matrices[ref_subject] = np.eye(n_voxels)
+                    
+        # Calculate performance metrics
+        initial_local_disparity.append(local_results['initial_disparity_mat'].mean())
+        final_local_disparity.append(local_results['final_disparity_mat'].mean())
+        initial_local_isc.append(local_results['initial_isc_mat'].mean())
+        final_local_isc.append(local_results['final_isc_mat'].mean())
+                    
+        # Update the number of processed searchlights
+        num_processed_center += 1
+        print(f"Processed {num_processed_center/total_centers*100:.2f}% searchlights")
     
     # Save transformation matrices
     if save_transmat:
@@ -205,10 +241,10 @@ def searchlight_hyperalignment(data_list, image_shape, radius, stride, method="C
 
     return {
         'transformation_matrices': transformation_matrices,
-        'initial_disparity_list': initial_disparity_list,
-        'final_disparity_list': final_disparity_list,
-        'initial_isc_list': initial_isc_list,
-        'final_isc_list': final_isc_list
+        'initial_local_disparity': initial_local_disparity,
+        'final_local_disparity': final_local_disparity,
+        'initial_local_isc': initial_local_isc,
+        'final_local_isc': final_local_isc
     }
 
 #%%

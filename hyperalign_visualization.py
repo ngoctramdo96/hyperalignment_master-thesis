@@ -22,7 +22,7 @@ def plot_aligned_signals(signal_list_before, signal_list_after, n_voxels=5):
         print(f"Warning: Requested {n_voxels} voxels but only {max_voxels} available. Using {max_voxels} voxels.")
     
     # Set up the figure
-    fig, axes = plt.subplots(n_voxels, 2, figsize=(10, 10))
+    fig, axes = plt.subplots(n_voxels, 2, figsize=(10, 10), sharex=True, sharey=True)
     fig.suptitle('Alignment Results: Before vs After')
     
     # Handle case of single voxel plot

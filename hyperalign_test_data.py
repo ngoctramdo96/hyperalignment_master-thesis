@@ -1,8 +1,9 @@
 
 #%%
-from hyperalign_procrustes import *
+from hyperalign_procrustes import procrustes_hyperalign, euclidean_normalize
 from hyperalign_searchlight import *
 from hyperalign_visualization import *
+from hyperalign_perfmetrics import *
 import numpy as np
 import matplotlib.pyplot as plt
 
@@ -52,13 +53,13 @@ noise = np.random.normal(0, 0.2, base_data2.shape)
 data2 = base_data2 + noise
 
 # Run hyperalignment
-result = procrustes_hyperalign(data1, data2, method="RHA", normalize_method="euclidean")
+result = procrustes_hyperalign([data1, data2], method="RHA", normalize_method="euclidean", ref_subject=0) # index0 
 
 # Print alignment metrics
-print("Initial disparity:", result['initial_disparity'])
-print("Final disparity:", result['final_disparity'])
-print("Initial ISC:", result['initial_isc'])
-print("Final ISC:", result['final_isc'])
+print("Initial disparity:", result['initial_disparity_mat'].mean())
+print("Final disparity:", result['final_disparity_mat'].mean())
+print("Initial ISC:", result['initial_isc_mat'].mean())
+print("Final ISC:", result['final_isc_mat'].mean())
 
 # Plot results
 normalized_data_list = [euclidean_normalize(data1), euclidean_normalize(data2)]
@@ -67,7 +68,10 @@ aligned_data_list = result['aligned_data_list']
 plot_aligned_signals(normalized_data_list, aligned_data_list, n_voxels=3)
 plot_aligned_matrices(normalized_data_list, aligned_data_list, n_voxels=50)
 
-
+# np.linalg.norm(normalized_data_list[0] - aligned_data_list[0], 'fro')
+# np.linalg.norm(result['transformation_matrices'][0] - np.eye(50), 'fro')
+# np.linalg.norm(normalized_data_list[1] - aligned_data_list[1], 'fro')
+# np.linalg.norm(result['transformation_matrices'][1] - np.eye(50), 'fro')
 
 #%%
 # HYPERALIGNMENT TESTING - 2 CONNECTIVITY MATRICES#
@@ -89,13 +93,13 @@ conn2 = (conn2 + 1) / 2  # Normalize to 0-1 range
 np.fill_diagonal(conn2, 1)  # Set diagonal to 1
 
 # Run hyperalignment on these matrices
-result = procrustes_hyperalign(conn1, conn2, method="RHA", normalize_method="euclidean") #set RHA to skip con_matt calculation
+result = procrustes_hyperalign([conn1, conn2], method="RHA", normalize_method="euclidean", ref_subject=0) #set RHA to skip con_matt calculation
 
 print("\nSimple Rotated Matrices Hyperalignment Results:")
-print("Initial disparity:", result['initial_disparity'])
-print("Final disparity:", result['final_disparity'])
-print("Initial ISC:", result['initial_isc'])
-print("Final ISC:", result['final_isc'])
+print("Initial disparity:", result['initial_disparity_mat'].mean())
+print("Final disparity:", result['final_disparity_mat'].mean())
+print("Initial ISC:", result['initial_isc_mat'].mean())
+print("Final ISC:", result['final_isc_mat'].mean())
 
 # Plot aligned results
 normalized_data_list = [euclidean_normalize(conn1), euclidean_normalize(conn2)]
@@ -149,8 +153,8 @@ data2 = base_data2 + noise
 # Fake data so it's not really replicate the resting state data. 
 # The input from CHA should actually be resting state data and not connectivity from task data
 
-result_task = procrustes_hyperalign(data1, data2, method="RHA", normalize_method="euclidean")
-result_rest = procrustes_hyperalign(data1, data2, method="CHA", normalize_method="euclidean")
+result_task = procrustes_hyperalign([data1, data2], method="RHA", iterations=3, normalize_method="euclidean", ref_subject=0)
+result_rest = procrustes_hyperalign([data1, data2], method="CHA", iterations=3, normalize_method="euclidean", ref_subject=0)
 
 # Apply transformation matrix from resting to task data
 data1_target = euclidean_normalize(data1)
@@ -158,48 +162,23 @@ data1_target = euclidean_normalize(data1)
 data2_untransformed = euclidean_normalize(data2)
 data2_transformed_rest = data2_untransformed @ result_rest['transformation_matrices'][1]
 data2_transformed_task = result_task['aligned_data_list'][1]
-
-# Calculate disparity between 2 types of transformed data
-disparity_trans_vs_trans = np.linalg.norm(data2_transformed_rest - data2_transformed_task, 'fro')
-print("Disparity when apply transformation matrix from task to task data:", result_task['final_disparity'])
-print("Disparity when apply transformation matrix from resting to task data:", disparity_trans_vs_trans)
-
-# Calculate ISC between 2 types of transformed data
-isc_trans_vs_trans = calculate_mean_ISC(data2_transformed_rest, data2_transformed_task)
-print("ISC between transformed data using resting-based matrix and task-based matrix:", isc_trans_vs_trans)
-
-# Plot aligned signals
-voxel_indices = np.random.choice(data2_transformed_rest.shape[1], 3, replace=False)
-
-for voxel_idx in voxel_indices:
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4))
-    ax1.plot(data2_untransformed[:, voxel_idx])
-    ax1.plot(data2_transformed_task[:, voxel_idx])
-    ax1.legend(['untransformed', 'transformed'])
-    ax1.set_title('Using transformation from task')
-
-    ax2.plot(data2_untransformed[:, voxel_idx])
-    ax2.plot(data2_transformed_rest[:, voxel_idx])
-    ax2.legend(['untransformed', 'transformed'])
-    ax2.set_title('Using transformation from resting ')
-    plt.show()
     
 # Calculate disparity between 2 types of transformed data and target data
-disparity_trans_vs_target = np.linalg.norm(data2_transformed_rest - data1_target, 'fro')
-print("Disparity between transformed data using task-based matrix and target data", result_task['final_disparity'])
-print("Disparity between transformed data using resting-based matrix and target data:", disparity_trans_vs_target)
+disparity_trans_vs_target = calculate_disparity_matrix([data2_transformed_rest, data1_target])
+print("Disparity between transformed data using task-based matrix and target data", result_task['final_disparity_mat'].mean())
+print("Disparity between transformed data using resting-based matrix and target data:", disparity_trans_vs_target.mean())
 
     
 # Calculate ISC between transformed data and target data
-isc_trans_vs_target = calculate_mean_ISC(data2_transformed_rest, data1_target)
-print("ISC between transformed data using task-based matrix and target data", result_task['final_isc'])
-print("ISC between transformed data using resting-based matrix and target data:", isc_trans_vs_target)
+isc_trans_vs_target = calculate_ISC_matrix([data2_transformed_rest, data1_target])
+print("ISC between transformed data using task-based matrix and target data", result_task['final_isc_mat'].mean())
+print("ISC between transformed data using resting-based matrix and target data:", isc_trans_vs_target.mean())
 
 # Plot aligned signals
 voxel_indices = np.random.choice(data2_transformed_rest.shape[1], 3, replace=False)
 
 for voxel_idx in voxel_indices:
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4), sharex=True, sharey=True)
     
     # Plot data in both axes
     ax1.plot(data1_target[:, voxel_idx])
@@ -257,7 +236,8 @@ for i in range(5):
     data_list.append(data)
 
 # Perform hyperalignment
-result = procrustes_hyperalign_multiple(data_list, method="RHA", iterations=3, normalize_method="euclidean")
+result = procrustes_hyperalign(data_list, method="RHA", iterations=3, 
+                               normalize_method="euclidean", ref_subject=None)
 
 # Plot aligned signals      
 normalized_data_list = [euclidean_normalize(data) for data in data_list]
@@ -272,22 +252,37 @@ print("Initial disparity mean:", result['initial_disparity_mat'].mean(),
 print("Initial ISC mean:", result['initial_isc_mat'].mean(),
       "Final ISC mean:", result['final_isc_mat'].mean())
 
-fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4))
-im1 = ax1.imshow(result['initial_disparity_mat'], cmap='autumn')
-im2 = ax2.imshow(result['final_disparity_mat'], cmap='autumn')
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4), sharex=True, sharey=True)
+# Find global min and max for consistent colorbar range
+vmin = min(result['initial_disparity_mat'].min(), result['final_disparity_mat'].min())
+vmax = max(result['initial_disparity_mat'].max(), result['final_disparity_mat'].max())
+
+im1 = ax1.imshow(result['initial_disparity_mat'], cmap='autumn', vmin=vmin, vmax=vmax)
+im2 = ax2.imshow(result['final_disparity_mat'], cmap='autumn', vmin=vmin, vmax=vmax)
 ax1.set_title('Initial disparity')
 ax2.set_title('Final disparity')
-fig.colorbar(im1, ax=ax1)
-fig.colorbar(im2, ax=ax2)
+
+# Add a single colorbar for both plots
+fig.colorbar(im1, ax=[ax1, ax2])  # Use one colorbar for both axes
+
 plt.show()
 
-fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4))
-im1 = ax1.imshow(result['initial_isc_mat'], cmap='autumn')
-im2 = ax2.imshow(result['final_isc_mat'], cmap='autumn')
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4), sharex=True, sharey=True)
+
+# Find global min and max for consistent colorbar range
+vmin = min(result['initial_isc_mat'].min(), result['final_isc_mat'].min())
+vmax = max(result['initial_isc_mat'].max(), result['final_isc_mat'].max())
+
+# Apply same vmin and vmax to both imshow calls
+im1 = ax1.imshow(result['initial_isc_mat'], cmap='autumn', vmin=vmin, vmax=vmax)
+im2 = ax2.imshow(result['final_isc_mat'], cmap='autumn', vmin=vmin, vmax=vmax)
+
 ax1.set_title('Initial ISC')
 ax2.set_title('Final ISC')
-fig.colorbar(im1, ax=ax1)
-fig.colorbar(im2, ax=ax2)
+
+# Add a single colorbar for both plots
+fig.colorbar(im1, ax=[ax1, ax2])  # Use one colorbar for both axes
+
 plt.show()
 
 #%%
@@ -310,6 +305,6 @@ normalize_method = "euclidean"
 ref_subject = None
 save_transmat = False
 
-results = searchlight_hyperalignment(data_list, image_shape=(5, 5, 5), radius=1, stride=1, method="RHA", iterations=3, normalize_method="euclidean", ref_subject=None, save_transmat=False)
+results = searchlight_hyperalign(data_list, image_shape=(5, 5, 5, 100), radius=1, stride=1, method="RHA", iterations=3, normalize_method="euclidean", ref_subject=None, save_transmat=False)
 
 #%%
