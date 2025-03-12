@@ -1,5 +1,5 @@
 import numpy as np
-def calculate_ISC_matrix(data_list):
+def calculate_isc_matrix(data_list):
     """
     Calculate the ISC between all pairs of subjects in the data list.
     """

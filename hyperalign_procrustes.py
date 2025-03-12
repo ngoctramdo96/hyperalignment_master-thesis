@@ -149,8 +149,8 @@ def procrustes_hyperalign(data_list, method, iterations=3, normalize_method="euc
         
         
     # Calculate performance metrics
-    initial_isc_mat = calculate_ISC_matrix(normalized_data_list)
-    final_isc_mat = calculate_ISC_matrix(aligned_data_list)
+    initial_isc_mat = calculate_isc_matrix(normalized_data_list)
+    final_isc_mat = calculate_isc_matrix(aligned_data_list)
     initial_disparity_mat = calculate_disparity_matrix(normalized_data_list)   
     final_disparity_mat = calculate_disparity_matrix(aligned_data_list)
     

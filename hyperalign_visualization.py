@@ -3,7 +3,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 #%%
-def plot_aligned_signals(signal_list_before, signal_list_after, n_voxels=5):
+def plot_aligned_signals(signal_list_before, signal_list_after, n_voxels=5, input_type="voxelxvoxel"):
     """
     Plots example voxel timecourses before and after alignment.
     
@@ -11,6 +11,7 @@ def plot_aligned_signals(signal_list_before, signal_list_after, n_voxels=5):
         signal_list_before (list): List of signal data before alignment
         signal_list_after (list): List of signal data after alignment
         n_voxels (int): Number of example voxels to plot
+        input_type (str): "voxelxvoxel" or "timexvoxel"
     """
     
     n_subjects = len(signal_list_before)
@@ -38,11 +39,19 @@ def plot_aligned_signals(signal_list_before, signal_list_after, n_voxels=5):
             try:
                 color = plt.cm.tab10(j)
                 axes[i,0].plot(signal_list_before[j][:,vox_idx], '-', 
-                             color=color, label=f'Subject {j+1}', alpha=0.7)
+                             color=color, label=f'Subject {j}', alpha=0.7)
+                
+                if input_type == "timexvoxel":
+                    axes[i,0].set_xlabel('Time')
+                    axes[i,0].set_ylabel('Signal')
+                elif input_type == "voxelxvoxel":
+                    axes[i,0].set_xlabel('Voxel')
+                    axes[i,0].set_ylabel('Correlation')
+                    
             except IndexError as e:
                 print(f"Error plotting subject {j} data: {e}")
                 continue
-                
+
         axes[i,0].set_title(f'Before Alignment - Voxel {vox_idx}')
         axes[i,0].legend()
         
@@ -51,7 +60,15 @@ def plot_aligned_signals(signal_list_before, signal_list_after, n_voxels=5):
             try:
                 color = plt.cm.tab10(j)
                 axes[i,1].plot(signal_list_after[j][:,vox_idx], '-',
-                             color=color, label=f'Subject {j+1}', alpha=0.7)
+                             color=color, label=f'Subject {j}', alpha=0.7)
+                
+                if input_type == "timexvoxel":
+                    axes[i,1].set_xlabel('Time')
+                    axes[i,1].set_ylabel('Signal')
+                elif input_type == "voxelxvoxel":
+                    axes[i,1].set_xlabel('Voxel')
+                    axes[i,1].set_ylabel('Correlation')
+                    
             except IndexError as e:
                 print(f"Error plotting aligned subject {j} data: {e}")
                 continue
@@ -63,13 +80,14 @@ def plot_aligned_signals(signal_list_before, signal_list_after, n_voxels=5):
     plt.show()
 
 #%%
-def plot_aligned_matrices(signal_list_before, signal_list_after, n_voxels=100):
+def plot_aligned_matrices(signal_list_before, signal_list_after, n_voxels=100, input_type="voxelxvoxel"):
     """
     Directly visualizes the data matrices before and after alignment using imshow.
     
     Args:
         result (dict): Results from procrustes_hyperalign
         n_voxels (int): Number of voxels to include in visualization (to keep plot manageable)
+        input_type (str): "voxelxvoxel" or "timexvoxel"
     """
     n_subjects = len(signal_list_before)
     
@@ -78,15 +96,13 @@ def plot_aligned_matrices(signal_list_before, signal_list_after, n_voxels=100):
         voxel_indices = np.random.choice(signal_list_before[0].shape[1], n_voxels, replace=False)
         data_subsets = {}
         for i in range(n_subjects):
-            subject_num = i + 1
-            data_subsets[f'normalized_data{subject_num}'] = signal_list_before[i][:, voxel_indices]
-            data_subsets[f'aligned_data{subject_num}'] = signal_list_after[i][:, voxel_indices]
+            data_subsets[f'normalized_data{i}'] = signal_list_before[i][:, voxel_indices]
+            data_subsets[f'aligned_data{i}'] = signal_list_after[i][:, voxel_indices]
     else:
         data_subsets = {}
         for i in range(n_subjects):
-            subject_num = i + 1
-            data_subsets[f'normalized_data{subject_num}'] = signal_list_before[i]
-            data_subsets[f'aligned_data{subject_num}'] = signal_list_after[i]
+            data_subsets[f'normalized_data{i}'] = signal_list_before[i]
+            data_subsets[f'aligned_data{i}'] = signal_list_after[i]
 
     # Create figure
     fig, axes = plt.subplots(2, n_subjects, figsize=(6*n_subjects, 10))
@@ -99,21 +115,32 @@ def plot_aligned_matrices(signal_list_before, signal_list_after, n_voxels=100):
     # Plot data matrices
     images = []
     for j in range(n_subjects):
-        subject_num = j + 1
         # Before alignment
-        im = axes[0,j].imshow(data_subsets[f'normalized_data{subject_num}'], 
+        im = axes[0,j].imshow(data_subsets[f'normalized_data{j}'], 
                             cmap='autumn', aspect='auto', vmin=vmin, vmax=vmax)
-        axes[0,j].set_title(f'Subject {subject_num} - Before')
-        axes[0,j].set_xlabel('Voxels')
-        axes[0,j].set_ylabel('Time')
+        axes[0,j].set_title(f'Subject {j} - Before')
+        
+        if input_type == "timexvoxel":
+            axes[0,j].set_xlabel('Voxel')
+            axes[0,j].set_ylabel('Time')
+        elif input_type == "voxelxvoxel":
+            axes[0,j].set_xlabel('Voxel')
+            axes[0,j].set_ylabel('Voxel')
+            
         images.append(im)
         
         # After alignment
-        im = axes[1,j].imshow(data_subsets[f'aligned_data{subject_num}'], 
+        im = axes[1,j].imshow(data_subsets[f'aligned_data{j}'], 
                             cmap='autumn', aspect='auto', vmin=vmin, vmax=vmax)
-        axes[1,j].set_title(f'Subject {subject_num} - After')
-        axes[1,j].set_xlabel('Voxels')
-        axes[1,j].set_ylabel('Time')
+        axes[1,j].set_title(f'Subject {j} - After')
+        
+        if input_type == "timexvoxel":
+            axes[1,j].set_xlabel('Voxel')
+            axes[1,j].set_ylabel('Time')
+        elif input_type == "voxelxvoxel":
+            axes[1,j].set_xlabel('Voxel')
+            axes[1,j].set_ylabel('Voxel')
+            
         images.append(im)
 
     # Add colorbars

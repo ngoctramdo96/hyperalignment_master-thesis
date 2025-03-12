@@ -1,6 +1,7 @@
 #%%
 import numpy as np
 from hyperalign_procrustes import procrustes_hyperalign, create_data_matrix, zscore
+from math import prod
 
 def voxel_tracking(input, image_shape, type):
     x, y, z = np.meshgrid(np.arange(image_shape[0]), 
@@ -147,10 +148,14 @@ def searchlight_hyperalign(data_list, image_shape, radius, stride, method="CHA",
     local_images_dict = determine_local_images(image_shape[:-1], radius, stride)
     
     n_subjects = len(data_list)
-    n_voxels = data_list[0].shape[1]
     
     # Initialize transformation matrices for each subject (identity matrix)
-    transformation_matrices = [np.eye(n_voxels) for _ in range(n_subjects)]
+    if str(type(data_list[0]).__name__) == "Nifti1Image":
+        n_voxels = prod(data_list[0].shape[:-1])
+        transformation_matrices = [np.eye(n_voxels) for _ in range(n_subjects)]
+    elif str(type(data_list[0]).__name__) == "ndarray":
+        n_voxels = data_list[0].shape[1]
+        transformation_matrices = [np.eye(n_voxels) for _ in range(n_subjects)]
     
     # Process each searchlight
     initial_local_disparity = []
@@ -165,9 +170,7 @@ def searchlight_hyperalign(data_list, image_shape, radius, stride, method="CHA",
     for center, local_image_info in local_images_dict.items():
         # Extract data for current searchlight
         
-        # in case of Nifti1Image
         if str(type(data_list[0]).__name__) == "Nifti1Image":
-            
             # local images of all subjects
             local_image_data = []
             
@@ -189,8 +192,8 @@ def searchlight_hyperalign(data_list, image_shape, radius, stride, method="CHA",
                 subj_local_data = create_data_matrix(subj_local_image)
                 local_image_data.append(subj_local_data)
         
-        # in case of numpy array
-        else:
+        elif str(type(data_list[0]).__name__) == "ndarray":
+            # local images of all subjects
             local_image_data = []
             for subj_data in data_list:
                 local_image_data.append(subj_data[:, local_image_info['indices']])
@@ -206,7 +209,7 @@ def searchlight_hyperalign(data_list, image_shape, radius, stride, method="CHA",
         )
         local_trans_mat = local_results['transformation_matrices']
         
-                
+        # CHECH AND MAYBE FIX THIS
         # Calculate whole brain transformation matrices for each subject
         for subj in range(n_subjects):
             # Update only the rows and columns corresponding to this searchlight
@@ -222,7 +225,7 @@ def searchlight_hyperalign(data_list, image_shape, radius, stride, method="CHA",
         if ref_subject is not None:
             transformation_matrices[ref_subject] = np.eye(n_voxels)
                     
-        # Calculate performance metrics
+        # Calculate performance metrics # FIX ME
         initial_local_disparity.append(local_results['initial_disparity_mat'].mean())
         final_local_disparity.append(local_results['final_disparity_mat'].mean())
         initial_local_isc.append(local_results['initial_isc_mat'].mean())
