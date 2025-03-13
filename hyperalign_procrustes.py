@@ -59,13 +59,13 @@ def create_conn_mat(data):
             
     return conn_mat
 
-def procrustes_hyperalign(data_list, method, iterations=3, normalize_method="euclidean", ref_subject=None):
+def procrustes_hyperalign(data_list, hyp_method, iterations=3, normalize_method="euclidean", ref_subject=None):
     """
     Performs Procrustes hyperalignment between multiple fMRI data matrices.
     
     Args:
         data_list (list of np.ndarray): List of fMRI data matrices of shape (timepoints, voxels) or Nifti1Image
-        method (str): The method to use for hyperalignment. Either "RHA" or "CHA"
+        hyp_method (str): The method to use for hyperalignment. Either "RHA" or "CHA"
         normalize_method (str): The method to use for normalization. Either "euclidean" or "zscore" or "none"
         ref_subject (int): The index of the reference subject, if None, align to common model, index starts from 0
     Returns:
@@ -94,10 +94,11 @@ def procrustes_hyperalign(data_list, method, iterations=3, normalize_method="euc
     elif normalize_method == "none":
         normalized_data_list = data_list
         
-    if method == "CHA":
+    if hyp_method == "CHA":
         normalized_data_list = [create_conn_mat(data) for data in normalized_data_list]
     
     if ref_subject is None:
+        print("Performing hyperalignment on all subjects - Iterative alignment")
     # Initialize lists to store aligned data and transformation matrices
         aligned_data_list = [normalized_data_list[0]]  # First subject is initial reference
         
@@ -129,6 +130,7 @@ def procrustes_hyperalign(data_list, method, iterations=3, normalize_method="euc
         common_model = reference # last iteration's reference
     
     elif ref_subject is not None:
+        print(f"Performing hyperalignment on subject {ref_subject}")
         # Initialize lists to store aligned data and transformation matrices
         reference = normalized_data_list[ref_subject]
         aligned_data_list = []

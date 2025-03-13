@@ -3,84 +3,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 #%%
-def plot_aligned_signals(signal_list_before, signal_list_after, n_voxels=5, input_type="voxelxvoxel"):
-    """
-    Plots example voxel timecourses before and after alignment.
-    
-    Args: 
-        signal_list_before (list): List of signal data before alignment
-        signal_list_after (list): List of signal data after alignment
-        n_voxels (int): Number of example voxels to plot
-        input_type (str): "voxelxvoxel" or "timexvoxel"
-    """
-    
-    n_subjects = len(signal_list_before)
-    
-    # Handle case where n_voxels is greater than number of available voxels
-    max_voxels = signal_list_before [0].shape[1]
-    if n_voxels > max_voxels:
-        n_voxels = max_voxels
-        print(f"Warning: Requested {n_voxels} voxels but only {max_voxels} available. Using {max_voxels} voxels.")
-    
-    # Set up the figure
-    fig, axes = plt.subplots(n_voxels, 2, figsize=(10, 10), sharex=True, sharey=True)
-    fig.suptitle('Alignment Results: Before vs After')
-    
-    # Handle case of single voxel plot
-    if n_voxels == 1:
-        axes = np.array([[axes[0], axes[1]]])
-    
-    # Randomly select voxels to plot
-    voxel_indices = np.random.choice(signal_list_before[0].shape[1], n_voxels, replace=False)
-    
-    for i, vox_idx in enumerate(voxel_indices):
-        # Before alignment
-        for j in range(n_subjects):
-            try:
-                color = plt.cm.tab10(j)
-                axes[i,0].plot(signal_list_before[j][:,vox_idx], '-', 
-                             color=color, label=f'Subject {j}', alpha=0.7)
-                
-                if input_type == "timexvoxel":
-                    axes[i,0].set_xlabel('Time')
-                    axes[i,0].set_ylabel('Signal')
-                elif input_type == "voxelxvoxel":
-                    axes[i,0].set_xlabel('Voxel')
-                    axes[i,0].set_ylabel('Correlation')
-                    
-            except IndexError as e:
-                print(f"Error plotting subject {j} data: {e}")
-                continue
-
-        axes[i,0].set_title(f'Before Alignment - Voxel {vox_idx}')
-        axes[i,0].legend()
-        
-        # After alignment  
-        for j in range(n_subjects):
-            try:
-                color = plt.cm.tab10(j)
-                axes[i,1].plot(signal_list_after[j][:,vox_idx], '-',
-                             color=color, label=f'Subject {j}', alpha=0.7)
-                
-                if input_type == "timexvoxel":
-                    axes[i,1].set_xlabel('Time')
-                    axes[i,1].set_ylabel('Signal')
-                elif input_type == "voxelxvoxel":
-                    axes[i,1].set_xlabel('Voxel')
-                    axes[i,1].set_ylabel('Correlation')
-                    
-            except IndexError as e:
-                print(f"Error plotting aligned subject {j} data: {e}")
-                continue
-                
-        axes[i,1].set_title(f'After Alignment - Voxel {vox_idx}')
-        axes[i,1].legend()
-    
-    plt.tight_layout()
-    plt.show()
-
-#%%
-def plot_aligned_matrices(signal_list_before, signal_list_after, n_voxels=100, input_type="voxelxvoxel"):
+def plot_aligned_matrices(signal_list_before, signal_list_after, common_model=None, n_voxels=100, input_type="voxelxvoxel"):
     """
     Directly visualizes the data matrices before and after alignment using imshow.
     
@@ -105,7 +28,11 @@ def plot_aligned_matrices(signal_list_before, signal_list_after, n_voxels=100, i
             data_subsets[f'aligned_data{i}'] = signal_list_after[i]
 
     # Create figure
-    fig, axes = plt.subplots(2, n_subjects, figsize=(6*n_subjects, 10))
+    if common_model is not None:
+        fig, axes = plt.subplots(2, n_subjects+1, figsize=(6*(n_subjects+1), 10))
+    else:
+        fig, axes = plt.subplots(2, n_subjects, figsize=(6*n_subjects, 10))
+    
     fig.suptitle('Data Matrices Before and After Alignment')
 
     # Find global min and max for consistent color scaling
@@ -142,10 +69,168 @@ def plot_aligned_matrices(signal_list_before, signal_list_after, n_voxels=100, i
             axes[1,j].set_ylabel('Voxel')
             
         images.append(im)
+        
+    if common_model is not None:
+        # Plot common model in the last column
+        im = axes[0,n_subjects].imshow(common_model,
+                            cmap='autumn', aspect='auto', vmin=vmin, vmax=vmax)
+        axes[0,n_subjects].set_title('Common Model')
+        images.append(im)
+        
+        # Duplicate common model plot in bottom row for visual balance
+        im = axes[1,n_subjects].imshow(common_model,
+                            cmap='autumn', aspect='auto', vmin=vmin, vmax=vmax) 
+        axes[1,n_subjects].set_title('Common Model')
+        images.append(im)
 
     # Add colorbars
-    for ax, im in zip(axes.flat, images):
-        plt.colorbar(im, ax=ax)
+    fig.colorbar(images[0], ax=axes.ravel().tolist(), orientation='vertical', shrink=0.8, pad=0.02, aspect=30)
+    
+    plt.show()
+    
+def plot_disparity_matrices(initial_disparity_mat, final_disparity_mat):
+    """
+    Plot initial and final disparity matrices side by side.
+    
+    Args:
+        initial_disparity_mat (ndarray): Initial disparity matrix before alignment
+        final_disparity_mat (ndarray): Final disparity matrix after alignment
+    """
+    n_subjects = initial_disparity_mat.shape[0]
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4), sharex=True, sharey=True)
 
+    # Find global min and max for consistent color scaling
+    vmin = min(initial_disparity_mat.min(), final_disparity_mat.min())
+    vmax = max(initial_disparity_mat.max(), final_disparity_mat.max())
+
+    im1 = ax1.imshow(initial_disparity_mat, cmap='autumn', vmin=vmin, vmax=vmax)
+    im2 = ax2.imshow(final_disparity_mat, cmap='autumn', vmin=vmin, vmax=vmax)
+
+    fig.colorbar(im1, ax=(ax1, ax2))
+
+    ax1.set_title('Initial Disparity')
+    ax1.set_xlabel("Subject")
+    ax1.set_xticks(np.arange(n_subjects))
+    ax1.set_ylabel("Subject") 
+    ax1.set_yticks(np.arange(n_subjects))
+    ax2.set_title('Final Disparity')
+    ax2.set_xlabel("Subject")
+    ax2.set_xticks(np.arange(n_subjects))
+    ax2.set_ylabel("Subject")
+    ax2.set_yticks(np.arange(n_subjects))
+    plt.show()
+
+def plot_isc_matrices(initial_isc_mat, final_isc_mat):
+    """
+    Plot initial and final ISC matrices side by side.
+    
+    Args:
+        initial_isc_mat (ndarray): Initial ISC matrix before alignment
+        final_isc_mat (ndarray): Final ISC matrix after alignment
+    """
+    n_subjects = initial_isc_mat.shape[0]
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4), sharex=True, sharey=True)
+
+    # Find global min and max for consistent color scaling
+    vmin = min(initial_isc_mat.min(), final_isc_mat.min())
+    vmax = max(initial_isc_mat.max(), final_isc_mat.max())
+
+    im1 = ax1.imshow(initial_isc_mat, cmap='autumn', vmin=vmin, vmax=vmax)
+    im2 = ax2.imshow(final_isc_mat, cmap='autumn', vmin=vmin, vmax=vmax)
+
+    fig.colorbar(im1, ax=(ax1, ax2))
+
+    ax1.set_title('Initial ISC')
+    ax2.set_title('Final ISC')
+    ax1.set_xlabel("Subject")
+    ax1.set_xticks(np.arange(n_subjects))
+    ax1.set_ylabel("Subject")
+    ax1.set_yticks(np.arange(n_subjects))
+    ax2.set_xlabel("Subject")
+    ax2.set_xticks(np.arange(n_subjects))
+    ax2.set_ylabel("Subject")
+    plt.show()
+
+def plot_aligned_signals(signal_list_before, signal_list_after, voxel_indices=None, 
+                         common_model=None, n_voxels=5, input_type="voxelxvoxel"):
+    """
+    Plots example voxel timecourses before and after alignment.
+    
+    Args: 
+        signal_list_before (list): List of signal data before alignment
+        signal_list_after (list): List of signal data after alignment
+        n_voxels (int): Number of example voxels to plot, only need to specify if voxel_indices is not provided
+        input_type (str): "voxelxvoxel" or "timexvoxel"
+    """
+    
+    n_subjects = len(signal_list_before)
+    
+    # Handle case where n_voxels is greater than number of available voxels
+    max_voxels = signal_list_before [0].shape[1]
+    if n_voxels > max_voxels:
+        n_voxels = max_voxels
+        print(f"Warning: Requested {n_voxels} voxels but only {max_voxels} available. Using {max_voxels} voxels.")
+    
+    # Set up the figure
+    fig, axes = plt.subplots(n_voxels, 2, figsize=(10, 10), sharex=True, sharey=True)
+    fig.suptitle('Alignment Results: Before vs After')
+    
+    # Handle case of single voxel plot
+    if n_voxels == 1:
+        axes = np.array([[axes[0], axes[1]]])
+    
+    if voxel_indices is None:
+        voxel_indices = np.random.choice(signal_list_before[0].shape[1], n_voxels, replace=False)
+    
+    for i, vox_idx in enumerate(voxel_indices):
+        # Before alignment
+        for j in range(n_subjects):
+            try:
+                color = plt.cm.tab10(j)
+                axes[i,0].plot(signal_list_before[j][:,vox_idx], '-', 
+                             color=color, label=f'Subject {j}', alpha=0.7)
+                
+                if input_type == "timexvoxel":
+                    axes[i,0].set_xlabel('Time')
+                    axes[i,0].set_ylabel('Signal')
+                elif input_type == "voxelxvoxel":
+                    axes[i,0].set_xlabel('Voxel')
+                    axes[i,0].set_ylabel('Correlation')
+                    axes[i,0].set_ylim(-1, 1)
+                    
+            except IndexError as e:
+                print(f"Error plotting subject {j} data: {e}")
+                continue
+
+        axes[i,0].set_title(f'Before Alignment - Voxel {vox_idx}')
+        axes[i,0].legend()
+        
+        # After alignment  
+        for j in range(n_subjects):
+            try:
+                color = plt.cm.tab10(j)
+                axes[i,1].plot(signal_list_after[j][:,vox_idx], '-',
+                             color=color, label=f'Subject {j}', alpha=0.7)
+                
+                if input_type == "timexvoxel":
+                    axes[i,1].set_xlabel('Time')
+                    axes[i,1].set_ylabel('Signal')
+                elif input_type == "voxelxvoxel":
+                    axes[i,1].set_xlabel('Voxel')
+                    axes[i,1].set_ylabel('Correlation')
+                    axes[i,1].set_ylim(-1, 1)
+                    
+            except IndexError as e:
+                print(f"Error plotting aligned subject {j} data: {e}")
+                continue
+        
+        if common_model is not None:
+            axes[i,1].plot(common_model[:,vox_idx], '-',
+                         color='black', label='Common Model', alpha=0.7)
+            axes[i,1].legend()
+                
+        axes[i,1].set_title(f'After Alignment - Voxel {vox_idx}')
+        axes[i,1].legend()
+    
     plt.tight_layout()
     plt.show()
