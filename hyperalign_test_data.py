@@ -273,7 +273,7 @@ import matplotlib.pyplot as plt
 hyp_method = "RHA"
 normalize_method = "euclidean"
 ref_subject = None
-input_type_vis = "voxelxvoxel"
+input_type_vis = "timexvoxel"
 
 # Create 2D data for 3 subjects with 10 timepoints and 125 voxels (5x5x5=125)
 data_list = [np.random.randn(10, 125) for _ in range(3)]
@@ -298,10 +298,10 @@ data_list = [np.random.randn(10, 125) for _ in range(3)]
 radius = 1
 iterations = 3
 
-results = searchlight_hyperalign(data_list, image_shape=(2, 5, 1, 100), 
+results = searchlight_hyperalign(data_list, image_shape=(5, 5, 5, 100), 
                                  radius=radius, hyp_method=hyp_method, 
                                  iterations=iterations, normalize_method=normalize_method, 
-                                 ref_subject=ref_subject, stride=1)
+                                 ref_subject=ref_subject, stride=1, correct_transmat="z-score")
 
 
 plt.plot(results['initial_local_disparity'], label='initial')
@@ -364,10 +364,10 @@ import h5py
 data_list = [np.random.randn(10, 125) for _ in range(3)]
 
 base_path = "D:/nsd_tram/natural-scenes-dataset"
-test_dir = os.path.join(base_path, "test_synthetic_data")
-os.makedirs(test_dir, exist_ok=True)
-os.makedirs(os.path.join(test_dir, "task_derived"), exist_ok=True)
-os.makedirs(os.path.join(test_dir, "resting_derived"), exist_ok=True)
+# test_dir = os.path.join(base_path, "test_synthetic_data")
+# os.makedirs(test_dir, exist_ok=True)
+# os.makedirs(os.path.join(test_dir, "task_derived"), exist_ok=True)
+# os.makedirs(os.path.join(test_dir, "resting_derived"), exist_ok=True)
 
 radius = 1
 iterations = 3
