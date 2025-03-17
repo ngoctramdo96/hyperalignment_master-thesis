@@ -250,6 +250,7 @@ subj1 = 2
 fr = 20
 to = 35
 
+# load fmri data 
 resting0 = nib.load(
         os.path.join(nds_MNInorm_dir, f"subj{subj0:02d}_timeseries_session{sess:02d}_run{run_resting:02d}-MNI{res}mm-masked.nii.gz")
     ).slicer[fr:to, fr:to, fr:to, :]
@@ -266,21 +267,27 @@ task1= nib.load(
         os.path.join(nds_MNInorm_dir, f"subj{subj1:02d}_timeseries_session{sess:02d}_run{run_task:02d}-MNI{res}mm-masked.nii.gz")
     ).slicer[fr:to, fr:to, fr:to, :]
 
-resting_derived_transmat_path = os.path.join(test_dir, "resting_derived", "trans_matrices_CHA_euclidean_commonmodel_zscoretransmat.h5")
-with h5py.File(resting_derived_transmat_path, 'r') as f:
+# load transmat - FIX ME: CHECK IF THE EXPORT WORK WITH SUB OR SUB+=1
+with h5py.File(os.path.join(test_dir, "resting_derived", f"transmat_subj{subj0}_CHA_euclidean_commonmodel_zscorecorrection.h5"), 'r') as f:
     resting_derived_transmat = {subj: f[f'{subj}/matrix'][()] for subj in range(n_subjects)}
 
-task_derived_transmat_path = os.path.join(test_dir, "task_derived", "trans_matrices_RHA_euclidean_commonmodel_zscoretransmat.h5")
-with h5py.File(task_derived_transmat_path, 'r') as f:
+with h5py.File(os.path.join(test_dir, "task_derived", f"transmat_subj{subj1}_RHA_euclidean_commonmodel_zscorecorrection.h5"), 'r') as f:
     task_derived_transmat = {subj: f[f'{subj}/matrix'][()] for subj in range(n_subjects)}
+
+# load count matrix 
+with h5py.File(os.path.join(test_dir, "resting_derived", f"countmat_subj{subj0}_CHA_euclidean_commonmodel_zscorecorrection.h5"), 'r') as f:
+    resting_derived_countmat = {subj: f[f'{subj}/count'][()] for subj in range(n_subjects)}
+
+with h5py.File(os.path.join(test_dir, "task_derived", f"countmat_subj{subj1}_RHA_euclidean_commonmodel_zscorecorrection.h5"), 'r') as f:
+    task_derived_countmat = {subj: f[f'{subj}/count'][()] for subj in range(n_subjects)}
 
 #%%
 
 #################### COMPARISON #######################
 #######################################################
 
+# normalize original task data
 normalized_data_task = []
-
 for i, img in enumerate([task0, task1]):
     data_mat = create_data_matrix(img)
     data_mat_normalized = euclidean_normalize(data_mat)
@@ -293,8 +300,8 @@ for i, img in enumerate([task0, task1]):
     aligned = normalized_data_task[i] @ task_derived_transmat[i]
     aligned_data_task_derived_all.append(aligned)
     
-common_model_task_derived =  np.mean(aligned_data_task_derived_all, axis=0) # common model in task-derived
-aligned_data_task_derived_all = None
+common_model_task_derived =  np.mean(aligned_data_task_derived_all, axis=0)
+aligned_data_task_derived_all = None # remove to save memory
 
 # take sub0 as example 
 source_subj_data = normalized_data_task[0]
@@ -304,13 +311,8 @@ aligned_data_task_derived = source_subj_data @ task_derived_transmat[source_subj
 aligned_data_resting_derived = source_subj_data @ resting_derived_transmat[source_subj_num]
 
  #%%
-# plot_aligned_signals([source_subj_data], [aligned_data_task_derived],common_model=common_model_task_derived, n_voxels=5, input_type="timexvoxel")
-# plot_aligned_signals([source_subj_data], [aligned_data_resting_derived],common_model=common_model_task_derived, n_voxels=5, input_type="timexvoxel")
-
-# plot_aligned_matrices([source_subj_data], [aligned_data_resting_derived],common_model=target, input_type="timexvoxel")
-
-# Create figure with two subplots
-# Randomly select 5 voxels to plot
+# PLOT COMMON MODEL AGAINST 2 TRANSFORMED DATA#
+###############################################
 n_voxels = 5
 voxel_indices = np.random.choice(source_subj_data.shape[1], n_voxels, replace=False)
 
@@ -343,7 +345,9 @@ plt.show()
 
 
 #%%
-# Plot aligned signals
+# PLOT ALIGNED SIGNALS#
+######################
+
 n_voxels = 5
 voxel_indices = np.random.choice(source_subj_data.shape[1], n_voxels, replace=False)
 
@@ -364,7 +368,9 @@ plt.tight_layout()
 plt.show()
 
 #%%
-# Plot transformation matrices
+# PLOT TRANSFORMATION MATRICES#
+#############################
+
 source_subj_num = 0
 fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5))
 
@@ -385,33 +391,25 @@ fig.colorbar(im2, ax=ax2)
 plt.tight_layout()
 plt.show()
 
-
-#%%
 # check if task-derived and resting-derived transmat are the same
 np.sum(task_derived_transmat[source_subj_num] == resting_derived_transmat[source_subj_num])
 
 
 #%% 
-# plot count matrices
-subj_num = 1
-with h5py.File(task_derived_transmat_path, 'r') as f:
-    task_count_matrices = {subj: f[f'{subj}/count'][()] for subj in range(2)}
-    
-with h5py.File(resting_derived_transmat_path, 'r') as f:
-    resting_count_matrices = {subj: f[f'{subj}/count'][()] for subj in range(2)}
+#PLOT COUNT MATRICES#
+####################
 
-# Plot count matrices for subject
 fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5))
 
 # Plot task-derived count matrix
-im1 = ax1.imshow(task_count_matrices[subj_num], cmap='viridis')
+im1 = ax1.imshow(task_derived_countmat[source_subj_num], cmap='viridis')
 ax1.set_title('Task-derived Count Matrix\nSubject 1')
 ax1.set_xlabel('Voxel')
 ax1.set_ylabel('Voxel') 
 fig.colorbar(im1, ax=ax1)
 
 # Plot rest-derived count matrix
-im2 = ax2.imshow(resting_count_matrices[subj_num], cmap='viridis')
+im2 = ax2.imshow(resting_derived_countmat[source_subj_num], cmap='viridis')
 ax2.set_title('Rest-derived Count Matrix\nSubject 1')
 ax2.set_xlabel('Voxel')
 ax2.set_ylabel('Voxel')
@@ -422,10 +420,3 @@ plt.show()
 
 print("Task data shape:", task0.shape)
 print("Resting data shape:", resting0.shape)
-
-for subj in range(2):
-    equality = np.sum(task_derived_transmat[subj] == resting_derived_transmat[subj])
-    total = np.prod(task_derived_transmat[subj].shape)
-    print(f"Subject {subj}: {equality}/{total} elements are identical")
-
-
