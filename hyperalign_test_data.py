@@ -156,6 +156,7 @@ data2 = base_data2 + noise
 result_task = procrustes_hyperalign([data1, data2], hyp_method="RHA", iterations=3, normalize_method="euclidean", ref_subject=0)
 result_rest = procrustes_hyperalign([data1, data2], hyp_method="CHA", iterations=3, normalize_method="euclidean", ref_subject=0)
 
+
 # Apply transformation matrix from resting to task data
 data1_target = euclidean_normalize(data1)
 
@@ -349,3 +350,126 @@ print("Initial ISC mean:", isc_matrix_before.mean(),
       "Final ISC mean:", isc_matrix_after.mean())
 
 #%%
+
+# TEST COUNT OF TRANSFORMATION MATRIX #
+#######################################
+
+from hyperalign_procrustes import *
+from hyperalign_searchlight import *
+from hyperalign_visualization import *
+import numpy as np
+import matplotlib.pyplot as plt
+import h5py
+
+data_list = [np.random.randn(10, 125) for _ in range(3)]
+
+base_path = "D:/nsd_tram/natural-scenes-dataset"
+test_dir = os.path.join(base_path, "test_synthetic_data")
+os.makedirs(test_dir, exist_ok=True)
+os.makedirs(os.path.join(test_dir, "task_derived"), exist_ok=True)
+os.makedirs(os.path.join(test_dir, "resting_derived"), exist_ok=True)
+
+radius = 1
+iterations = 3
+stride = 1
+
+save_mem = True
+_ = searchlight_hyperalign(data_list, image_shape=(5, 5, 5, 10), 
+                                 radius=radius, hyp_method="RHA", 
+                                 iterations=iterations, normalize_method="euclidean", 
+                                 ref_subject=None, stride=stride, save_mem=save_mem, output_dir=os.path.join(test_dir, "task_derived"))
+
+_ = searchlight_hyperalign(data_list, image_shape=(5, 5, 5, 10), 
+                                 radius=radius, hyp_method="CHA", 
+                                 iterations=iterations, normalize_method="euclidean", 
+                                 ref_subject=None, stride=stride, save_mem=save_mem, output_dir=os.path.join(test_dir, "resting_derived"))
+
+save_mem = False
+results_task = searchlight_hyperalign(data_list, image_shape=(5, 5, 5, 10), 
+                                 radius=radius, hyp_method="RHA", 
+                                 iterations=iterations, normalize_method="euclidean", 
+                                 ref_subject=None, stride=stride, save_mem=save_mem, output_dir=os.path.join(test_dir, "task_derived"))
+
+results_rest = searchlight_hyperalign(data_list, image_shape=(5, 5, 5, 10), 
+                                 radius=radius, hyp_method="CHA", 
+                                 iterations=iterations, normalize_method="euclidean", 
+                                 ref_subject=None, stride=stride, save_mem=save_mem, output_dir=os.path.join(test_dir, "resting_derived"))
+
+#%%
+# import transmat
+resting_derived_transmat_path = os.path.join(test_dir, "resting_derived", "trans_matrices_CHA_euclidean_commonmodel.h5")
+with h5py.File(resting_derived_transmat_path, 'r') as f:
+    resting_derived_transmat = {subj: f[f'{subj}/matrix'][()] for subj in range(2)}
+
+task_derived_transmat_path = os.path.join(test_dir, "task_derived", "trans_matrices_RHA_euclidean_commonmodel.h5")
+with h5py.File(task_derived_transmat_path, 'r') as f:
+    task_derived_transmat = {subj: f[f'{subj}/matrix'][()] for subj in range(2)}
+    
+#%%
+# Get min and max values across both matrices for consistent scaling
+vmin = min(resting_derived_transmat[0].min(), results_rest['transformation_matrices'][0].min())
+vmax = max(resting_derived_transmat[0].max(), results_rest['transformation_matrices'][0].max())
+
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4))
+
+im1 = ax1.imshow(resting_derived_transmat[0], vmin=vmin, vmax=vmax)
+ax1.set_title('Resting Derived Transmat')
+
+im2 = ax2.imshow(results_rest['transformation_matrices'][0], vmin=vmin, vmax=vmax)
+ax2.set_title('Result Rest Transmat')
+
+# Add colorbar that applies to both plots
+fig.colorbar(im1, ax=(ax1, ax2), orientation='horizontal', shrink=0.2, pad=0.1)
+plt.show()
+
+#%%
+# Load count matrices
+task_derived_count_path = os.path.join(test_dir, "task_derived", "trans_matrices_RHA_euclidean_commonmodel.h5")
+resting_derived_count_path = os.path.join(test_dir, "resting_derived", "trans_matrices_CHA_euclidean_commonmodel.h5")
+
+with h5py.File(task_derived_count_path, 'r') as f:
+    task_count_matrices = {subj: f[f'{subj}/count'][()] for subj in range(2)}
+    
+with h5py.File(resting_derived_count_path, 'r') as f:
+    resting_count_matrices = {subj: f[f'{subj}/count'][()] for subj in range(2)}
+
+# Plot task count matrices
+vmin = 0
+vmax = max(task_count_matrices[0].max(), task_count_matrices[1].max())
+
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4))
+
+im1 = ax1.imshow(task_count_matrices[0], vmin=vmin, vmax=vmax)
+ax1.set_title('Task Count Matrix Subject 0')
+
+im2 = ax2.imshow(task_count_matrices[1], vmin=vmin, vmax=vmax)
+ax2.set_title('Task Count Matrix Subject 1')
+
+# Add colorbar that applies to both plots
+fig.colorbar(im1, ax=(ax1, ax2), orientation='horizontal', shrink=0.2, pad=0.1)
+plt.show()
+
+# Plot resting count matrices 
+vmin = 0
+vmax = max(resting_count_matrices[0].max(), resting_count_matrices[1].max())
+
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4))
+
+im1 = ax1.imshow(resting_count_matrices[0], vmin=vmin, vmax=vmax)
+ax1.set_title('Resting Count Matrix Subject 0')
+
+im2 = ax2.imshow(resting_count_matrices[1], vmin=vmin, vmax=vmax)
+ax2.set_title('Resting Count Matrix Subject 1')
+
+# Add colorbar that applies to both plots
+fig.colorbar(im1, ax=(ax1, ax2), orientation='horizontal', shrink=0.2, pad=0.1)
+plt.show()
+#%%
+
+print(np.sum(results_rest['transformation_matrices'][0] == results_task['transformation_matrices'][0]))
+print(np.sum(results_rest['transformation_matrices'][1] == results_task['transformation_matrices'][1]))
+
+print(np.sum(resting_derived_transmat[0] == task_derived_transmat[0]))
+print(np.sum(resting_derived_transmat[1] == task_derived_transmat[1]))
+
+

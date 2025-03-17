@@ -48,14 +48,8 @@ def create_conn_mat(data):
     """
     conn_mat = np.corrcoef(data.T)
     
-    # Identify columns with zero variance (all zeros or constant)
-    variances = np.var(data, axis=0)
-    zero_var_cols = np.where(variances == 0)[0]
-    
-    # Set correlations involving zero-variance columns to 0
-    for i in zero_var_cols:
-        for j in zero_var_cols:
-            conn_mat[i, j] = 0
+    # Handle NaN values (including those from zero-variance columns) by setting them to 0
+    conn_mat = np.nan_to_num(conn_mat, nan=0.0)
             
     return conn_mat
 
@@ -99,33 +93,30 @@ def procrustes_hyperalign(data_list, hyp_method, iterations=3, normalize_method=
     
     if ref_subject is None:
         print("Performing hyperalignment on all subjects - Iterative alignment")
-    # Initialize lists to store aligned data and transformation matrices
+        # Initialize lists to store aligned data and transformation matrices
         aligned_data_list = [normalized_data_list[0]]  # First subject is initial reference
         
         # Iteratively align each subject to mean of previously aligned data - first iteration
         for data in normalized_data_list[1:]:
             # Calculate mean of previously aligned data
-            reference = np.mean(aligned_data_list, axis=0)  # Takes mean across first dimension (subjects)
-        
+            reference = np.mean(aligned_data_list, axis=0)  # Takes mean across first dimension
+            
             # Align current subject to the mean of previously aligned data
             R, _ = orthogonal_procrustes(data, reference)
-            # result = procrustes_hyperalign(reference, data, method, normalize_method="none")['aligned_data_list'][1]
 
             # Store results
             aligned_data_list.append(data @ R)
             
         # Subsequent iterations to refine alignment
         transformation_matrices = []
-        for _ in range(iterations - 1):
+        for iter in range(iterations):
             reference = np.mean(aligned_data_list, axis=0)
             aligned_data_list = []
             for data in normalized_data_list:
-                # align all subject to the new mean
                 R, _ = orthogonal_procrustes(data, reference)
-                
-                # Store results
                 aligned_data_list.append(data @ R)
-                transformation_matrices.append(R)
+                if iter == iterations - 2:  #if last iteration, store transformation matrix
+                    transformation_matrices.append(R)
         
         common_model = reference # last iteration's reference
     
@@ -135,19 +126,13 @@ def procrustes_hyperalign(data_list, hyp_method, iterations=3, normalize_method=
         reference = normalized_data_list[ref_subject]
         aligned_data_list = []
         transformation_matrices = []
-        # aligned_data_list = [0]*len(normalized_data_list)
-        # transformation_matrices = [0]*len(normalized_data_list)
         
         for i, data in enumerate(normalized_data_list):
             R, _ = orthogonal_procrustes(data, reference)
             aligned_data_list.append(data @ R)
             transformation_matrices.append(R)
         
-        # aligned_data_list[ref_subject] = reference
         common_model = reference # reference subject's data
-        
-        # num_voxels = data_list[0].shape[1]
-        # transformation_matrices[ref_subject] = np.eye((num_voxels, num_voxels))
         
         
     # Calculate performance metrics

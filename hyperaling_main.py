@@ -15,7 +15,7 @@ from hyperalign_perfmetrics import *
 #########################
 
 base_path = "D:/nsd_tram/natural-scenes-dataset"
-nds_MNInorm_dir = os.path.join(base_path, "nsddata_timeseries_MNInormalized")
+nsd_MNInorm_dir = os.path.join(base_path, "nsddata_timeseries_MNInormalized")
 
 output_dir = os.path.join(base_path, "output")
 os.makedirs(output_dir, exist_ok=True)
@@ -31,11 +31,11 @@ subj0 = 1
 subj1 = 2 
 
 img0 = nib.load(
-        os.path.join(nds_MNInorm_dir, f"subj{subj0:02d}_timeseries_session{sess:02d}_run{run:02d}-MNI{res}mm-masked.nii.gz")
+        os.path.join(nsd_MNInorm_dir, f"subj{subj0:02d}_timeseries_session{sess:02d}_run{run:02d}-MNI{res}mm-masked.nii.gz")
     )
 
 img1 = nib.load(
-        os.path.join(nds_MNInorm_dir, f"subj{subj1:02d}_timeseries_session{sess:02d}_run{run:02d}-MNI{res}mm-masked.nii.gz")
+        os.path.join(nsd_MNInorm_dir, f"subj{subj1:02d}_timeseries_session{sess:02d}_run{run:02d}-MNI{res}mm-masked.nii.gz")
     )
 
 #%%
@@ -114,8 +114,8 @@ plot_isc_matrices(isc_matrix_before, isc_matrix_after)
 
 #%%
 
-#test for applying resting-transmat to task data#
-######################################################
+#TEST FOR APPLYING RESTING-DERIVED TRANSMAT TO TASK DATA#
+#########################################################
 
 import os 
 import nibabel as nib
@@ -128,7 +128,7 @@ from hyperalign_perfmetrics import *
 # warnings.filterwarnings("error")
 
 base_path = "D:/nsd_tram/natural-scenes-dataset"
-nds_MNInorm_dir = os.path.join(base_path, "nsddata_timeseries_MNInormalized")
+nsd_MNInorm_dir = os.path.join(base_path, "nsddata_timeseries_MNInormalized")
 
 test_dir = os.path.join(base_path, "test")
 os.makedirs(test_dir, exist_ok=True)
@@ -147,29 +147,51 @@ subj0 = 1
 subj1 = 2 
 
 fr = 20
-to = 25
+to = 35
 
 
 resting0 = nib.load(
-        os.path.join(nds_MNInorm_dir, f"subj{subj0:02d}_timeseries_session{sess:02d}_run{run_resting:02d}-MNI{res}mm-masked.nii.gz")
+        os.path.join(nsd_MNInorm_dir, f"subj{subj0:02d}_timeseries_session{sess:02d}_run{run_resting:02d}-MNI{res}mm-masked.nii.gz")
     ).slicer[fr:to, fr:to, fr:to, :]
 
 resting1= nib.load(
-        os.path.join(nds_MNInorm_dir, f"subj{subj1:02d}_timeseries_session{sess:02d}_run{run_resting:02d}-MNI{res}mm-masked.nii.gz")
+        os.path.join(nsd_MNInorm_dir, f"subj{subj1:02d}_timeseries_session{sess:02d}_run{run_resting:02d}-MNI{res}mm-masked.nii.gz")
     ).slicer[fr:to, fr:to, fr:to, :]
 
 task0 = nib.load(
-        os.path.join(nds_MNInorm_dir, f"subj{subj0:02d}_timeseries_session{sess:02d}_run{run_task:02d}-MNI{res}mm-masked.nii.gz")
+    os.path.join(nsd_MNInorm_dir, f"subj{subj0:02d}_timeseries_session{sess:02d}_run{run_task:02d}-MNI{res}mm-masked.nii.gz")
     ).slicer[fr:to, fr:to, fr:to, :]
 
 task1= nib.load(
-        os.path.join(nds_MNInorm_dir, f"subj{subj1:02d}_timeseries_session{sess:02d}_run{run_task:02d}-MNI{res}mm-masked.nii.gz")
+        os.path.join(nsd_MNInorm_dir, f"subj{subj1:02d}_timeseries_session{sess:02d}_run{run_task:02d}-MNI{res}mm-masked.nii.gz")
     ).slicer[fr:to, fr:to, fr:to, :]
 
+#%%
+# Plot signal from one random voxel for resting0 and task0
+# x, y, z = np.random.randint(0, resting0.shape[0]), np.random.randint(0, resting0.shape[1]), np.random.randint(0, resting0.shape[2])
 
+# fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 4), sharex=True, sharey=True)
+
+# ax1.plot(resting0.get_fdata()[x,y,z,:], label=f'Voxel ({x},{y},{z})')
+# ax1.set_title(f'Resting State Signal - Subject {subj0}')
+# ax1.set_xlabel('Time')
+# ax1.set_ylabel('Signal')
+# ax1.legend()
+
+# ax2.plot(task0.get_fdata()[x,y,z,:], label=f'Voxel ({x},{y},{z})')
+# ax2.set_title(f'Task Signal - Subject {subj0}')
+# ax2.set_xlabel('Time')
+# ax2.set_ylabel('Signal')
+# ax2.legend()
+
+# plt.tight_layout()
+# plt.show()
+
+#%%
 #########################
 ##### HYPERALIGNMENT #####
 #########################
+
 
 # hyperalign task data using task-derived transmat
 task_derived_results = searchlight_hyperalign(
@@ -181,7 +203,8 @@ task_derived_results = searchlight_hyperalign(
     iterations=3,
     normalize_method="euclidean",
     ref_subject=None, # common model
-    output_dir=os.path.join(test_dir, "task_derived")
+    output_dir=os.path.join(test_dir, "task_derived"),
+    save_mem=True
 )
 
 # hyperalign task data using resting-derived transmat
@@ -194,11 +217,16 @@ resting_derived_results = searchlight_hyperalign(
     iterations=3,
     normalize_method="euclidean",
     ref_subject=None, # common model
-    output_dir=os.path.join(test_dir, "resting_derived")
+    output_dir=os.path.join(test_dir, "resting_derived"),
+    correct_transmat="z-score",
+    save_mem=True
 )
 
 #%%
-# CHECK RESULTS
+#################### CHECK RESULTS ####################
+#######################################################
+
+#FIX ME CANNOT OPEN FILES 
 import os 
 import nibabel as nib
 from hyperalign_searchlight import *
@@ -206,9 +234,9 @@ from hyperalign_procrustes import *
 from hyperalign_visualization import *
 from hyperalign_perfmetrics import *
 import h5py
+
 base_path = "D:/nsd_tram/natural-scenes-dataset"
 nds_MNInorm_dir = os.path.join(base_path, "nsddata_timeseries_MNInormalized")
-
 test_dir = os.path.join(base_path, "test")
 n_subjects = 2
 
@@ -220,7 +248,7 @@ subj0 = 1
 subj1 = 2 
 
 fr = 20
-to = 25
+to = 35
 
 resting0 = nib.load(
         os.path.join(nds_MNInorm_dir, f"subj{subj0:02d}_timeseries_session{sess:02d}_run{run_resting:02d}-MNI{res}mm-masked.nii.gz")
@@ -238,40 +266,35 @@ task1= nib.load(
         os.path.join(nds_MNInorm_dir, f"subj{subj1:02d}_timeseries_session{sess:02d}_run{run_task:02d}-MNI{res}mm-masked.nii.gz")
     ).slicer[fr:to, fr:to, fr:to, :]
 
-resting_derived_path = os.path.join(test_dir, "resting_derived", "trans_matrices_CHA_euclidean_commonmodel.h5")
-with h5py.File(resting_derived_path, 'r') as f:
+resting_derived_transmat_path = os.path.join(test_dir, "resting_derived", "trans_matrices_CHA_euclidean_commonmodel_zscoretransmat.h5")
+with h5py.File(resting_derived_transmat_path, 'r') as f:
     resting_derived_transmat = {subj: f[f'{subj}/matrix'][()] for subj in range(n_subjects)}
 
-task_derived_path = os.path.join(test_dir, "task_derived", "trans_matrices_RHA_euclidean_commonmodel.h5")
-with h5py.File(task_derived_path, 'r') as f:
+task_derived_transmat_path = os.path.join(test_dir, "task_derived", "trans_matrices_RHA_euclidean_commonmodel_zscoretransmat.h5")
+with h5py.File(task_derived_transmat_path, 'r') as f:
     task_derived_transmat = {subj: f[f'{subj}/matrix'][()] for subj in range(n_subjects)}
 
 #%%
 
-#normalize data
-# normalized_data_resting = []
+#################### COMPARISON #######################
+#######################################################
+
 normalized_data_task = []
 
-# for i, img in enumerate([resting0, resting1]):
-#     data_mat = create_data_matrix(img)
-#     corr_mat = create_conn_mat(data_mat)
-#     corr_mat_normalized = euclidean_normalize(corr_mat)
-#     normalized_data_resting.append(corr_mat_normalized)
-    
 for i, img in enumerate([task0, task1]):
     data_mat = create_data_matrix(img)
     data_mat_normalized = euclidean_normalize(data_mat)
     normalized_data_task.append(data_mat_normalized)
 
-# aligned data - comparison
 
 # derive target = mean of aligned data in task-derived
 aligned_data_task_derived_all = []
 for i, img in enumerate([task0, task1]):
-    aligned = img.get_fdata() @ task_derived_transmat[i]
+    aligned = normalized_data_task[i] @ task_derived_transmat[i]
     aligned_data_task_derived_all.append(aligned)
     
-target =  np.mean(aligned_data_task_derived_all, axis=0) # common model in task-derived
+common_model_task_derived =  np.mean(aligned_data_task_derived_all, axis=0) # common model in task-derived
+aligned_data_task_derived_all = None
 
 # take sub0 as example 
 source_subj_data = normalized_data_task[0]
@@ -280,28 +303,129 @@ source_subj_num = 0
 aligned_data_task_derived = source_subj_data @ task_derived_transmat[source_subj_num]
 aligned_data_resting_derived = source_subj_data @ resting_derived_transmat[source_subj_num]
 
-plot_aligned_signals(normalized_data_task, aligned_data_task_derived, target)
-plot_aligned_matrices(normalized_data_task, aligned_data_resting_derived, target)
+ #%%
+# plot_aligned_signals([source_subj_data], [aligned_data_task_derived],common_model=common_model_task_derived, n_voxels=5, input_type="timexvoxel")
+# plot_aligned_signals([source_subj_data], [aligned_data_resting_derived],common_model=common_model_task_derived, n_voxels=5, input_type="timexvoxel")
+
+# plot_aligned_matrices([source_subj_data], [aligned_data_resting_derived],common_model=target, input_type="timexvoxel")
+
+# Create figure with two subplots
+# Randomly select 5 voxels to plot
+n_voxels = 5
+voxel_indices = np.random.choice(source_subj_data.shape[1], n_voxels, replace=False)
+
+# Create figure with subplots side by side
+fig, axes = plt.subplots(n_voxels, 2, figsize=(20, 6*n_voxels))
+
+time = np.arange(source_subj_data.shape[0])
+
+for i, voxel_idx in enumerate(voxel_indices):
+    # Plot task-derived alignment
+    axes[i,0].plot(time, source_subj_data[:, voxel_idx], label=f'Source Data', alpha=0.7)
+    axes[i,0].plot(time, aligned_data_task_derived[:, voxel_idx], label=f'Task-derived Aligned', alpha=0.7)
+    axes[i,0].plot(time, common_model_task_derived[:, voxel_idx], label=f'Common Model', alpha=0.7)
+    axes[i,0].set_xlabel('Time')
+    axes[i,0].set_ylabel('Signal')
+    axes[i,0].set_title(f'Task-derived Alignment - Voxel {voxel_idx}')
+    axes[i,0].legend()
+
+    # Plot resting-derived alignment
+    axes[i,1].plot(time, source_subj_data[:, voxel_idx], label=f'Source Data', alpha=0.7)
+    axes[i,1].plot(time, aligned_data_resting_derived[:, voxel_idx], label=f'Rest-derived Aligned', alpha=0.7)
+    axes[i,1].plot(time, common_model_task_derived[:, voxel_idx], label=f'Common Model', alpha=0.7)
+    axes[i,1].set_xlabel('Time')
+    axes[i,1].set_ylabel('Signal')
+    axes[i,1].set_title(f'Rest-derived Alignment - Voxel {voxel_idx}')
+    axes[i,1].legend()
+
+plt.tight_layout()
+plt.show()
 
 
+#%%
+# Plot aligned signals
+n_voxels = 5
+voxel_indices = np.random.choice(source_subj_data.shape[1], n_voxels, replace=False)
+
+fig, axes = plt.subplots(n_voxels, 1, figsize=(15, 4*n_voxels))
+time = np.arange(source_subj_data.shape[0])
+
+for i, voxel_idx in enumerate(voxel_indices):
+    axes[i].plot(time, aligned_data_task_derived[:, voxel_idx], 
+                 label='Task-derived Aligned', alpha=0.7)
+    axes[i].plot(time, aligned_data_resting_derived[:, voxel_idx], 
+                 label='Rest-derived Aligned', alpha=0.7)
+    axes[i].set_xlabel('Time')
+    axes[i].set_ylabel('Signal')
+    axes[i].set_title(f'Aligned Signals Comparison - Voxel {voxel_idx}')
+    axes[i].legend()
+
+plt.tight_layout()
+plt.show()
+
+#%%
+# Plot transformation matrices
+source_subj_num = 0
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5))
+
+# Plot task-derived transformation matrix
+im1 = ax1.imshow(task_derived_transmat[source_subj_num], cmap='autumn')
+ax1.set_title(f'Task-derived Transformation Matrix\nSubject {source_subj_num}')
+ax1.set_xlabel('Voxel')
+ax1.set_ylabel('Voxel')
+fig.colorbar(im1, ax=ax1)
+
+# Plot rest-derived transformation matrix  
+im2 = ax2.imshow(resting_derived_transmat[source_subj_num], cmap='autumn')
+ax2.set_title(f'Rest-derived Transformation Matrix\nSubject {source_subj_num}')
+ax2.set_xlabel('Voxel')
+ax2.set_ylabel('Voxel')
+fig.colorbar(im2, ax=ax2)
+
+plt.tight_layout()
+plt.show()
 
 
+#%%
+# check if task-derived and resting-derived transmat are the same
+np.sum(task_derived_transmat[source_subj_num] == resting_derived_transmat[source_subj_num])
 
 
+#%% 
+# plot count matrices
+subj_num = 1
+with h5py.File(task_derived_transmat_path, 'r') as f:
+    task_count_matrices = {subj: f[f'{subj}/count'][()] for subj in range(2)}
+    
+with h5py.File(resting_derived_transmat_path, 'r') as f:
+    resting_count_matrices = {subj: f[f'{subj}/count'][()] for subj in range(2)}
 
+# Plot count matrices for subject
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5))
 
+# Plot task-derived count matrix
+im1 = ax1.imshow(task_count_matrices[subj_num], cmap='viridis')
+ax1.set_title('Task-derived Count Matrix\nSubject 1')
+ax1.set_xlabel('Voxel')
+ax1.set_ylabel('Voxel') 
+fig.colorbar(im1, ax=ax1)
 
+# Plot rest-derived count matrix
+im2 = ax2.imshow(resting_count_matrices[subj_num], cmap='viridis')
+ax2.set_title('Rest-derived Count Matrix\nSubject 1')
+ax2.set_xlabel('Voxel')
+ax2.set_ylabel('Voxel')
+fig.colorbar(im2, ax=ax2)
 
+plt.tight_layout()
+plt.show()
 
+print("Task data shape:", task0.shape)
+print("Resting data shape:", resting0.shape)
 
-
-
-
-
-
-
-
-
-
+for subj in range(2):
+    equality = np.sum(task_derived_transmat[subj] == resting_derived_transmat[subj])
+    total = np.prod(task_derived_transmat[subj].shape)
+    print(f"Subject {subj}: {equality}/{total} elements are identical")
 
 
