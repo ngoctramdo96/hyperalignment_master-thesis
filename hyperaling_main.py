@@ -58,6 +58,7 @@ RHA_results = searchlight_hyperalign(
     normalize_method="euclidean",
     ref_subject=None, # common model
     output_dir=os.path.join(output_dir, "RHA"),
+    correct_transmat="z-score",
     save_mem=True
 )
 

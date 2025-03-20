@@ -1,6 +1,112 @@
 #%%
+#LOAD DATA AND PACKAGES#
+#########################################################
 
+import os 
+import nibabel as nib
+from hyperalign_searchlight import *
+from hyperalign_procrustes import *
+from hyperalign_visualization import *
+from hyperalign_perfmetrics import *
+# Check where warnings are coming from, if from conn_mat, it's ok since the nan or inf values are set to 0 later 
+# import warnings
+# warnings.filterwarnings("error")
+
+base_path = "D:/nsd_tram/natural-scenes-dataset"
+nsd_MNInorm_dir = os.path.join(base_path, "nsddata_timeseries_MNInormalized")
+
+test_dir = os.path.join(base_path, "test")
+os.makedirs(test_dir, exist_ok=True)
+os.makedirs(os.path.join(test_dir, "task_derived"), exist_ok=True)
+os.makedirs(os.path.join(test_dir, "resting_derived"), exist_ok=True)
+
+#####################
+##### LOAD DATA #####
+#####################
+
+res = 5 
+sess = 21
+run_resting = 1
+run_task = 2
+subj_list = [1, 2]
+fr = 20
+to = 35
+
+resting_list = []
+for subj in subj_list:
+    resting_list.append(nib.load(
+            os.path.join(nsd_MNInorm_dir, f"subj{subj:02d}_timeseries_session{sess:02d}_run{run_resting:02d}-MNI{res}mm-masked.nii.gz")
+        ).slicer[fr:to, fr:to, fr:to, :])
+
+task_list = []
+for subj in subj_list:
+    task_list.append(nib.load(
+            os.path.join(nsd_MNInorm_dir, f"subj{subj:02d}_timeseries_session{sess:02d}_run{run_task:02d}-MNI{res}mm-masked.nii.gz")
+        ).slicer[fr:to, fr:to, fr:to, :])
+    
+normalize_method = "zscore"
+correction_method = "zscorecorrection"
+
+n_subjects = len(subj_list)
+
+with h5py.File(os.path.join(test_dir, "resting_derived", f"transmat_subj{subj}_CHA_{normalize_method}_commonmodel_{correction_method}.h5"), 'r') as f:
+    resting_derived_transmat = {subj: f['matrix'][()] for subj in range(n_subjects)}
+
+with h5py.File(os.path.join(test_dir, "task_derived", f"transmat_subj{subj}_RHA_{normalize_method}_commonmodel_{correction_method}.h5"), 'r') as f:
+    task_derived_transmat = {subj: f['matrix'][()] for subj in range(n_subjects)}
+
+# load count matrix 
+with h5py.File(os.path.join(test_dir, "resting_derived", f"transmat_subj{subj}_CHA_{normalize_method}_commonmodel_{correction_method}.h5"), 'r') as f:
+    resting_derived_countmat = {subj: f['count'][()] for subj in range(n_subjects)}
+
+with h5py.File(os.path.join(test_dir, "task_derived", f"transmat_subj{subj}_RHA_{normalize_method}_commonmodel_{correction_method}.h5"), 'r') as f:
+    task_derived_countmat = {subj: f['count'][()] for subj in range(n_subjects)}
+
+
+#%%
 # INSPECT EACH METHOD INDIVIDUALLY
+
+# RHA ON TASK DATA
+normalized_task = [] #zscore
+for img in task_list:
+    data_mat = create_data_matrix(img)
+    data_mat_normalized = zscore(data_mat, axis=0)
+    normalized_task.append(data_mat_normalized)
+    
+aligned_task = []
+for i, img in enumerate(task_list):
+    img_aligned = normalized_task[i] @ task_derived_transmat[i]
+    aligned_task.append(img_aligned)
+
+common_model_task = np.mean(aligned_task, axis=0)
+
+plot_aligned_signals(normalized_task, aligned_task, common_model=common_model_task, input_type="timexvoxel")
+plot_aligned_matrices(normalized_task, aligned_task, common_model=common_model_task, input_type="timexvoxel")
+
+#%%
+# INSPECT EACH METHOD INDIVIDUALLY
+
+# CHA ON TASK RESTING DATA
+normalized_resting = [] #zscore
+for img in resting_list:
+    data_mat = create_data_matrix(img)
+    data_conn_mat = create_conn_mat(data_mat)
+    data_conn_mat_normalized = zscore(data_conn_mat, axis=0)
+    normalized_resting.append(data_conn_mat_normalized)
+    
+aligned_resting = []
+for i, img in enumerate(resting_list):
+    img_aligned = normalized_resting[i] @ resting_derived_transmat[i]
+    aligned_resting.append(img_aligned)
+
+common_model_resting = np.mean(aligned_resting, axis=0)
+
+plot_aligned_signals(normalized_resting, aligned_resting, common_model=common_model_resting, input_type="voxelxvoxel")
+plot_aligned_matrices(normalized_resting, aligned_resting, common_model=common_model_resting, input_type="voxelxvoxel")
+
+#%%
+
+#%%
 # COMPARE RESULTS BETWEEN METHODS
 
 normalized_data = []
