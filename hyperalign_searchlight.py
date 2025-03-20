@@ -6,6 +6,16 @@ import h5py
 import os
 
 def voxel_tracking(input, image_shape, type):
+    """
+    Convert between voxel indices and coordinates.
+    
+    Args:
+        input (int or tuple): Voxel index or coordinate
+        image_shape (tuple): Shape of the brain volume (x, y, z, timepoints)
+        type (str): Type of conversion ("index_to_coord" or "coord_to_index")
+    Returns:
+        int or tuple: Converted voxel index or coordinate
+    """
     x, y, z = np.meshgrid(np.arange(image_shape[0]), 
                          np.arange(image_shape[1]),
                          np.arange(image_shape[2]))
@@ -78,24 +88,23 @@ def searchlight_hyperalign(data_list, image_shape, radius, stride, hyp_method, i
     Returns:
         dict: Results containing performance metrics for each searchlight
     """
-    # Get all searchlight centers and their corresponding voxel indices
-    n_subjects = len(data_list)
     
-    # Calculate number of voxels
+    ### CALCULATE NUMBER OF VOXELS AND SUBJECTS ###
+    n_subjects = len(data_list)
     if str(type(data_list[0]).__name__) == "Nifti1Image":
         n_voxels = prod(data_list[0].shape[:-1])
     else:
         n_voxels = data_list[0].shape[1]
     
-    # Setup transformation matrices storage
+    ### SET UP TRANSFORMATION MATRICES STORAGE ###
     transformation_matrices = None
     h5_files = []
     
     try:
         if save_mem:
-            # Create separate files for each subject
+            # create separate files for each subject
             for subj in range(n_subjects):
-                trans_mat_file = os.path.join(output_dir, f'transmat_subj{subj}_{hyp_method}_{normalize_method}_{ref_subject if ref_subject is not None else "commonmodel"}_{correct_transmat}correction.h5')
+                trans_mat_file = os.path.join(output_dir, f'transmat_subj{subj+1}_{hyp_method}_{normalize_method}_{ref_subject if ref_subject is not None else "commonmodel"}_{correct_transmat}correction.h5')
                 h5_file = h5py.File(trans_mat_file, 'w')
                 h5_file.create_dataset('matrix', (n_voxels, n_voxels), dtype='float32')
                 h5_file['matrix'][:] = np.zeros((n_voxels, n_voxels))
@@ -106,13 +115,14 @@ def searchlight_hyperalign(data_list, image_shape, radius, stride, hyp_method, i
             transformation_matrices = [np.zeros((n_voxels, n_voxels)) for _ in range(n_subjects)]
             count_matrices = [np.zeros((n_voxels, n_voxels)) for _ in range(n_subjects)]
         
-        # Initialize performance metrics
+        ### INITIALIZE PERFORMANCE METRICS ###
         initial_local_disparity = []
         final_local_disparity = []
         initial_local_isc = []
         final_local_isc = []
         
-        # Generate searchlight centers
+        ### SEARCHLIGHT ALIGNMENT ###
+        # generate searchlight centers
         x, y, z = np.meshgrid(np.arange(image_shape[0]), 
                              np.arange(image_shape[1]),
                              np.arange(image_shape[2]))
@@ -120,15 +130,15 @@ def searchlight_hyperalign(data_list, image_shape, radius, stride, hyp_method, i
         centers = all_coords[::stride]
         total_centers = len(centers)
                 
-        # Process each searchlight
+        # process each searchlight
         for center_idx, center in enumerate(centers):
             
-            # Get searchlight indices
+            # get neighboring voxels
             local_image_coords = get_searchlight_indices(center, image_shape[:-1], radius)
             local_image_indices = [voxel_tracking(tuple(coord), image_shape, "coord_to_index") 
                                  for coord in local_image_coords]
             
-            # Extract local data
+            # extract local data
             local_image_data = []
             if str(type(data_list[0]).__name__) == "Nifti1Image":
                 for subj_image in data_list:
@@ -146,7 +156,7 @@ def searchlight_hyperalign(data_list, image_shape, radius, stride, hyp_method, i
                 for subj_data in data_list:
                     local_image_data.append(subj_data[:, local_image_indices])
             
-            # Perform local hyperalignment
+            # perform local hyperalignment
             local_results = procrustes_hyperalign(
                 local_image_data,
                 hyp_method=hyp_method,
@@ -155,7 +165,7 @@ def searchlight_hyperalign(data_list, image_shape, radius, stride, hyp_method, i
                 ref_subject=ref_subject
             )
             
-            # Update transformation matrices
+            # update transformation matrices
             for subj in range(n_subjects):
                 if save_mem:
                     current_matrix = h5_files[subj]['matrix'][:]
@@ -174,7 +184,7 @@ def searchlight_hyperalign(data_list, image_shape, radius, stride, hyp_method, i
                             transformation_matrices[subj][idx, jdx] += local_results['transformation_matrices'][subj][i, j]
                             count_matrices[subj][idx, jdx] += 1
             
-            # Store performance metrics
+            # store performance metrics
             initial_local_disparity.append(local_results['initial_disparity_mat'].mean())
             final_local_disparity.append(local_results['final_disparity_mat'].mean())
             initial_local_isc.append(local_results['initial_isc_mat'].mean())
@@ -182,13 +192,13 @@ def searchlight_hyperalign(data_list, image_shape, radius, stride, hyp_method, i
             
             print(f"Processed {(center_idx + 1)/total_centers*100:.2f}% searchlights")
         
-        # After all searchlights, normalize matrices
+        ### NORMALIZE TRANSFORMATION MATRICES, SAVE TO DISK IF SAVE_MEM IS TRUE ###
         if save_mem:
             for subj in range(n_subjects):
                 matrix = h5_files[subj]['matrix'][:]
                 if correct_transmat == "count":
                     count = h5_files[subj]['count'][:]
-                    # Avoid division by zero
+                    # avoid division by zero
                     count[count == 0] = 1
                     matrix /= count
                 elif correct_transmat == "z-score":
@@ -197,7 +207,7 @@ def searchlight_hyperalign(data_list, image_shape, radius, stride, hyp_method, i
         else:
             for subj in range(n_subjects):
                 if correct_transmat == "count":
-                    # Avoid division by zero
+                    # avoid division by zero
                     count_matrices[subj][count_matrices[subj] == 0] = 1
                     transformation_matrices[subj] /= count_matrices[subj]
                 elif correct_transmat == "z-score":
@@ -212,7 +222,7 @@ def searchlight_hyperalign(data_list, image_shape, radius, stride, hyp_method, i
         }
         
     finally:
-        # Ensure all files are closed even if an error occurs
+        # ensure all files are closed even if an error occurs
         for h5_file in h5_files:
             h5_file.close()
 

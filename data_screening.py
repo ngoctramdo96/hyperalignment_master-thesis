@@ -152,8 +152,3 @@ print(data.shape)
 print(data.header.get_zooms())
 print(data.header)
 print(data.affine)
-
-#%%
-## TEST AREA ##
-import numpy as np
-affine = np.diag([1]*3 + [1])
