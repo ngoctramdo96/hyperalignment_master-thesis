@@ -8,6 +8,7 @@ from hyperalign_searchlight import *
 from hyperalign_procrustes import *
 from hyperalign_visualization import *
 from hyperalign_perfmetrics import *
+from hyperalign_result_inspection import *
 # Check where warnings are coming from, if from conn_mat, it's ok since the nan or inf values are set to 0 later 
 # import warnings
 # warnings.filterwarnings("error")
@@ -64,9 +65,11 @@ with h5py.File(os.path.join(test_dir, "task_derived", f"transmat_subj{subj}_RHA_
 
 
 #%%
-# INSPECT EACH METHOD INDIVIDUALLY
+# INSPECT RHA ON TASK DATA
 
-# RHA ON TASK DATA
+#original image_shape:
+image_shape = (41, 48, 39)
+
 normalized_task = [] #zscore
 for img in task_list:
     data_mat = create_data_matrix(img)
@@ -80,13 +83,11 @@ for i, img in enumerate(task_list):
 
 common_model_task = np.mean(aligned_task, axis=0)
 
-plot_aligned_signals(normalized_task, aligned_task, common_model=common_model_task, input_type="timexvoxel")
-plot_aligned_matrices(normalized_task, aligned_task, common_model=common_model_task, input_type="timexvoxel")
+plot_aligned_signals(normalized_task, aligned_task, image_shape=task_list[0].shape, input_type="timexvoxel")
+plot_aligned_matrices(normalized_task, aligned_task, input_type="timexvoxel")
 
 #%%
-# INSPECT EACH METHOD INDIVIDUALLY
-
-# CHA ON TASK RESTING DATA
+# INSPECT CHA ON TASK RESTING DATA
 normalized_resting = [] #zscore
 for img in resting_list:
     data_mat = create_data_matrix(img)

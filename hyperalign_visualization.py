@@ -1,6 +1,7 @@
 #%%
 import matplotlib.pyplot as plt
 import numpy as np
+from hyperalign_searchlight import voxel_tracking
 
 #%%
 def plot_aligned_matrices(signal_list_before, signal_list_after, common_model=None, n_voxels=100, input_type="voxelxvoxel"):
@@ -151,7 +152,7 @@ def plot_isc_matrices(initial_isc_mat, final_isc_mat):
     ax2.set_ylabel("Subject")
     plt.show()
 
-def plot_aligned_signals(signal_list_before, signal_list_after, voxel_indices=None, 
+def plot_aligned_signals(signal_list_before, signal_list_after, image_shape, voxel_indices=None, 
                          common_model=None, n_voxels=5, input_type="voxelxvoxel"):
     """
     Plots example voxel timecourses before and after alignment.
@@ -159,6 +160,8 @@ def plot_aligned_signals(signal_list_before, signal_list_after, voxel_indices=No
     Args: 
         signal_list_before (list): List of signal data before alignment
         signal_list_after (list): List of signal data after alignment
+        image_shape (tuple): Shape of the brain volume (x, y, z, timepoints)
+        voxel_indices (list): List of voxel indices to plot, only need to specify if voxel_indices is not provided
         n_voxels (int): Number of example voxels to plot, only need to specify if voxel_indices is not provided
         input_type (str): "voxelxvoxel" or "timexvoxel"
     """
@@ -183,6 +186,8 @@ def plot_aligned_signals(signal_list_before, signal_list_after, voxel_indices=No
         voxel_indices = np.random.choice(signal_list_before[0].shape[1], n_voxels, replace=False)
     
     for i, vox_idx in enumerate(voxel_indices):
+        # track location of voxel
+        voxel_location = voxel_tracking(vox_idx, image_shape, "index_to_coord")
         # Before alignment
         for j in range(n_subjects):
             try:
@@ -202,7 +207,7 @@ def plot_aligned_signals(signal_list_before, signal_list_after, voxel_indices=No
                 print(f"Error plotting subject {j} data: {e}")
                 continue
 
-        axes[i,0].set_title(f'Before Alignment - Voxel {vox_idx}')
+        axes[i,0].set_title(f'Before Alignment - Voxel {voxel_location}')
         axes[i,0].legend()
         
         # After alignment  
@@ -229,7 +234,7 @@ def plot_aligned_signals(signal_list_before, signal_list_after, voxel_indices=No
                          color='black', label='Common Model', alpha=0.7)
             axes[i,1].legend()
                 
-        axes[i,1].set_title(f'After Alignment - Voxel {vox_idx}')
+        axes[i,1].set_title(f'After Alignment - Voxel {voxel_location}')
         axes[i,1].legend()
     
     plt.tight_layout()
