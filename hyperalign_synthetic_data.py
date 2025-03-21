@@ -1,18 +1,22 @@
 
 #%%
+# LOAD MODULES #
+################
+
 from hyperalign_procrustes import procrustes_hyperalign, euclidean_normalize
 from hyperalign_searchlight import *
 from hyperalign_visualization import *
 from hyperalign_perfmetrics import *
 import numpy as np
 import matplotlib.pyplot as plt
+%matplotlib inline
 
 #%%
-# HYPERALIGNMENT TESTING - 2 TASK DATA #
-#######################################
+# HYPERALIGNMENT 2 TASK DATA #
+##############################
 
 # Create synthetic test data
-np.random.seed(42)  # For reproducibility
+np.random.seed(42)
 
 # Number of timepoints and voxels
 n_timepoints = 100
@@ -30,7 +34,7 @@ data1 = np.hstack([
 ])
 
 # Create rotation matrix
-theta = np.pi/2  # 90 degree rotation instead of 45
+theta = np.pi/2  # 90 degree rotation
 scale = 2.0  # Scale up subject 2's data
 shift = 1.0  # Add a constant shift
 
@@ -53,7 +57,10 @@ noise = np.random.normal(0, 0.2, base_data2.shape)
 data2 = base_data2 + noise
 
 # Run hyperalignment
-result = procrustes_hyperalign([data1, data2], hyp_method="RHA", normalize_method="euclidean", ref_subject=0) # index0 
+result = procrustes_hyperalign([data1, data2],                  # list of data matrices
+                               normalize_method="euclidean",    # normalization applied to data matrices prior to alignment in a column-wise/feature-wise manner
+                               hyp_method="RHA",                # alignment done directly on data matrices shape (timepoints, voxels)
+                               ref_subject=0)                   # alignment reference subject index
 
 # Print alignment metrics
 print("Initial disparity:", result['initial_disparity_mat'].mean())
@@ -72,8 +79,8 @@ plot_isc_matrices(result['initial_isc_mat'], result['final_isc_mat'])
 
 
 #%%
-# HYPERALIGNMENT TESTING - 2 CONNECTIVITY MATRICES#
-###################################################
+# HYPERALIGNMENT 2 CONNECTIVITY MATRICES #
+##########################################
 
 # Create two simple connectivity matrices that are rotated 90 degrees relative to each other
 n = 10  # Size of matrices
@@ -91,7 +98,10 @@ conn2 = (conn2 + 1) / 2  # Normalize to 0-1 range
 np.fill_diagonal(conn2, 1)  # Set diagonal to 1
 
 # Run hyperalignment on these matrices
-result = procrustes_hyperalign([conn1, conn2], hyp_method="RHA", normalize_method="euclidean", ref_subject=0) #set RHA to skip con_matt calculation
+result = procrustes_hyperalign([conn1, conn2],                  # list of data matrices
+                               normalize_method="euclidean",    # normalization applied to data matrices prior to alignment in a column-wise/feature-wise manner
+                               hyp_method="RHA",                #set RHA to skip con_matt calculation step, the actual method is therefore still CHA
+                               ref_subject=0)                   # alignment reference subject index
 
 print("\nSimple Rotated Matrices Hyperalignment Results:")
 print("Initial disparity:", result['initial_disparity_mat'].mean())
@@ -121,7 +131,7 @@ pattern1 = np.sin(t)[:, np.newaxis]
 pattern2 = np.cos(t)[:, np.newaxis]
 
 # Create subject 1 data with two clear patterns
-data1 = np.hstack([
+data0 = np.hstack([
     pattern1 * np.random.uniform(0.5, 1.5, (1, 25)),  # First half responds like pattern 1
     pattern2 * np.random.uniform(0.5, 1.5, (1, 25))   # Second half responds like pattern 2
 ])
@@ -138,68 +148,73 @@ rotation = np.array([[np.cos(theta), -np.sin(theta)],
 patterns = np.hstack([pattern1, pattern2])  # Combine patterns
 rotated_patterns = patterns @ rotation   # Apply rotation to patterns
 
-base_data2 = np.hstack([
+base_data1 = np.hstack([
     rotated_patterns[:, 0:1] * np.random.uniform(0.5, 1.5, (1, 25)),  # First rotated pattern
     rotated_patterns[:, 1:2] * np.random.uniform(0.5, 1.5, (1, 25))   # Second rotated pattern
 ])
 
 # Apply scale and shift transformations
-base_data2 = scale * base_data2 + shift
+base_data1 = scale * base_data1 + shift
 
-noise = np.random.normal(0, 0.2, base_data2.shape)
-data2 = base_data2 + noise
+noise = np.random.normal(0, 0.2, base_data1.shape)
+data1 = base_data1 + noise
 
 # Run hyperalignment 
-# Fake data so it's not really replicate the resting state data. 
+# Fake data so it's not really replicate the resting state data, only testing purpose here
 # The input from CHA should actually be resting state data and not connectivity from task data
 
-result_task = procrustes_hyperalign([data1, data2], hyp_method="RHA", iterations=3, normalize_method="euclidean", ref_subject=0)
-result_rest = procrustes_hyperalign([data1, data2], hyp_method="CHA", iterations=3, normalize_method="euclidean", ref_subject=0)
+result_task = procrustes_hyperalign([data0, data1], hyp_method="RHA", iterations=3, normalize_method="euclidean", ref_subject=0)
+result_rest = procrustes_hyperalign([data0, data1], hyp_method="CHA", iterations=3, normalize_method="euclidean", ref_subject=0)
 
 
 # Apply transformation matrix from resting to task data
-data1_target = euclidean_normalize(data1)
 
-data2_untransformed = euclidean_normalize(data2)
-data2_transformed_rest = data2_untransformed @ result_rest['transformation_matrices'][1]
-data2_transformed_task = result_task['aligned_data_list'][1]
+# target data
+data0_target = euclidean_normalize(data0)
+
+# source data
+data1_untransformed = euclidean_normalize(data1)
+
+#tranform source data using resting-based transformation matrix and task-based transformation matrix
+data1_transformed_rest = data1_untransformed @ result_rest['transformation_matrices'][1]
+data1_transformed_task = result_task['aligned_data_list'][1]
     
 # Calculate disparity between 2 types of transformed data and target data
-disparity_trans_vs_target = calculate_disparity_matrix([data2_transformed_rest, data1_target])
+disparity_trans_vs_target = calculate_disparity_matrix([data1_transformed_rest, data0_target])
 
 print("Disparity between transformed data using task-based matrix and target data", result_task['final_disparity_mat'].mean())
 print("Disparity between transformed data using resting-based matrix and target data:", disparity_trans_vs_target.mean())
 
     
 # Calculate ISC between transformed data and target data
-isc_trans_vs_target = calculate_isc_matrix([data2_transformed_rest, data1_target])
+isc_trans_vs_target = calculate_isc_matrix([data1_transformed_rest, data0_target])
 print("ISC between transformed data using task-based matrix and target data", result_task['final_isc_mat'].mean())
 print("ISC between transformed data using resting-based matrix and target data:", isc_trans_vs_target.mean())
 
 # Plot aligned signals
-voxel_indices = np.random.choice(data2_transformed_rest.shape[1], 3, replace=False)
+voxel_indices = np.random.choice(data1_transformed_rest.shape[1], 3, replace=False)
 
 for voxel_idx in voxel_indices:
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4), sharex=True, sharey=True)
     
     # Plot data in both axes
-    ax1.plot(data1_target[:, voxel_idx])
-    ax1.plot(data2_transformed_task[:, voxel_idx])
+    ax1.plot(data0_target[:, voxel_idx])
+    ax1.plot(data1_transformed_task[:, voxel_idx])
     ax1.legend(['target', 'transformed'])
     ax1.set_title('Using transformation from task')
 
-    ax2.plot(data1_target[:, voxel_idx])
-    ax2.plot(data2_transformed_rest[:, voxel_idx])
+    ax2.plot(data0_target[:, voxel_idx])
+    ax2.plot(data1_transformed_rest[:, voxel_idx])
     ax2.legend(['target', 'transformed'])
     ax2.set_title('Using transformation from resting')
     
     # Get min and max y values across both plots
-    ymin = min(data1_target[:, voxel_idx].min(),
-               data2_transformed_task[:, voxel_idx].min(),
-               data2_transformed_rest[:, voxel_idx].min())
-    ymax = max(data1_target[:, voxel_idx].max(),
-               data2_transformed_task[:, voxel_idx].max(), 
-               data2_transformed_rest[:, voxel_idx].max())
+    ymin = min(data0_target[:, voxel_idx].min(),
+               data1_transformed_task[:, voxel_idx].min(),
+               data1_transformed_rest[:, voxel_idx].min())
+    ymax = max(data0_target[:, voxel_idx].max(),
+               data1_transformed_task[:, voxel_idx].max(), 
+               data1_transformed_rest[:, voxel_idx].max())
     
     # Set same y axis limits for both plots
     ax1.set_ylim(ymin, ymax)
@@ -209,8 +224,9 @@ for voxel_idx in voxel_indices:
 
 
 #%%
-# MULTIPLE SUBJECTS HYPERALIGNMENT TESTING #
-###########################################
+# MULTIPLE SUBJECTS HYPERALIGNMENT #
+####################################
+
 hyp_method = "RHA"
 normalize_method = "euclidean"
 ref_subject = None
@@ -298,10 +314,11 @@ data_list = [np.random.randn(10, 125) for _ in range(3)]
 radius = 1
 iterations = 3
 
-results = searchlight_hyperalign(data_list, image_shape=(5, 5, 5, 100), 
+results = searchlight_hyperalign(data_list, 
+                                 image_shape=(5, 5, 5, 100), # for defining the searchlight sphere
                                  radius=radius, hyp_method=hyp_method, 
                                  iterations=iterations, normalize_method=normalize_method, 
-                                 ref_subject=ref_subject, stride=1, correct_transmat="z-score")
+                                 ref_subject=ref_subject, stride=1, correct_transmat="zscore")
 
 
 plt.plot(results['initial_local_disparity'], label='initial')
@@ -334,7 +351,6 @@ voxel_indices = np.random.choice(data_list[0].shape[1], 5, replace=False)
 plot_aligned_signals(normalized_data, aligned_data, voxel_indices, common_model=common_model, input_type=input_type_vis)
 plot_aligned_matrices(normalized_data, aligned_data, common_model=common_model, input_type=input_type_vis)
 
-#%%
 disparity_matrix_before = calculate_disparity_matrix(normalized_data)
 disparity_matrix_after = calculate_disparity_matrix(aligned_data)
 isc_matrix_before = calculate_isc_matrix(normalized_data)
@@ -351,28 +367,22 @@ print("Initial ISC mean:", isc_matrix_before.mean(),
 
 #%%
 
-# TEST COUNT OF TRANSFORMATION MATRIX #
-#######################################
-
-from hyperalign_procrustes import *
-from hyperalign_searchlight import *
-from hyperalign_visualization import *
-import numpy as np
-import matplotlib.pyplot as plt
-import h5py
+# CHECK COUNT PATTERNS OF TRANSFORMATION MATRIX and SAVE MEMORY SOLUTION#
+#################################################
 
 data_list = [np.random.randn(10, 125) for _ in range(3)]
 
 base_path = "D:/nsd_tram/natural-scenes-dataset"
-# test_dir = os.path.join(base_path, "test_synthetic_data")
-# os.makedirs(test_dir, exist_ok=True)
-# os.makedirs(os.path.join(test_dir, "task_derived"), exist_ok=True)
-# os.makedirs(os.path.join(test_dir, "resting_derived"), exist_ok=True)
+test_dir = os.path.join(base_path, "test_synthetic_data")
+os.makedirs(test_dir, exist_ok=True)
+os.makedirs(os.path.join(test_dir, "task_derived"), exist_ok=True)
+os.makedirs(os.path.join(test_dir, "resting_derived"), exist_ok=True)
 
 radius = 1
 iterations = 3
 stride = 1
 
+# Test save mem to see if writing on disk and working directly on memory are implemented identically
 save_mem = True
 _ = searchlight_hyperalign(data_list, image_shape=(5, 5, 5, 10), 
                                  radius=radius, hyp_method="RHA", 
@@ -395,8 +405,8 @@ results_rest = searchlight_hyperalign(data_list, image_shape=(5, 5, 5, 10),
                                  iterations=iterations, normalize_method="euclidean", 
                                  ref_subject=None, stride=stride, save_mem=save_mem, output_dir=os.path.join(test_dir, "resting_derived"))
 
-#%%
-# import transmat
+
+# import transmat from save_mem=True option
 resting_derived_transmat_path = os.path.join(test_dir, "resting_derived", "trans_matrices_CHA_euclidean_commonmodel.h5")
 with h5py.File(resting_derived_transmat_path, 'r') as f:
     resting_derived_transmat = {subj: f[f'{subj}/matrix'][()] for subj in range(2)}
@@ -406,6 +416,9 @@ with h5py.File(task_derived_transmat_path, 'r') as f:
     task_derived_transmat = {subj: f[f'{subj}/matrix'][()] for subj in range(2)}
     
 #%%
+# PLOT TRANSFORMATION MATRIX OF 2 SAVED OPTIONS #
+###############################################
+
 # Get min and max values across both matrices for consistent scaling
 vmin = min(resting_derived_transmat[0].min(), results_rest['transformation_matrices'][0].min())
 vmax = max(resting_derived_transmat[0].max(), results_rest['transformation_matrices'][0].max())
@@ -423,6 +436,12 @@ fig.colorbar(im1, ax=(ax1, ax2), orientation='horizontal', shrink=0.2, pad=0.1)
 plt.show()
 
 #%%
+# PLOT COUNT MATRICES #
+######################
+
+# Check count patterns of transformation matrix since searchlight hyperalignment return transformation matrix calculated by combining all local transformation matrices
+# Overlap of the searchlight sphere lead to overlap of transformation matrix in an uneven manner. 
+
 # Load count matrices
 task_derived_count_path = os.path.join(test_dir, "task_derived", "trans_matrices_RHA_euclidean_commonmodel.h5")
 resting_derived_count_path = os.path.join(test_dir, "resting_derived", "trans_matrices_CHA_euclidean_commonmodel.h5")
@@ -465,11 +484,13 @@ ax2.set_title('Resting Count Matrix Subject 1')
 fig.colorbar(im1, ax=(ax1, ax2), orientation='horizontal', shrink=0.2, pad=0.1)
 plt.show()
 #%%
+# CHECK IF TRANSFORMATION MATRIX FROM REST AND TASK DATA ARE IDENTICAL #
+########################################################################
 
+# for save_mem=False
 print(np.sum(results_rest['transformation_matrices'][0] == results_task['transformation_matrices'][0]))
 print(np.sum(results_rest['transformation_matrices'][1] == results_task['transformation_matrices'][1]))
 
+# for save_mem=True
 print(np.sum(resting_derived_transmat[0] == task_derived_transmat[0]))
 print(np.sum(resting_derived_transmat[1] == task_derived_transmat[1]))
-
-

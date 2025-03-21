@@ -19,7 +19,7 @@ def calculate_isc_matrix(data_list):
 
 def calculate_disparity_matrix(data_list):
     """
-    Calculate the disparity between all pairs of subjects in the data list.
+    Calculate the disparity (distance between two matrices - Frobenius) between all pairs of subjects in the data list.
     """
     n_subjects = len(data_list)
     disparity_mat = np.zeros((n_subjects, n_subjects))

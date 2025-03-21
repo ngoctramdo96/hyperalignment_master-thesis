@@ -7,7 +7,7 @@ import os
 
 def voxel_tracking(input, image_shape, type):
     """
-    Convert between voxel indices and coordinates.
+    Convert between voxel indices and coordinate as to keep track of the voxel location in anatomical space.
     
     Args:
         input (int or tuple): Voxel index or coordinate
@@ -31,19 +31,17 @@ def voxel_tracking(input, image_shape, type):
     
 def get_searchlight_indices(center, image_shape, radius=1):
     """
-    Get indices of points in a 3x3x3 cube centered around the given point,
-    only including points that fall within the valid coordinate bounds.
+    Get indices of points in a cube centered around the given point
     
     Args:
         center (np.ndarray): Coordinates of searchlight center (x,y,z)
-        radius (int): Radius in voxel units (default=1, determines cube size)
-        min_coords (np.ndarray, optional): Minimum valid coordinates (x,y,z)
-        max_coords (np.ndarray, optional): Maximum valid coordinates (x,y,z)
-        
+        image_shape (tuple): Shape of the brain volume (x, y, z, timepoints)
+        radius (int): Radius in voxel units (radius=1 means 1 step to all directions from the center, results in a 3x3x3 cube)
+
     Returns:
         np.ndarray: Array of coordinates for valid points in the cube
     """
-    # Define volume bounds from image shape
+    # Define volume bounds from image shape as to exclude points outside the brain volume
     min_coords = np.array([0, 0, 0])
     max_coords = np.array([s-1 for s in image_shape])
     
@@ -58,11 +56,9 @@ def get_searchlight_indices(center, image_shape, radius=1):
     # Stack coordinates into a single array
     all_points = np.column_stack((x.ravel(), y.ravel(), z.ravel()))
     
-    # If bounds are provided, filter points to only include those within bounds
-    if min_coords is not None and max_coords is not None:
-        # Create mask for points within bounds
-        within_bounds = np.all((all_points >= min_coords) & (all_points <= max_coords), axis=1)
-        all_points = all_points[within_bounds]
+    # Create mask for points within bounds
+    within_bounds = np.all((all_points >= min_coords) & (all_points <= max_coords), axis=1)
+    all_points = all_points[within_bounds]
     
     return all_points.astype(int)
 
@@ -74,9 +70,10 @@ def searchlight_hyperalign(data_list, image_shape, radius, stride, hyp_method, i
     Perform searchlight-based hyperalignment with improved memory management.
     
     Args:
-        data_list (list): List of subject data arrays, each of shape (timepoints, voxels) or Nifti1Image
+        data_list (list of np.ndarray or list of Nifti1Image): List of fMRI data matrices of shape (timepoints, voxels)
         image_shape (tuple): Shape of the brain volume (x, y, z, timepoints)
         radius (float): Radius of searchlight sphere in voxel units
+        stride (int): Stride of searchlight sphere in voxel units
         hyp_method (str): Hyperalignment method ("RHA" or "CHA")
         iterations (int): Number of iterations for alignment
         normalize_method (str): Normalization method ("euclidean", "zscore", or "none")
@@ -115,14 +112,15 @@ def searchlight_hyperalign(data_list, image_shape, radius, stride, hyp_method, i
             transformation_matrices = [np.zeros((n_voxels, n_voxels)) for _ in range(n_subjects)]
             count_matrices = [np.zeros((n_voxels, n_voxels)) for _ in range(n_subjects)]
         
-        ### INITIALIZE PERFORMANCE METRICS ###
+        ### SET UP PERFORMANCE METRICS STORAGE ###
         initial_local_disparity = []
         final_local_disparity = []
         initial_local_isc = []
         final_local_isc = []
         
         ### SEARCHLIGHT ALIGNMENT ###
-        # generate searchlight centers
+        
+        # generate all searchlight centers
         x, y, z = np.meshgrid(np.arange(image_shape[0]), 
                              np.arange(image_shape[1]),
                              np.arange(image_shape[2]))
@@ -130,7 +128,7 @@ def searchlight_hyperalign(data_list, image_shape, radius, stride, hyp_method, i
         centers = all_coords[::stride]
         total_centers = len(centers)
                 
-        # process each searchlight
+        # hyperalign each searchlight
         for center_idx, center in enumerate(centers):
             
             # get neighboring voxels
@@ -165,7 +163,7 @@ def searchlight_hyperalign(data_list, image_shape, radius, stride, hyp_method, i
                 ref_subject=ref_subject
             )
             
-            # update transformation matrices
+            # update the whole brain transformation matrices by adding the local transformation matrices at the corresponding voxel locations
             for subj in range(n_subjects):
                 if save_mem:
                     current_matrix = h5_files[subj]['matrix'][:]
@@ -190,9 +188,10 @@ def searchlight_hyperalign(data_list, image_shape, radius, stride, hyp_method, i
             initial_local_isc.append(local_results['initial_isc_mat'].mean())
             final_local_isc.append(local_results['final_isc_mat'].mean())
             
+            # print progress
             print(f"Processed {(center_idx + 1)/total_centers*100:.2f}% searchlights")
         
-        ### NORMALIZE TRANSFORMATION MATRICES, SAVE TO DISK IF SAVE_MEM IS TRUE ###
+        ### NORMALIZE TRANSFORMATION MATRICES ###
         if save_mem:
             for subj in range(n_subjects):
                 matrix = h5_files[subj]['matrix'][:]
@@ -201,7 +200,7 @@ def searchlight_hyperalign(data_list, image_shape, radius, stride, hyp_method, i
                     # avoid division by zero
                     count[count == 0] = 1
                     matrix /= count
-                elif correct_transmat == "z-score":
+                elif correct_transmat == "zscore":
                     matrix = zscore(matrix, axis=0)
                 h5_files[subj]['matrix'][:] = matrix
         else:
@@ -210,7 +209,7 @@ def searchlight_hyperalign(data_list, image_shape, radius, stride, hyp_method, i
                     # avoid division by zero
                     count_matrices[subj][count_matrices[subj] == 0] = 1
                     transformation_matrices[subj] /= count_matrices[subj]
-                elif correct_transmat == "z-score":
+                elif correct_transmat == "zscore":
                     transformation_matrices[subj] = zscore(transformation_matrices[subj], axis=0)
         
         return {
