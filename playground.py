@@ -108,3 +108,7 @@ group2 = np.mean(data[18:], 0)
 # plot
 geo = hyp.plot([group1[:50, :], group2[:50, :]])
 #%%
+from nilearn import datasets
+
+# Fetch the MNI152 T1 template (5mm resolution)
+mni_template = datasets.load_mni152_template(resolution=5)
