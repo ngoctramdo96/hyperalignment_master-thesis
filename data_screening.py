@@ -375,35 +375,6 @@ plt.show()
 #%%
 # TEST IF NUMERICAL NORMALIZATION MAKE RESTING AND TASK MORE SIMILAR AND MORE 0 #
 #################################################################################
-def euclidean_normalize(data):
-    """
-    data (np.ndarray): data matrix of shape (timepoints, voxels) or (voxels, voxels) connectivity matrix
-    Center and normalize the data matrix.
-    """
-    data = data.astype(np.float64)
-    data_centered = data - np.mean(data, axis=0, keepdims=True)
-    # prevent underflow
-    data_centered += 1e-10
-    
-    data_norm = np.linalg.norm(data_centered, axis=0, keepdims=True)
-    # avoid division by zero
-    data_norm = np.where(data_norm == 0, 1e-10, data_norm)
-    
-    # Normalize
-    normalized_data = data_centered / data_norm
-    
-    return normalized_data
-
-def zscore(data, axis=0):
-    """
-    data (np.ndarray): data matrix of shape (timepoints, voxels) or (voxels, voxels) connectivity matrix/transformation matrix
-    Center and normalize the data matrix.
-    """
-    data_centered = data - np.mean(data, axis=axis)
-    data_std = np.std(data_centered, axis=axis)
-    # avoid division by zero
-    data_std = np.where(data_std == 0, 1e-16, data_std)
-    return data_centered / data_std
 
 
 from math import prod
