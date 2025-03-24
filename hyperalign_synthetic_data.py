@@ -78,6 +78,101 @@ plot_disparity_matrices(result['initial_disparity_mat'], result['final_disparity
 plot_isc_matrices(result['initial_isc_mat'], result['final_isc_mat'])
 
 
+
+
+#%%
+### HYPERALIGN MORE COMPLEX DATA ###
+import numpy as np
+
+# Create synthetic test data
+np.random.seed(42)
+
+# Number of timepoints and voxels
+n_timepoints = 100
+n_voxels = 50
+
+# Create underlying patterns
+t = np.linspace(0, 4*np.pi, n_timepoints)
+patterns = np.zeros((n_timepoints, 10))
+
+# Define 10 different patterns
+patterns[:, 0] = np.sin(t)                    # Sine wave
+patterns[:, 1] = np.cos(t)                    # Cosine wave
+patterns[:, 2] = np.tanh(t)                   # Hyperbolic tangent
+patterns[:, 3] = t                            # Linear
+patterns[:, 4] = t**2                         # Quadratic
+patterns[:, 5] = np.exp(-t/4)                 # Exponential decay
+patterns[:, 6] = np.log(t + 1)                # Logarithmic
+patterns[:, 7] = np.sin(t) * np.cos(t)        # Sine-cosine product
+patterns[:, 8] = np.abs(t - 2*np.pi)          # V-shape
+patterns[:, 9] = np.mod(t, 2)                 # Sawtooth-like
+
+# Normalize patterns to have similar scales
+patterns = (patterns - patterns.mean(axis=0)) / patterns.std(axis=0)
+
+# Create subject 1 data with 10 patterns (5 voxels per pattern)
+data1 = np.hstack([
+    patterns[:, 0:1] * np.random.uniform(0.5, 1.5, (1, 5)),
+    patterns[:, 1:2] * np.random.uniform(0.5, 1.5, (1, 5)),
+    patterns[:, 2:3] * np.random.uniform(0.5, 1.5, (1, 5)),
+    patterns[:, 3:4] * np.random.uniform(0.5, 1.5, (1, 5)),
+    patterns[:, 4:5] * np.random.uniform(0.5, 1.5, (1, 5)),
+    patterns[:, 5:6] * np.random.uniform(0.5, 1.5, (1, 5)),
+    patterns[:, 6:7] * np.random.uniform(0.5, 1.5, (1, 5)),
+    patterns[:, 7:8] * np.random.uniform(0.5, 1.5, (1, 5)),
+    patterns[:, 8:9] * np.random.uniform(0.5, 1.5, (1, 5)),
+    patterns[:, 9:10] * np.random.uniform(0.5, 1.5, (1, 5))
+])
+
+# Create rotation matrix for 10D space (simplified to 2D rotation applied in pairs)
+theta = np.pi/2  # 90 degree rotation
+scale = 2.0      # Scale up subject 2's data
+shift = 1.0      # Add a constant shift
+
+rotation = np.array([[np.cos(theta), -np.sin(theta)],
+                    [np.sin(theta), np.cos(theta)]])
+
+# Create subject 2 data by rotating pattern pairs and adding more noise
+base_data2 = np.zeros((n_timepoints, n_voxels))
+for i in range(5):  # 5 pairs of patterns
+    pair = patterns[:, 2*i:2*i+2] @ rotation
+    base_data2[:, 10*i:10*i+5] = pair[:, 0:1] * np.random.uniform(0.5, 1.5, (1, 5))
+    base_data2[:, 10*i+5:10*i+10] = pair[:, 1:2] * np.random.uniform(0.5, 1.5, (1, 5))
+
+# Apply scale and shift transformations
+base_data2 = scale * base_data2 + shift
+
+# Add more noise (increased from 0.2 to 0.5 standard deviation)
+noise = np.random.normal(0, 0.15, base_data2.shape)
+data2 = base_data2 + noise
+
+for i in range(data2.shape[1]):
+    plt.plot(data1[:, i])
+    plt.plot(data2[:, i])
+    # plt.show()
+
+# Run hyperalignment
+result = procrustes_hyperalign([data1, data2],                  # list of data matrices
+                               normalize_method="euclidean",    # normalization applied to data matrices prior to alignment in a column-wise/feature-wise manner
+                               hyp_method="RHA",                # alignment done directly on data matrices shape (timepoints, voxels)
+                               ref_subject=0)                   # alignment reference subject index
+
+# Print alignment metrics
+print("Initial disparity:", result['initial_disparity_mat'].mean())
+print("Final disparity:", result['final_disparity_mat'].mean())
+print("Initial ISC:", result['initial_isc_mat'].mean())
+print("Final ISC:", result['final_isc_mat'].mean())
+
+# Plot results
+normalized_data_list = [euclidean_normalize(data1), euclidean_normalize(data2)]
+aligned_data_list = result['aligned_data_list']
+
+plot_aligned_signals(normalized_data_list, aligned_data_list, common_model=None, n_voxels=3, input_type="timexvoxel")
+plot_aligned_matrices(normalized_data_list, aligned_data_list, common_model=None, n_voxels=50, input_type="timexvoxel")
+plot_disparity_matrices(result['initial_disparity_mat'], result['final_disparity_mat'])
+plot_isc_matrices(result['initial_isc_mat'], result['final_isc_mat'])
+
+
 #%%
 # HYPERALIGNMENT 2 CONNECTIVITY MATRICES #
 ##########################################
@@ -292,7 +387,7 @@ ref_subject = None
 input_type_vis = "timexvoxel"
 
 # Create 2D data for 3 subjects with 10 timepoints and 125 voxels (5x5x5=125)
-data_list = [np.random.randn(10, 125) for _ in range(3)]
+# data_list = [np.random.randn(10, 125) for _ in range(3)]
 
 # Create two simple connectivity matrices that are rotated 90 degrees relative to each other
 # n = 10  # Size of matrices
@@ -311,15 +406,22 @@ data_list = [np.random.randn(10, 125) for _ in range(3)]
 
 # data_list = [conn1, conn2]
 
-radius = 1
+# Optional: Print pattern assignments to verify randomness
+# print("Data1 pattern assignments:", pattern_assignments1)
+
+# print("Data2 pattern assignments:", pattern_assignments2)
+
+
+data_list = [data1, data2]
+
+radius = 0
 iterations = 3
 
 results = searchlight_hyperalign(data_list, 
-                                 image_shape=(5, 5, 5, 100), # for defining the searchlight sphere
+                                 image_shape=(2, 5, 5, 100), # for defining the searchlight sphere
                                  radius=radius, hyp_method=hyp_method, 
                                  iterations=iterations, normalize_method=normalize_method, 
                                  ref_subject=ref_subject, stride=1, correct_transmat="zscore")
-
 
 plt.plot(results['initial_local_disparity'], label='initial')
 plt.plot(results['final_local_disparity'], label='final')
@@ -494,3 +596,5 @@ print(np.sum(results_rest['transformation_matrices'][1] == results_task['transfo
 # for save_mem=True
 print(np.sum(resting_derived_transmat[0] == task_derived_transmat[0]))
 print(np.sum(resting_derived_transmat[1] == task_derived_transmat[1]))
+
+#%%

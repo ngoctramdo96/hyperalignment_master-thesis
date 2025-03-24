@@ -152,7 +152,7 @@ def plot_isc_matrices(initial_isc_mat, final_isc_mat):
     ax2.set_ylabel("Subject")
     plt.show()
 
-def plot_aligned_signals(signal_list_before, signal_list_after, image_shape, voxel_indices=None, 
+def plot_aligned_signals(signal_list_before, signal_list_after, image_shape=None, voxel_indices=None, 
                          common_model=None, n_voxels=5, input_type="voxelxvoxel"):
     """
     Plots example voxel timecourses before and after alignment.
@@ -187,7 +187,8 @@ def plot_aligned_signals(signal_list_before, signal_list_after, image_shape, vox
     
     for i, vox_idx in enumerate(voxel_indices):
         # track location of voxel
-        voxel_location = voxel_tracking(vox_idx, image_shape, "index_to_coord")
+        if image_shape is not None:
+            voxel_location = voxel_tracking(vox_idx, image_shape, "index_to_coord")
         # Before alignment
         for j in range(n_subjects):
             try:
@@ -206,8 +207,11 @@ def plot_aligned_signals(signal_list_before, signal_list_after, image_shape, vox
             except IndexError as e:
                 print(f"Error plotting subject {j} data: {e}")
                 continue
+        if image_shape is not None: 
+            axes[i,0].set_title(f'Before Alignment - Voxel {voxel_location}')
+        else:
+            axes[i,0].set_title('Before Alignment')
 
-        axes[i,0].set_title(f'Before Alignment - Voxel {voxel_location}')
         axes[i,0].legend()
         
         # After alignment  
@@ -233,8 +237,101 @@ def plot_aligned_signals(signal_list_before, signal_list_after, image_shape, vox
             axes[i,1].plot(common_model[:,vox_idx], '-',
                          color='black', label='Common Model', alpha=0.7)
             axes[i,1].legend()
+        
+        if image_shape is not None: 
+            axes[i,1].set_title(f'After Alignment - Voxel {voxel_location}')
+        else:
+            axes[i,1].set_title('After Alignment')
+        
+        axes[i,1].legend()
+    
+    plt.tight_layout()
+    plt.show()
+
+#%%
+
+def plot_aligned_signals_timewise(signal_list_before, signal_list_after, image_shape=None, 
+                                time_indices=None, common_model=None, n_timepoints=5, 
+                                input_type="timexvoxel"):
+    """
+    Plots example timepoint signals before and after alignment across subjects.
+    
+    Args: 
+        signal_list_before (list): List of signal data before alignment
+        signal_list_after (list): List of signal data after alignment
+        image_shape (tuple): Shape of the brain volume (x, y, z, timepoints)
+        time_indices (list): List of timepoint indices to plot, only need to specify if time_indices is not provided
+        n_timepoints (int): Number of example timepoints to plot, only need to specify if time_indices is not provided
+        input_type (str): "voxelxvoxel" or "timexvoxel"
+    """
+    
+    n_subjects = len(signal_list_before)
+    
+    # Handle case where n_timepoints is greater than number of available timepoints
+    max_timepoints = signal_list_before[0].shape[0]
+    if n_timepoints > max_timepoints:
+        n_timepoints = max_timepoints
+        print(f"Warning: Requested {n_timepoints} timepoints but only {max_timepoints} available. Using {max_timepoints} timepoints.")
+    
+    # Set up the figure
+    fig, axes = plt.subplots(n_timepoints, 2, figsize=(10, 10), sharex=True, sharey=True)
+    fig.suptitle('Alignment Results: Before vs After (Time-wise)')
+    
+    # Handle case of single timepoint plot
+    if n_timepoints == 1:
+        axes = np.array([[axes[0], axes[1]]])
+    
+    if time_indices is None:
+        time_indices = np.random.choice(signal_list_before[0].shape[0], n_timepoints, replace=False)
+    
+    for i, time_idx in enumerate(time_indices):
+        # Before alignment
+        for j in range(n_subjects):
+            try:
+                color = plt.cm.tab10(j)
+                axes[i,0].plot(signal_list_before[j][time_idx,:], '-', 
+                              color=color, label=f'Subject {j}', alpha=0.7)
                 
-        axes[i,1].set_title(f'After Alignment - Voxel {voxel_location}')
+                if input_type == "timexvoxel":
+                    axes[i,0].set_xlabel('Voxel')
+                    axes[i,0].set_ylabel('Signal')
+                elif input_type == "voxelxvoxel":
+                    axes[i,0].set_xlabel('Voxel')
+                    axes[i,0].set_ylabel('Correlation')
+                    axes[i,0].set_ylim(-1, 1)
+                    
+            except IndexError as e:
+                print(f"Error plotting subject {j} data: {e}")
+                continue
+                
+        axes[i,0].set_title(f'Before Alignment - Timepoint {time_idx}')
+        axes[i,0].legend()
+        
+        # After alignment  
+        for j in range(n_subjects):
+            try:
+                color = plt.cm.tab10(j)
+                axes[i,1].plot(signal_list_after[j][time_idx,:], '-',
+                              color=color, label=f'Subject {j}', alpha=0.7)
+                
+                if input_type == "timexvoxel":
+                    axes[i,1].set_xlabel('Voxel')
+                    axes[i,1].set_ylabel('Signal')
+                elif input_type == "voxelxvoxel":
+                    axes[i,1].set_xlabel('Voxel')
+                    axes[i,1].set_ylabel('Correlation')
+                    axes[i,1].set_ylim(-1, 1)
+                    
+            except IndexError as e:
+                print(f"Error plotting aligned subject {j} data: {e}")
+                continue
+        
+        if common_model is not None:
+            axes[i,1].plot(common_model[time_idx,:], '-',
+                          color='black', label='Common Model', alpha=0.7)
+            axes[i,1].legend()
+        
+        axes[i,1].set_title(f'After Alignment - Timepoint {time_idx}')
         axes[i,1].legend()
     
     plt.tight_layout()
