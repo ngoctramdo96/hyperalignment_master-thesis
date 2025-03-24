@@ -15,6 +15,24 @@ def create_data_matrix(data_4D):
         data_matrix = data_4D.reshape(-1, data_4D.shape[3]).T
     return data_matrix
 
+def euclidean_normalize(data):
+    """
+    data (np.ndarray): data matrix of shape (timepoints, voxels) or (voxels, voxels) connectivity matrix
+    Center and normalize the data matrix.
+    """
+    data_centered = data - np.mean(data, axis=0, keepdims=True)
+    # Add epsilon to prevent underflow
+    # data_centered += 1e-10
+
+    data_norm = np.linalg.norm(data_centered, axis=0, keepdims=True)
+    # avoid division by zero
+    data_norm = np.where(data_norm == 0, 1e-10, data_norm)
+    
+    # Normalize
+    normalized_data = data_centered / data_norm
+    
+    return normalized_data
+
 
 def zscore(data, axis=0):
     """
@@ -28,62 +46,62 @@ def zscore(data, axis=0):
     return data_centered / data_std
 
 
-def euclidean_normalize(data, variance_threshold=None, plot_var=True):
-    """
-    data (np.ndarray): data matrix of shape (timepoints, voxels) or (voxels, voxels) connectivity matrix
-    variance_threshold (float): variance threshold below which voxels will be set to zero, avoid scaling up a timeseries of almost all zeros
-    Center and normalize the data matrix using Euclidean normalization.
-    """
-    data_var = np.var(data, axis=0, keepdims=True)
+# def euclidean_normalize(data, variance_threshold=None, plot_var=True):
+#     """
+#     data (np.ndarray): data matrix of shape (timepoints, voxels) or (voxels, voxels) connectivity matrix
+#     variance_threshold (float): variance threshold below which voxels will be set to zero, avoid scaling up a timeseries of almost all zeros
+#     Center and normalize the data matrix using Euclidean normalization.
+#     """
+#     data_var = np.var(data, axis=0, keepdims=True)
     
-    if plot_var==True:
-        plt.plot(data_var.flatten())
-        plt.show()
-        print("Mean Variance of all Voxel: ", np.mean(data_var.flatten()))
-        print("75% Percentil of Variance Distribution: ", np.percentile(data_var.flatten(), q=75))
+#     if plot_var==True:
+#         plt.plot(data_var.flatten())
+#         plt.show()
+#         print("Mean Variance of all Voxel: ", np.mean(data_var.flatten()))
+#         print("75% Percentil of Variance Distribution: ", np.percentile(data_var.flatten(), q=75))
         
-    if variance_threshold is not None:
-        low_var_mask = data_var < variance_threshold
-        data[:, low_var_mask.flatten()] = 0  
+#     if variance_threshold is not None:
+#         low_var_mask = data_var < variance_threshold
+#         data[:, low_var_mask.flatten()] = 0  
         
-    data_centered = data - np.mean(data, axis=0, keepdims=True)
-    data_norm = np.linalg.norm(data_centered, axis=0, keepdims=True)
+#     data_centered = data - np.mean(data, axis=0, keepdims=True)
+#     data_norm = np.linalg.norm(data_centered, axis=0, keepdims=True)
     
-    # Normalize only where the norm is non-zero
-    non_zero_mask = data_norm.squeeze() != 0
-    normalized_data = np.zeros_like(data_centered)
-    normalized_data[:, non_zero_mask] = data_centered[:, non_zero_mask] / data_norm[:, non_zero_mask]
+#     # Normalize only where the norm is non-zero
+#     non_zero_mask = data_norm.squeeze() != 0
+#     normalized_data = np.zeros_like(data_centered)
+#     normalized_data[:, non_zero_mask] = data_centered[:, non_zero_mask] / data_norm[:, non_zero_mask]
     
-    return normalized_data
+#     return normalized_data
 
-def zscore(data, variance_threshold=None, plot_var=True):
-    """
-    data (np.ndarray): data matrix of shape (timepoints, voxels) or (voxels, voxels) connectivity matrix/transformation matrix
-    variance_threshold (float): variance threshold below which voxels will be set to zero, avoid scaling up a timeseries of almost all zeros
-    Center and normalize the data matrix using z-score normalization.
-    """
-    data_var = np.var(data, axis=0, keepdims=True)
+# def zscore(data, variance_threshold=None, plot_var=True):
+#     """
+#     data (np.ndarray): data matrix of shape (timepoints, voxels) or (voxels, voxels) connectivity matrix/transformation matrix
+#     variance_threshold (float): variance threshold below which voxels will be set to zero, avoid scaling up a timeseries of almost all zeros
+#     Center and normalize the data matrix using z-score normalization.
+#     """
+#     data_var = np.var(data, axis=0, keepdims=True)
     
-    if plot_var==True:
-        plt.plot(data_var.flatten())
-        plt.show()
-        print("Mean Variance of all Voxel: ", np.mean(data_var.flatten()))
-        print("75% Percentil of Variance Distribution: ", np.percentile(data_var.flatten(), q=75))
+#     if plot_var==True:
+#         plt.plot(data_var.flatten())
+#         plt.show()
+#         print("Mean Variance of all Voxel: ", np.mean(data_var.flatten()))
+#         print("75% Percentil of Variance Distribution: ", np.percentile(data_var.flatten(), q=75))
     
-    # variance thresholding
-    if variance_threshold is not None:
-        low_var_mask = data_var < variance_threshold
-        data[:, low_var_mask.flatten()] = 0
+#     # variance thresholding
+#     if variance_threshold is not None:
+#         low_var_mask = data_var < variance_threshold
+#         data[:, low_var_mask.flatten()] = 0
     
-    data_centered = data - np.mean(data, axis=0, keepdims=True)
+#     data_centered = data - np.mean(data, axis=0, keepdims=True)
     
-    # zscore only where the std is non-zero
-    non_zero_mask = data_var.squeeze() != 0
+#     # zscore only where the std is non-zero
+#     non_zero_mask = data_var.squeeze() != 0
 
-    normalized_data = np.zeros_like(data_centered)
-    normalized_data[:, non_zero_mask] = data_centered[:, non_zero_mask] / np.sqrt(data_var[:, non_zero_mask])
+#     normalized_data = np.zeros_like(data_centered)
+#     normalized_data[:, non_zero_mask] = data_centered[:, non_zero_mask] / np.sqrt(data_var[:, non_zero_mask])
     
-    return normalized_data
+#     return normalized_data
 
 def create_conn_mat(data):
     """

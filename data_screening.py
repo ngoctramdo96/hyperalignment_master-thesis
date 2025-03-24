@@ -188,6 +188,36 @@ task_norm_5mm = nib.load(os.path.join(
     ))
 
 #%%
+# Calculate the total count of zero values in resting_ori and task_ori without loading the entire dataset
+# total_zero_count_resting = 0
+# total_zero_count_task = 0
+# total_count_resting = 0
+# total_count_task = 0
+
+# # Iterate through all voxels in the resting_ori and task_ori
+# for voxel_x in range(resting_ori.shape[0]):
+#     for voxel_y in range(resting_ori.shape[1]):
+#         for voxel_z in range(resting_ori.shape[2]):
+#             resting_voxel = resting_ori.slicer[voxel_x:voxel_x+1, voxel_y:voxel_y+1, voxel_z:voxel_z+1, :].get_fdata().flatten()
+#             task_voxel = task_ori.slicer[voxel_x:voxel_x+1, voxel_y:voxel_y+1, voxel_z:voxel_z+1, :].get_fdata().flatten()
+            
+#             total_zero_count_resting += np.sum(resting_voxel == 0)
+#             total_zero_count_task += np.sum(task_voxel == 0)
+#             total_count_resting += resting_voxel.size  # Count total elements in resting
+#             total_count_task += task_voxel.size      # Count total elements in task
+
+# # Calculate proportions
+# proportion_zero_resting = total_zero_count_resting / total_count_resting
+# proportion_zero_task = total_zero_count_task / total_count_task
+
+# print(f"Total count of zero values in resting_ori: {total_zero_count_resting}")
+# print(f"Total count of zero values in task_ori: {total_zero_count_task}")
+# print(f"Proportion of zero values in resting_ori: {proportion_zero_resting:.2%}")
+# print(f"Proportion of zero values in task_ori: {proportion_zero_task:.2%}")
+
+
+
+#%%
 # PLOT RESTING AND TASK ORIGINAL DATA #
 #######################################
 
@@ -345,8 +375,36 @@ plt.show()
 #%%
 # TEST IF NUMERICAL NORMALIZATION MAKE RESTING AND TASK MORE SIMILAR AND MORE 0 #
 #################################################################################
+def euclidean_normalize(data):
+    """
+    data (np.ndarray): data matrix of shape (timepoints, voxels) or (voxels, voxels) connectivity matrix
+    Center and normalize the data matrix.
+    """
+    data = data.astype(np.float64)
+    data_centered = data - np.mean(data, axis=0, keepdims=True)
+    # prevent underflow
+    data_centered += 1e-10
+    
+    data_norm = np.linalg.norm(data_centered, axis=0, keepdims=True)
+    # avoid division by zero
+    data_norm = np.where(data_norm == 0, 1e-10, data_norm)
+    
+    # Normalize
+    normalized_data = data_centered / data_norm
+    
+    return normalized_data
 
-# FIX ME 
+def zscore(data, axis=0):
+    """
+    data (np.ndarray): data matrix of shape (timepoints, voxels) or (voxels, voxels) connectivity matrix/transformation matrix
+    Center and normalize the data matrix.
+    """
+    data_centered = data - np.mean(data, axis=axis)
+    data_std = np.std(data_centered, axis=axis)
+    # avoid division by zero
+    data_std = np.where(data_std == 0, 1e-16, data_std)
+    return data_centered / data_std
+
 
 from math import prod
 # numerical normalization
@@ -359,24 +417,57 @@ task_normed_matrix = create_data_matrix(task_norm_5mm)
 resting_normed_matrix = create_data_matrix(resting_norm_5mm)
 
 if method == "zscore":
-    task_num_normed = zscore(task_normed_matrix, variance_threshold=threshold)
-    resting_num_normed = zscore(resting_normed_matrix, variance_threshold=threshold)
+    task_num_normed = zscore(task_normed_matrix)
+    resting_num_normed = zscore(resting_normed_matrix)
 elif method == "euclidean":
-    task_num_normed = euclidean_normalize(task_normed_matrix, variance_threshold=threshold)
-    resting_num_normed = euclidean_normalize(resting_normed_matrix, variance_threshold=threshold)
+    task_num_normed = euclidean_normalize(task_normed_matrix)
+    resting_num_normed = euclidean_normalize(resting_normed_matrix)
 
-    
+# print(f"Proportion of zero values in task data before {method} normalization: {np.sum(task == 0)/prod(task.shape)}")
 print(f"Proportion of zero values in task data after {method} normalization: {np.sum(task_num_normed == 0)/prod(task_num_normed.shape)}")
+
+# print(f"Proportion of zero values in rest data before {method} normalization: {np.sum(task == 0)/prod(task.shape)}")
 print(f"Proportion of zero values in rest data after {method} normalization: {np.sum(resting_num_normed == 0)/prod(resting_num_normed.shape)}")
 
-print(f"Proportion of NaN values in task data after {method} normalization: {np.sum(np.isnan(task_num_normed))/prod(task_num_normed.shape)}")
-print(f"Proportion of NaN values in rest data after {method} normalization: {np.sum(np.isnan(resting_num_normed))/prod(resting_num_normed.shape)}")
+# print(f"Proportion of NaN values in task data after {method} normalization: {np.sum(np.isnan(task_num_normed))/prod(task_num_normed.shape)}")
+# print(f"Proportion of NaN values in rest data after {method} normalization: {np.sum(np.isnan(resting_num_normed))/prod(resting_num_normed.shape)}")
 
+# print(f"Proportion of unique values in task data before {method} normalization: {len(np.unique(task))/prod(task.shape)}")
 print(f"Proportion of unique values in task data after {method} normalization: {len(np.unique(task_num_normed))/prod(task_num_normed.shape)}")
+
+# print(f"Proportion of unique values in rest data before {method} normalization: {len(np.unique(rest))/prod(rest.shape)}")
 print(f"Proportion of unique values in rest data after {method} normalization: {len(np.unique(resting_num_normed))/prod(resting_num_normed.shape)}")
 
+# print(f"Proportion of unique non-zero values in task data before {method} normalization: {len(np.unique(task[task != 0]))/prod(task.shape)}")
 print(f"Proportion of unique non-zero values in task data after {method} normalization: {len(np.unique(task_num_normed[task_num_normed != 0]))/prod(task_num_normed.shape)}")
+
+# print(f"Proportion of unique non-zero values in rest data before {method} normalization: {len(np.unique(rest[rest != 0]))/prod(rest.shape)}")
 print(f"Proportion of unique non-zero values in rest data after {method} normalization: {len(np.unique(resting_num_normed[resting_num_normed != 0]))/prod(resting_num_normed.shape)}")
+
+
+# start_index = 15000
+# end_index = 18000
+
+# fig, axs = plt.subplots(2, 2, figsize=(10, 10))
+
+# cax0 = axs[0, 0].imshow(task[:, start_index:end_index])
+# axs[0, 0].set_title('Task Data')
+# plt.colorbar(cax0, ax=axs[0, 0], orientation='horizontal', shrink=0.8)  # Make colorbar horizontal
+
+# cax1 = axs[0, 1].imshow(task_num_normed[:, start_index:end_index])
+# axs[0, 1].set_title('Task Normalized Data')
+# plt.colorbar(cax1, ax=axs[0, 1], orientation='horizontal', shrink=0.8)  # Make colorbar horizontal
+
+# cax2 = axs[1, 0].imshow(rest[:, start_index:end_index])
+# axs[1, 0].set_title('Rest Data')
+# plt.colorbar(cax2, ax=axs[1, 0], orientation='horizontal', shrink=0.8)  # Make colorbar horizontal
+
+# cax3 = axs[1, 1].imshow(resting_num_normed[:, start_index:end_index])
+# axs[1, 1].set_title('Resting Normalized Data')
+# plt.colorbar(cax3, ax=axs[1, 1], orientation='horizontal', shrink=0.8)  # Make colorbar horizontal
+
+# plt.tight_layout()
+# plt.show()
 
 
 #%%
@@ -397,6 +488,7 @@ for i, (voxel_x, voxel_y, voxel_z) in enumerate(zip(random_voxels_x, random_voxe
     voxel_indices = voxel_tracking((voxel_x, voxel_y, voxel_z), resting_norm_5mm.shape, type="coord_to_index")
     rest_aft = resting_num_normed[:, voxel_indices]
 
+    print(voxel_indices)
     print("Variance of data before normalization: ", np.var(rest_bef))
     print("Variance of data after normalization: ", np.var(rest_aft))
 
@@ -408,8 +500,6 @@ for i, (voxel_x, voxel_y, voxel_z) in enumerate(zip(random_voxels_x, random_voxe
 
 plt.tight_layout()
 plt.show()
-
-
 #%%
 
 # Choose a specific part of the data for correlation calculation
