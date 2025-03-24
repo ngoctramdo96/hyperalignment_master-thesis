@@ -42,7 +42,7 @@ def zscore(data, axis=0):
     data_centered = data - np.mean(data, axis=axis)
     data_std = np.std(data_centered, axis=axis)
     # avoid division by zero
-    data_std = np.where(data_std == 0, 1e-16, data_std)
+    data_std = np.where(data_std == 0, 1e-10, data_std)
     return data_centered / data_std
 
 
