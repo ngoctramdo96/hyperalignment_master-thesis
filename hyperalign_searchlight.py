@@ -188,6 +188,10 @@ def searchlight_hyperalign(data_list, image_shape, radius, stride, hyp_method, i
                 ref_subject=ref_subject
             )
             
+            for mat in local_results['transformation_matrices']:
+                if (mat!=1) & (mat!=-1):
+                    print(center)
+            
             # update the whole brain transformation matrices by adding the local transformation matrices at the corresponding voxel locations
             for subj in range(n_subjects):
                 if save_mem:
