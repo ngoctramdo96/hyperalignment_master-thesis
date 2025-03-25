@@ -338,6 +338,7 @@ for i, (voxel_x, voxel_y, voxel_z) in enumerate(zip(random_voxels_x, random_voxe
 plt.tight_layout()  # Adjust layout to prevent overlap
 plt.show()
 
+
 #%%
 # PLOT RESTING AND TASK AFTER MNI NORMALIZATION 5mm #
 #####################################################
@@ -451,10 +452,11 @@ random_voxels_z = random.sample(range(resting_norm_5mm.shape[2]), num_voxels)
 plt.figure(figsize=(num_voxels*3, 10))
 
 for i, (voxel_x, voxel_y, voxel_z) in enumerate(zip(random_voxels_x, random_voxels_y, random_voxels_z)):
+
     # Load only the necessary voxels for resting_ori and task_ori
     rest_bef = resting_norm_5mm.slicer[voxel_x:voxel_x+1, voxel_y:voxel_y+1, voxel_z:voxel_z+1, :].get_fdata().flatten()
-    
-    voxel_indices = voxel_tracking((voxel_x, voxel_y, voxel_z), resting_norm_5mm.shape, type="coord_to_index")
+    print(np.sum(rest_bef==0))
+    voxel_indices = voxel_tracking((voxel_x, voxel_y, voxel_z), resting_norm_5mm.shape, conversion_type="coord_to_index")
     rest_aft = resting_num_normed[:, voxel_indices]
 
     print(voxel_indices)
@@ -469,6 +471,13 @@ for i, (voxel_x, voxel_y, voxel_z) in enumerate(zip(random_voxels_x, random_voxe
 
 plt.tight_layout()
 plt.show()
+
+#%%
+#TEST SOME VOXELS
+rest_bef = resting_norm_5mm.slicer[3:7, 25:29, 16:20, :].get_fdata().flatten()
+voxel_indices = voxel_tracking((3, 25, 16), resting_norm_5mm.shape, conversion_type="coord_to_index")
+rest_aft = resting_num_normed[:, 6607]
+
 #%%
 
 # Choose a specific part of the data for correlation calculation

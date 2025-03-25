@@ -5,29 +5,52 @@ from math import prod
 import h5py
 import os
 
-def voxel_tracking(input, image_shape, type):
+# def voxel_tracking(input, image_shape, type):
+#     """
+#     Convert between voxel indices and coordinate as to keep track of the voxel location in anatomical space.
+    
+#     Args:
+#         input (int or tuple): Voxel index or coordinate
+#         image_shape (tuple): Shape of the brain volume (x, y, z, timepoints)
+#         type (str): Type of conversion ("index_to_coord" or "coord_to_index")
+#     Returns:
+#         int or tuple: Converted voxel index or coordinate
+#     """
+#     x, y, z = np.meshgrid(np.arange(image_shape[0]), 
+#                          np.arange(image_shape[1]),
+#                          np.arange(image_shape[2]))
+#     coords = np.column_stack((x.ravel(), y.ravel(), z.ravel()))
+    
+#     coord_dict = {tuple(coord): idx for idx, coord in enumerate(coords)}
+    
+#     if type=="index_to_coord":
+#         return [key for key, value in coord_dict.items() if value == input]
+#     elif type=="coord_to_index":
+#         return coord_dict[input]
+    
+def voxel_tracking(input, image_shape, conversion_type):
     """
-    Convert between voxel indices and coordinate as to keep track of the voxel location in anatomical space.
+    Convert between voxel indices and coordinates to track voxel location in anatomical space.
     
     Args:
-        input (int or tuple): Voxel index or coordinate
-        image_shape (tuple): Shape of the brain volume (x, y, z, timepoints)
-        type (str): Type of conversion ("index_to_coord" or "coord_to_index")
+        input (int or tuple): Voxel index or coordinate.
+        image_shape (tuple): Shape of the brain volume (x, y, z).
+        conversion_type (str): Type of conversion ("index_to_coord" or "coord_to_index").
+        
     Returns:
-        int or tuple: Converted voxel index or coordinate
+        int or tuple: Converted voxel index or coordinate.
     """
-    x, y, z = np.meshgrid(np.arange(image_shape[0]), 
-                         np.arange(image_shape[1]),
-                         np.arange(image_shape[2]))
-    coords = np.column_stack((x.ravel(), y.ravel(), z.ravel()))
+    x_dim, y_dim, z_dim = image_shape[:3]
     
-    coord_dict = {tuple(coord): idx for idx, coord in enumerate(coords)}
+    if conversion_type == "index_to_coord":
+        z = input % z_dim
+        y = (input // z_dim) % y_dim
+        x = input // (y_dim * z_dim)
+        return (x, y, z)
     
-    if type=="index_to_coord":
-        return [key for key, value in coord_dict.items() if value == input]
-    elif type=="coord_to_index":
-        return coord_dict[input]
-    
+    else:  # coord_to_index
+        x, y, z = input
+        return x * (y_dim * z_dim) + y * z_dim + z
     
 def get_searchlight_indices(center, image_shape, radius=1):
     """
@@ -125,7 +148,7 @@ def searchlight_hyperalign(data_list, image_shape, radius, stride, hyp_method, i
         # generate all searchlight centers
         x, y, z = np.meshgrid(np.arange(image_shape[0]), 
                              np.arange(image_shape[1]),
-                             np.arange(image_shape[2]))
+                             np.arange(image_shape[2]), indexing="ij")
         all_coords = np.column_stack((x.ravel(), y.ravel(), z.ravel()))
         centers = all_coords[::stride]
         total_centers = len(centers)

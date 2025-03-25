@@ -96,13 +96,13 @@ plt.show()
 #%%
 # HYPERALIGNMENT #
 data_list = [data1, data2]
-hyp_method = "CHA"
+hyp_method = "RHA"
 normalize_method = "euclidean"
-ref_subject = None
-input_type_vis = "voxelxvoxel"
-radius = 3
+ref_subject = 0
+input_type_vis = "timexvoxel"
+radius = 0
 iterations = 3
-correct_transmat="zscore"
+correct_transmat=None
 stride = 1
 
 
