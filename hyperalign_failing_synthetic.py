@@ -1,3 +1,8 @@
+"""
+SET RADIUS=0 AND NO CORRECTION FOR SCALING OF TRANSMAT GIVE EXAMPLE OF ALGORITHM DO NOTHING
+SET RADIUS TO HIGHER RESULTS GIVE BETTER RESULTS
+CHA NEVER WORKS ON THIS RANDOM DATA 
+"""
 
 #%%
 # LOAD MODULES #
@@ -8,6 +13,7 @@ from hyperalign_searchlight import *
 from hyperalign_visualization import *
 from hyperalign_perfmetrics import *
 import numpy as np
+
 import matplotlib.pyplot as plt
 %matplotlib inline
 
@@ -18,6 +24,8 @@ np.random.seed(42)
 # Number of timepoints and voxels
 n_timepoints = 10
 n_voxels = 100
+image_shape=(2, 5, 10, 10)
+
 
 # Create underlying patterns
 t = np.linspace(0, 4*np.pi, n_timepoints)
@@ -65,25 +73,48 @@ data2 = base_data2 + noise
 
 data_list = [data1, data2]
 
+# plot voxel timeseries 
+# for i in range(data1.shape[1]):
+for i in range(20):
+    plt.plot(data1[:, i])
+    plt.plot(data2[:, i])
+    plt.xlabel("Time")
+    plt.title("Each line = One voxel timeseries")
+plt.show()
+
+# plot time points over all voxels
+# for i in range(data1.shape[0]):
+for i in range(3):
+    plt.plot(data1[i, :])
+    plt.plot(data2[i, :])
+    plt.xlabel('Voxel')
+    plt.title('Each line = One time point')
+plt.show()
+
 #%% 
 
 #%%
 # HYPERALIGNMENT #
-
 data_list = [data1, data2]
-
-hyp_method = "RHA"
+hyp_method = "CHA"
 normalize_method = "euclidean"
 ref_subject = None
-input_type_vis = "timexvoxel"
-radius = 4
+input_type_vis = "voxelxvoxel"
+radius = 3
 iterations = 3
+correct_transmat="zscore"
+stride = 1
+
 
 results = searchlight_hyperalign(data_list, 
-                                 image_shape=(2, 5, 10, 100), # for defining the searchlight sphere
-                                 radius=radius, hyp_method=hyp_method, 
-                                 iterations=iterations, normalize_method=normalize_method, 
-                                 ref_subject=ref_subject, stride=1, correct_transmat=None)
+                                 image_shape=image_shape, # for defining the searchlight sphere
+                                 radius=radius, 
+                                 hyp_method=hyp_method, 
+                                 iterations=iterations, 
+                                 normalize_method=normalize_method, 
+                                 ref_subject=ref_subject,
+                                 stride=stride,
+                                 correct_transmat=correct_transmat)
 
 plt.plot(results['initial_local_disparity'], label='initial')
 plt.plot(results['final_local_disparity'], label='final')
@@ -91,8 +122,15 @@ plt.title('Local Disparity')
 plt.legend()
 plt.show()  
 
-plt.plot(results['initial_local_isc'], label='initial')
-plt.plot(results['final_local_isc'], label='final')
+# local feature ISC for radius = 0 is none since nothing to correlate with 
+plt.plot(results['initial_local_feature_isc'], label='initial')
+plt.plot(results['final_local_feature_isc'], label='final')
+plt.title('Local ISC')
+plt.legend()
+plt.show()
+
+plt.plot(results['initial_local_tp_isc'], label='initial')
+plt.plot(results['final_local_tp_isc'], label='final')
 plt.title('Local ISC')
 plt.legend()
 plt.show()
@@ -112,22 +150,30 @@ for i, data in enumerate(data_list):
 
 np.random.seed(42)
 voxel_indices = np.random.choice(data_list[0].shape[1], 5, replace=False)
-plot_aligned_signals(normalized_data, aligned_data, voxel_indices, input_type=input_type_vis)
+plot_aligned_signals_voxelwise(normalized_data, aligned_data, voxel_indices, input_type=input_type_vis)
 plot_aligned_signals_timewise(normalized_data, aligned_data, voxel_indices, input_type=input_type_vis)
 plot_aligned_matrices(normalized_data, aligned_data, input_type=input_type_vis)
 
 disparity_matrix_before = calculate_disparity_matrix(normalized_data)
 disparity_matrix_after = calculate_disparity_matrix(aligned_data)
-# isc_matrix_before = calculate_isc_matrix(normalized_data)
-# isc_matrix_after = calculate_isc_matrix(aligned_data)
+
+feature_isc_before = calculate_feature_isc(normalized_data)
+feature_isc_after = calculate_feature_isc(aligned_data)
+
+timepoint_isc_before = calculate_feature_isc(normalized_data)
+timepoint_isc_after = calculate_feature_isc(aligned_data)
 
 plot_disparity_matrices(disparity_matrix_before, disparity_matrix_after)
-# plot_isc_matrices(isc_matrix_before, isc_matrix_after)
+plot_isc_matrices(feature_isc_before, feature_isc_after)
+plot_isc_matrices(timepoint_isc_before, timepoint_isc_after)
 
 print("Initial disparity mean:", disparity_matrix_before.mean(), 
       "Final disparity mean:", disparity_matrix_after.mean())
 
-# print("Initial ISC mean:", isc_matrix_before.mean(),
-#       "Final ISC mean:", isc_matrix_after.mean())
+print("Initial feature ISC mean:", feature_isc_before.mean(),
+      "Final feature ISC mean:", feature_isc_after.mean())
+
+print("Initial timepoint ISC mean:", timepoint_isc_before.mean(),
+      "Final timepoint ISC mean:", timepoint_isc_after.mean())
 
 #%%

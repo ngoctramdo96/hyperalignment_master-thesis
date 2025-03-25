@@ -115,8 +115,10 @@ def searchlight_hyperalign(data_list, image_shape, radius, stride, hyp_method, i
         ### SET UP PERFORMANCE METRICS STORAGE ###
         initial_local_disparity = []
         final_local_disparity = []
-        initial_local_isc = []
-        final_local_isc = []
+        initial_local_feature_isc = []
+        final_local_feature_isc = []
+        initial_local_tp_isc = []
+        final_local_tp_isc = []
         
         ### SEARCHLIGHT ALIGNMENT ###
         
@@ -185,8 +187,10 @@ def searchlight_hyperalign(data_list, image_shape, radius, stride, hyp_method, i
             # store performance metrics
             initial_local_disparity.append(local_results['initial_disparity_mat'].mean())
             final_local_disparity.append(local_results['final_disparity_mat'].mean())
-            initial_local_isc.append(local_results['initial_isc_mat'].mean())
-            final_local_isc.append(local_results['final_isc_mat'].mean())
+            initial_local_feature_isc.append(local_results['initial_feature_isc'].mean())
+            final_local_feature_isc.append(local_results['final_feature_isc'].mean())
+            initial_local_tp_isc.append(local_results['initial_tp_isc'].mean())
+            final_local_tp_isc.append(local_results['final_tp_isc'].mean())
             
             # print progress
             print(f"Processed {(center_idx + 1)/total_centers*100:.2f}% searchlights")
@@ -216,8 +220,10 @@ def searchlight_hyperalign(data_list, image_shape, radius, stride, hyp_method, i
             'transformation_matrices': transformation_matrices if not save_mem else None,
             'initial_local_disparity': initial_local_disparity,
             'final_local_disparity': final_local_disparity,
-            'initial_local_isc': initial_local_isc,
-            'final_local_isc': final_local_isc
+            'initial_local_feature_isc': initial_local_feature_isc,
+            'final_local_feature_isc': final_local_feature_isc,
+            'initial_local_tp_isc': initial_local_tp_isc,
+            'final_local_tp_isc': final_local_tp_isc
         }
         
     finally:

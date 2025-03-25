@@ -252,7 +252,7 @@ plt.show()
 
 #%%
 
-# PLOT RESTING BEFORE AND AFTER NORMALIZATION (ori and 1mm) #
+# PLOT RESTING BEFORE AND AFTER MNI NORMALIZATION (ori and 1mm) #
 #############################################################
 
 # Select random voxel coordinates from x, y, and z axes
@@ -337,8 +337,6 @@ for i, (voxel_x, voxel_y, voxel_z) in enumerate(zip(random_voxels_x, random_voxe
 
 plt.tight_layout()  # Adjust layout to prevent overlap
 plt.show()
-
-
 
 #%%
 # PLOT RESTING AND TASK AFTER MNI NORMALIZATION 5mm #

@@ -197,8 +197,12 @@ def procrustes_hyperalign(data_list, hyp_method, iterations=3, normalize_method=
         
         
     # CALCULATE PERFORMANCE METRICS
-    initial_isc_mat = calculate_isc_matrix(normalized_data_list)
-    final_isc_mat = calculate_isc_matrix(aligned_data_list)
+    initial_feature_isc = calculate_feature_isc(normalized_data_list)
+    final_feature_isc = calculate_feature_isc(aligned_data_list)
+    
+    initial_tp_isc = calculate_timepoint_isc(normalized_data_list)
+    final_tp_isc = calculate_timepoint_isc(aligned_data_list)
+    
     initial_disparity_mat = calculate_disparity_matrix(normalized_data_list)   
     final_disparity_mat = calculate_disparity_matrix(aligned_data_list)
     
@@ -208,6 +212,8 @@ def procrustes_hyperalign(data_list, hyp_method, iterations=3, normalize_method=
         'common_model': common_model,
         'initial_disparity_mat': initial_disparity_mat,
         'final_disparity_mat': final_disparity_mat,
-        'initial_isc_mat': initial_isc_mat,
-        'final_isc_mat': final_isc_mat,
+        'initial_feature_isc': initial_feature_isc,
+        'final_feature_isc': final_feature_isc,
+        'initial_tp_isc': initial_tp_isc,
+        'final_tp_isc': final_tp_isc,
     }

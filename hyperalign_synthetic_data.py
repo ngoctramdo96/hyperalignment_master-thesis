@@ -65,17 +65,17 @@ result = procrustes_hyperalign([data1, data2],                  # list of data m
 # Print alignment metrics
 print("Initial disparity:", result['initial_disparity_mat'].mean())
 print("Final disparity:", result['final_disparity_mat'].mean())
-print("Initial ISC:", result['initial_isc_mat'].mean())
-print("Final ISC:", result['final_isc_mat'].mean())
+print("Initial ISC:", result['initial_tp_isc'].mean())
+print("Final ISC:", result['final_tp_isc'].mean())
 
 # Plot results
 normalized_data_list = [euclidean_normalize(data1), euclidean_normalize(data2)]
 aligned_data_list = result['aligned_data_list']
 
-plot_aligned_signals(normalized_data_list, aligned_data_list, common_model=None, n_voxels=3, input_type="timexvoxel")
+plot_aligned_signals_timewise(normalized_data_list, aligned_data_list, common_model=None, n_voxels=3, input_type="timexvoxel")
 plot_aligned_matrices(normalized_data_list, aligned_data_list, common_model=None, n_voxels=50, input_type="timexvoxel")
 plot_disparity_matrices(result['initial_disparity_mat'], result['final_disparity_mat'])
-plot_isc_matrices(result['initial_isc_mat'], result['final_isc_mat'])
+plot_isc_matrices(result['initial_tp_isc'], result['final_tp_isc'])
 
 
 
@@ -160,17 +160,17 @@ result = procrustes_hyperalign([data1, data2],                  # list of data m
 # Print alignment metrics
 print("Initial disparity:", result['initial_disparity_mat'].mean())
 print("Final disparity:", result['final_disparity_mat'].mean())
-print("Initial ISC:", result['initial_isc_mat'].mean())
-print("Final ISC:", result['final_isc_mat'].mean())
+print("Initial ISC:", result['initial_tp_isc'].mean())
+print("Final ISC:", result['final_tp_isc'].mean())
 
 # Plot results
 normalized_data_list = [euclidean_normalize(data1), euclidean_normalize(data2)]
 aligned_data_list = result['aligned_data_list']
 
-plot_aligned_signals(normalized_data_list, aligned_data_list, common_model=None, n_voxels=3, input_type="timexvoxel")
+plot_aligned_signals_timewise(normalized_data_list, aligned_data_list, common_model=None, n_voxels=3, input_type="timexvoxel")
 plot_aligned_matrices(normalized_data_list, aligned_data_list, common_model=None, n_voxels=50, input_type="timexvoxel")
 plot_disparity_matrices(result['initial_disparity_mat'], result['final_disparity_mat'])
-plot_isc_matrices(result['initial_isc_mat'], result['final_isc_mat'])
+plot_isc_matrices(result['initial_tp_isc'], result['final_tp_isc'])
 
 
 #%%
@@ -195,21 +195,21 @@ np.fill_diagonal(conn2, 1)  # Set diagonal to 1
 # Run hyperalignment on these matrices
 result = procrustes_hyperalign([conn1, conn2],                  # list of data matrices
                                normalize_method="euclidean",    # normalization applied to data matrices prior to alignment in a column-wise/feature-wise manner
-                               hyp_method="RHA",                #set RHA to skip con_matt calculation step, the actual method is therefore still CHA
+                               hyp_method="RHA",                # set RHA to skip con_matt calculation step, the actual method is therefore still CHA
                                ref_subject=0)                   # alignment reference subject index
 
 print("\nSimple Rotated Matrices Hyperalignment Results:")
 print("Initial disparity:", result['initial_disparity_mat'].mean())
 print("Final disparity:", result['final_disparity_mat'].mean())
-print("Initial ISC:", result['initial_isc_mat'].mean())
-print("Final ISC:", result['final_isc_mat'].mean())
+print("Initial ISC:", result['initial_tp_isc'].mean())
+print("Final ISC:", result['final_tp_isc'].mean())
 
 # Plot aligned results
 normalized_data_list = [euclidean_normalize(conn1), euclidean_normalize(conn2)]
 aligned_data_list = result['aligned_data_list']
 plot_aligned_matrices(normalized_data_list, aligned_data_list, n_voxels=10, input_type="voxelxvoxel")
 plot_disparity_matrices(result['initial_disparity_mat'], result['final_disparity_mat'])
-plot_isc_matrices(result['initial_isc_mat'], result['final_isc_mat'])
+plot_isc_matrices(result['initial_tp_isc'], result['final_tp_isc'])
 
 #%%
 # APPLY TRANSFORMATION MATRIX FROM RESTING TO TASK DATA #
@@ -283,7 +283,7 @@ print("Disparity between transformed data using resting-based matrix and target 
     
 # Calculate ISC between transformed data and target data
 isc_trans_vs_target = calculate_isc_matrix([data1_transformed_rest, data0_target])
-print("ISC between transformed data using task-based matrix and target data", result_task['final_isc_mat'].mean())
+print("ISC between transformed data using task-based matrix and target data", result_task['final_tp_isc'].mean())
 print("ISC between transformed data using resting-based matrix and target data:", isc_trans_vs_target.mean())
 
 # Plot aligned signals
@@ -359,17 +359,17 @@ result = procrustes_hyperalign(data_list, hyp_method=hyp_method, iterations=3,
 # Plot aligned signals      
 normalized_data_list = [euclidean_normalize(data) for data in data_list]
 aligned_data_list = result['aligned_data_list']
-plot_aligned_signals(normalized_data_list, aligned_data_list, n_voxels=3, input_type=input_type_vis)
+plot_aligned_signals_timewise(normalized_data_list, aligned_data_list, n_voxels=3, input_type=input_type_vis)
 plot_aligned_matrices(normalized_data_list, aligned_data_list, n_voxels=50, input_type=input_type_vis)  
         
 print("Initial disparity mean:", result['initial_disparity_mat'].mean(), 
       "Final disparity mean:", result['final_disparity_mat'].mean())
 
-print("Initial ISC mean:", result['initial_isc_mat'].mean(),
-      "Final ISC mean:", result['final_isc_mat'].mean())
+print("Initial ISC mean:", result['initial_tp_isc'].mean(),
+      "Final ISC mean:", result['final_tp_isc'].mean())
 
 plot_disparity_matrices(result['initial_disparity_mat'], result['final_disparity_mat'])
-plot_isc_matrices(result['initial_isc_mat'], result['final_isc_mat'])
+plot_isc_matrices(result['initial_tp_isc'], result['final_tp_isc'])
 
 #%%
 # SEARCHLIGHT HYPERALIGNMENT TESTING - MULTIPLE SUBJECTS #
@@ -450,13 +450,13 @@ common_model = np.mean(aligned_data, axis=0)
 
 np.random.seed(42)
 voxel_indices = np.random.choice(data_list[0].shape[1], 5, replace=False)
-plot_aligned_signals(normalized_data, aligned_data, voxel_indices, common_model=common_model, input_type=input_type_vis)
+plot_aligned_signals_timewise(normalized_data, aligned_data, voxel_indices, common_model=common_model, input_type=input_type_vis)
 plot_aligned_matrices(normalized_data, aligned_data, common_model=common_model, input_type=input_type_vis)
 
 disparity_matrix_before = calculate_disparity_matrix(normalized_data)
 disparity_matrix_after = calculate_disparity_matrix(aligned_data)
-isc_matrix_before = calculate_isc_matrix(normalized_data)
-isc_matrix_after = calculate_isc_matrix(aligned_data)
+isc_matrix_before = calculate_timepoint_isc(normalized_data)
+isc_matrix_after = calculate_timepoint_isc(aligned_data)
 
 plot_disparity_matrices(disparity_matrix_before, disparity_matrix_after)
 plot_isc_matrices(isc_matrix_before, isc_matrix_after)

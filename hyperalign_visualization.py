@@ -152,7 +152,7 @@ def plot_isc_matrices(initial_isc_mat, final_isc_mat):
     ax2.set_ylabel("Subject")
     plt.show()
 
-def plot_aligned_signals(signal_list_before, signal_list_after, image_shape=None, voxel_indices=None, 
+def plot_aligned_signals_voxelwise(signal_list_before, signal_list_after, image_shape=None, voxel_indices=None, 
                          common_model=None, n_voxels=5, input_type="voxelxvoxel"):
     """
     Plots example voxel timecourses before and after alignment.
