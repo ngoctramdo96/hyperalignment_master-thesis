@@ -14,3 +14,9 @@ print(f'Number of zeros in MNI mask: {num_zeros}')
 print(f'Proportion of zeros in MNI mask: {proportion_zeros:.4f}')
 
 
+#%%
+
+
+
+
+#%%

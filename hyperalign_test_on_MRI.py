@@ -21,6 +21,7 @@ from hyperalign_perfmetrics import *
 
 base_path = "D:/nsd_tram/natural-scenes-dataset"
 nsd_MNInorm_dir = os.path.join(base_path, "nsddata_timeseries_MNInormalized")
+nsd_numpy_dir = os.path.join(base_path, "nsddata_timeseries_numpy")
 
 test_dir = os.path.join(base_path, "test")
 os.makedirs(test_dir, exist_ok=True)
@@ -42,23 +43,37 @@ subj1 = 2
 fr = 20
 to = 25
 
-# load resting data
-# resting0 = nib.load(
+# # load resting data
+# resting0_nib = nib.load(
 #         os.path.join(nsd_MNInorm_dir, f"subj{subj0:02d}_timeseries_session{sess:02d}_run{run_resting:02d}-MNI{res}mm-masked.nii.gz")
 #     ).slicer[fr:to, fr:to, fr:to, :]
 
-# resting1= nib.load(
+# resting1_nib = nib.load(
 #         os.path.join(nsd_MNInorm_dir, f"subj{subj1:02d}_timeseries_session{sess:02d}_run{run_resting:02d}-MNI{res}mm-masked.nii.gz")
 #     ).slicer[fr:to, fr:to, fr:to, :]
 
 # # load task data
-# task0 = nib.load(
+# task0_nib = nib.load(
 #     os.path.join(nsd_MNInorm_dir, f"subj{subj0:02d}_timeseries_session{sess:02d}_run{run_task:02d}-MNI{res}mm-masked.nii.gz")
 #     ).slicer[fr:to, fr:to, fr:to, :]
 
-# task1= nib.load(
-#         os.path.join(nsd_MNInorm_dir, f"subj{subj1:02d}_timeseries_session{sess:02d}_run{run_task:02d}-MNI{res}mm-masked.nii.gz")
-#     ).slicer[fr:to, fr:to, fr:to, :]
+# load resting data in numpy format
+resting0 = np.load(
+        os.path.join(nsd_numpy_dir, f"subj{subj0:02d}_timeseries_session{sess:02d}_run{run_resting:02d}_MNI{res}mm_masked.npy")
+    )[fr:to, fr:to, fr:to, :]
+
+resting1 = np.load(
+        os.path.join(nsd_numpy_dir, f"subj{subj1:02d}_timeseries_session{sess:02d}_run{run_resting:02d}_MNI{res}mm_masked.npy")
+    )[fr:to, fr:to, fr:to, :]
+
+# load task data in numpy format
+task0 = np.load(
+    os.path.join(nsd_numpy_dir, f"subj{subj0:02d}_timeseries_session{sess:02d}_run{run_task:02d}_MNI{res}mm_masked.npy")
+    )[fr:to, fr:to, fr:to, :]
+
+task1 = np.load(
+        os.path.join(nsd_numpy_dir, f"subj{subj1:02d}_timeseries_session{sess:02d}_run{run_task:02d}_MNI{res}mm_masked.npy")
+    )[fr:to, fr:to, fr:to, :]
 
 #%%
 # from math import prod
@@ -81,13 +96,15 @@ x, y, z = np.random.randint(0, resting0.shape[0]), np.random.randint(0, resting0
 
 fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 4), sharex=True, sharey=True)
 
-ax1.plot(resting0.get_fdata()[x,y,z,:], label=f'Voxel ({x},{y},{z})')
+# ax1.plot(resting0.get_fdata()[x,y,z,:], label=f'Voxel ({x},{y},{z})')
+ax1.plot(resting0[x,y,z,:], label=f'Voxel ({x},{y},{z})')
 ax1.set_title(f'Resting State Signal - Subject {subj0}')
 ax1.set_xlabel('Time')
 ax1.set_ylabel('Signal')
 ax1.legend()
 
-ax2.plot(task0.get_fdata()[x,y,z,:], label=f'Voxel ({x},{y},{z})')
+# ax2.plot(task0.get_fdata()[x,y,z,:], label=f'Voxel ({x},{y},{z})')
+ax2.plot(task0[x,y,z,:], label=f'Voxel ({x},{y},{z})')
 ax2.set_title(f'Task Signal - Subject {subj0}')
 ax2.set_xlabel('Time')
 ax2.set_ylabel('Signal')

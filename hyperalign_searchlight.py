@@ -1,33 +1,10 @@
 #%%
 import numpy as np
 from hyperalign_procrustes import procrustes_hyperalign, create_data_matrix, zscore
+from hyperalign_image_reconstruction import voxel_tracking
 from math import prod
 import h5py
 import os
-    
-def voxel_tracking(input, image_shape, conversion_type):
-    """
-    Convert between voxel indices and coordinates to track voxel location in anatomical space.
-    
-    Args:
-        input (int or tuple): Voxel index or coordinate.
-        image_shape (tuple): Shape of the brain volume (x, y, z).
-        conversion_type (str): Type of conversion ("index_to_coord" or "coord_to_index").
-        
-    Returns:
-        int or tuple: Converted voxel index or coordinate.
-    """
-    x_dim, y_dim, z_dim = image_shape[:3]
-    
-    if conversion_type == "index_to_coord":
-        z = input % z_dim
-        y = (input // z_dim) % y_dim
-        x = input // (y_dim * z_dim)
-        return (x, y, z)
-    
-    else:  # coord_to_index
-        x, y, z = input
-        return x * (y_dim * z_dim) + y * z_dim + z
     
 def get_searchlight_indices(center, image_shape, radius=1):
     """
@@ -90,6 +67,8 @@ def searchlight_hyperalign(data_list, image_shape, radius, stride, hyp_method, i
     n_subjects = len(data_list)
     if str(type(data_list[0]).__name__) == "Nifti1Image":
         n_voxels = prod(data_list[0].shape[:-1])
+    elif len(data_list[0].shape) == 4:
+        n_voxels = prod(data_list[0].shape[:-1])
     else:
         n_voxels = data_list[0].shape[1]
     
@@ -137,6 +116,7 @@ def searchlight_hyperalign(data_list, image_shape, radius, stride, hyp_method, i
         local_image_coords = get_searchlight_indices(center, image_shape[:-1], radius)
         local_image_indices = [voxel_tracking(tuple(coord), image_shape, "coord_to_index") 
                                 for coord in local_image_coords]
+        # print(local_image_coords)
         
         # extract local data
         local_image_data = []
@@ -152,6 +132,11 @@ def searchlight_hyperalign(data_list, image_shape, radius, stride, hyp_method, i
                     ].get_fdata())
                 subj_local_image = np.concatenate(subj_voxel_data, axis=0)
                 local_image_data.append(create_data_matrix(subj_local_image))
+        elif len(data_list[0].shape) == 4:
+            coords = np.array(local_image_coords).T  # Convert to array and transpose
+            for subj_data in data_list:
+                subj_local_image = subj_data[coords[0], coords[1], coords[2], :].T
+                local_image_data.append(subj_local_image)
         else:
             for subj_data in data_list:
                 local_image_data.append(subj_data[:, local_image_indices])
@@ -171,10 +156,7 @@ def searchlight_hyperalign(data_list, image_shape, radius, stride, hyp_method, i
                 if (transmat != 1) & (transmat != -1):
                     print(f'Check center {center}')
                 
-        
-        for mat in local_results['transformation_matrices']:
-            if (mat!=1) & (mat!=-1):
-                print(center)
+        # END TEST
         
         # update the whole brain transformation matrices by adding the local transformation matrices at the corresponding voxel locations
         for subj in range(n_subjects):
