@@ -97,7 +97,7 @@ plt.show()
 # HYPERALIGNMENT #
 data_list = [data1, data2]
 hyp_method = "RHA"
-normalize_method = "euclidean"
+normalize_method = None
 ref_subject = 0
 input_type_vis = "timexvoxel"
 radius = 0
@@ -116,6 +116,7 @@ results = searchlight_hyperalign(data_list,
                                  stride=stride,
                                  correct_transmat=correct_transmat)
 
+#%%
 plt.plot(results['initial_local_disparity'], label='initial')
 plt.plot(results['final_local_disparity'], label='final')
 plt.title('Local Disparity')
@@ -138,7 +139,12 @@ plt.show()
 # whole brain
 normalized_data = []
 for data in data_list:
-    data_mat_normalized = euclidean_normalize(data)
+    if normalize_method == "euclidean":
+        data_mat_normalized = euclidean_normalize(data)
+    elif normalize_method == "zscore":
+        data_mat_normalized = zscore(data)
+    else:
+        data_mat_normalized = data
     normalized_data.append(data_mat_normalized)
 
 aligned_data = []
@@ -148,7 +154,7 @@ for i, data in enumerate(data_list):
     
 # common_model = np.mean(aligned_data, axis=0)
 
-np.random.seed(42)
+#%%
 voxel_indices = np.random.choice(data_list[0].shape[1], 5, replace=False)
 plot_aligned_signals_voxelwise(normalized_data, aligned_data, voxel_indices, input_type=input_type_vis)
 plot_aligned_signals_timewise(normalized_data, aligned_data, voxel_indices, input_type=input_type_vis)
@@ -167,7 +173,7 @@ plot_disparity_matrices(disparity_matrix_before, disparity_matrix_after)
 plot_isc_matrices(feature_isc_before, feature_isc_after)
 plot_isc_matrices(timepoint_isc_before, timepoint_isc_after)
 
-print("Initial disparity mean:", disparity_matrix_before.mean(), 
+print("Initial disparity mean:", disparity_matrix_before.mean(),    
       "Final disparity mean:", disparity_matrix_after.mean())
 
 print("Initial feature ISC mean:", feature_isc_before.mean(),

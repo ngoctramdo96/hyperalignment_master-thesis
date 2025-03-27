@@ -45,64 +45,6 @@ def zscore(data, axis=0):
     data_std = np.where(data_std == 0, 1e-10, data_std)
     return data_centered / data_std
 
-
-# def euclidean_normalize(data, variance_threshold=None, plot_var=True):
-#     """
-#     data (np.ndarray): data matrix of shape (timepoints, voxels) or (voxels, voxels) connectivity matrix
-#     variance_threshold (float): variance threshold below which voxels will be set to zero, avoid scaling up a timeseries of almost all zeros
-#     Center and normalize the data matrix using Euclidean normalization.
-#     """
-#     data_var = np.var(data, axis=0, keepdims=True)
-    
-#     if plot_var==True:
-#         plt.plot(data_var.flatten())
-#         plt.show()
-#         print("Mean Variance of all Voxel: ", np.mean(data_var.flatten()))
-#         print("75% Percentil of Variance Distribution: ", np.percentile(data_var.flatten(), q=75))
-        
-#     if variance_threshold is not None:
-#         low_var_mask = data_var < variance_threshold
-#         data[:, low_var_mask.flatten()] = 0  
-        
-#     data_centered = data - np.mean(data, axis=0, keepdims=True)
-#     data_norm = np.linalg.norm(data_centered, axis=0, keepdims=True)
-    
-#     # Normalize only where the norm is non-zero
-#     non_zero_mask = data_norm.squeeze() != 0
-#     normalized_data = np.zeros_like(data_centered)
-#     normalized_data[:, non_zero_mask] = data_centered[:, non_zero_mask] / data_norm[:, non_zero_mask]
-    
-#     return normalized_data
-
-# def zscore(data, variance_threshold=None, plot_var=True):
-#     """
-#     data (np.ndarray): data matrix of shape (timepoints, voxels) or (voxels, voxels) connectivity matrix/transformation matrix
-#     variance_threshold (float): variance threshold below which voxels will be set to zero, avoid scaling up a timeseries of almost all zeros
-#     Center and normalize the data matrix using z-score normalization.
-#     """
-#     data_var = np.var(data, axis=0, keepdims=True)
-    
-#     if plot_var==True:
-#         plt.plot(data_var.flatten())
-#         plt.show()
-#         print("Mean Variance of all Voxel: ", np.mean(data_var.flatten()))
-#         print("75% Percentil of Variance Distribution: ", np.percentile(data_var.flatten(), q=75))
-    
-#     # variance thresholding
-#     if variance_threshold is not None:
-#         low_var_mask = data_var < variance_threshold
-#         data[:, low_var_mask.flatten()] = 0
-    
-#     data_centered = data - np.mean(data, axis=0, keepdims=True)
-    
-#     # zscore only where the std is non-zero
-#     non_zero_mask = data_var.squeeze() != 0
-
-#     normalized_data = np.zeros_like(data_centered)
-#     normalized_data[:, non_zero_mask] = data_centered[:, non_zero_mask] / np.sqrt(data_var[:, non_zero_mask])
-    
-#     return normalized_data
-
 def create_conn_mat(data):
     """
     data (np.ndarray): Data matrix of shape (timepoints, voxels)
@@ -115,14 +57,14 @@ def create_conn_mat(data):
             
     return conn_mat
 
-def procrustes_hyperalign(data_list, hyp_method, iterations=3, normalize_method="euclidean", ref_subject=None):
+def procrustes_hyperalign(data_list, normalize_method="euclidean",  hyp_method = "RHA", iterations=3, ref_subject=None):
     """
     Performs Procrustes hyperalignment between multiple fMRI data matrices.
     
     Args:
         data_list (list of np.ndarray or list of Nifti1Image): List of fMRI data matrices of shape (timepoints, voxels)
+        normalize_method (str): The method to use for normalization the input data. Either "euclidean" or "zscore" or None
         hyp_method (str): The method to use for hyperalignment. Either "RHA" for response-based hyperalignment or "CHA" for connectivity-based hyperalignment
-        normalize_method (str): The method to use for normalization the input data. Either "euclidean" or "zscore" or "none"
         ref_subject (int): The index of the reference subject, if None, align to common model, index starts from 0
     Returns:
         dict containing:
@@ -131,8 +73,10 @@ def procrustes_hyperalign(data_list, hyp_method, iterations=3, normalize_method=
             common_model (np.ndarray): The mean of all aligned data, equal the reference subject's data if ref_subject is not None
             initial_disparity_mat (np.ndarray): Matrix of initial disparities between all pairs of subjects
             final_disparity_mat (np.ndarray): Matrix of final disparities between all pairs of subjects
-            initial_isc_mat (np.ndarray): Matrix of initial ISCs between all pairs of subjects
-            final_isc_mat (np.ndarray): Matrix of final ISCs between all pairs of subjects
+            initial_feature_isc (np.ndarray): Matrix of initial feature ISCs between all pairs of subjects
+            final_feature_isc (np.ndarray): Matrix of final feature ISCs between all pairs of subjects
+            'initial_tp_isc': Matrix of initial timepoint ISCs between all pairs of subjects
+            'final_tp_isc': Matrix of initial timepoint ISCs between all pairs of subjects
     """
     # TRANSFORM 4D NIFTI DATA TO 2D NUMPY ARRAY
     if str(type(data_list[0]).__name__) == "Nifti1Image": 
@@ -148,7 +92,7 @@ def procrustes_hyperalign(data_list, hyp_method, iterations=3, normalize_method=
         normalized_data_list = [euclidean_normalize(data) for data in data_list]
     elif normalize_method == "zscore":
         normalized_data_list = [zscore(data) for data in data_list]
-    elif normalize_method == "none":
+    elif normalize_method == None:
         normalized_data_list = data_list
     
     # CREATE CONNECTIVITY MATRICES IF CHA IS USED
@@ -197,14 +141,14 @@ def procrustes_hyperalign(data_list, hyp_method, iterations=3, normalize_method=
         
         
     # CALCULATE PERFORMANCE METRICS
-    initial_feature_isc = calculate_feature_isc(normalized_data_list)
-    final_feature_isc = calculate_feature_isc(aligned_data_list)
+    initial_feature_isc = cal_feature_isc(normalized_data_list)
+    final_feature_isc = cal_feature_isc(aligned_data_list)
     
-    initial_tp_isc = calculate_timepoint_isc(normalized_data_list)
-    final_tp_isc = calculate_timepoint_isc(aligned_data_list)
+    initial_tp_isc = cal_timepoint_isc(normalized_data_list)
+    final_tp_isc = cal_timepoint_isc(aligned_data_list)
     
-    initial_disparity_mat = calculate_disparity_matrix(normalized_data_list)   
-    final_disparity_mat = calculate_disparity_matrix(aligned_data_list)
+    initial_disparity_mat = cal_disparity_matrix(normalized_data_list)   
+    final_disparity_mat = cal_disparity_matrix(aligned_data_list)
     
     return {
         'aligned_data_list': aligned_data_list,

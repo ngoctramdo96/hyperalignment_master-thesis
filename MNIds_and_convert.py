@@ -1,6 +1,7 @@
 #%%
 from nilearn import datasets, image, masking
 import nibabel as nib 
+import numpy as np
 import os
 
 #%%
@@ -90,3 +91,34 @@ for subj in subjects:
 
 # #%%
 # x = image.resample_to_img(mni_image_1mm, mni_image_5mm, interpolation="linear")
+
+#%%
+
+# EXPORT ALL DATA IN NP ARRAY
+subj_list = [1, 2]
+run_list = [1, 2]
+sess = 21
+resolution = 5
+
+base_path = "D:/nsd_tram/natural-scenes-dataset"
+nsd_MNInorm_dir = os.path.join(base_path, "nsddata_timeseries_MNInormalized")
+nsd_numpy_dir = os.path.join(base_path, "nsddata_timeseries_numpy")
+
+for subj in subj_list:
+    for run in run_list:
+        # Load the NIfTI file without fully loading data into memory
+        nifti_img =  nib.load(
+                os.path.join(nsd_MNInorm_dir, f"subj{subj:02d}_timeseries_session{sess:02d}_run{run:02d}-MNI{resolution}mm-masked.nii.gz")
+            )
+
+        # Access the data lazily (without full loading)
+        numpy_array = np.asanyarray(nifti_img.dataobj)  # Efficient alternative to get_fdata()
+
+        # Save as .npy
+        np.save(os.path.join(nsd_numpy_dir,
+                             f"subj{subj:02d}_timeseries_session{sess:02d}_run{run:02d}_MNI{resolution}mm_masked"), numpy_array)
+
+        # Print shape to verify
+        print(numpy_array.shape)  # Example: (64, 64, 36, 180) for a 4D fMRI scan
+
+#%%

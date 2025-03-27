@@ -19,8 +19,6 @@ from hyperalign_perfmetrics import *
 # DEFINE PATHS #
 ################
 
-# @Lukas: change path to your own path, data is in the folder nsddata_timeseries_MNInormalized
-
 base_path = "D:/nsd_tram/natural-scenes-dataset"
 nsd_MNInorm_dir = os.path.join(base_path, "nsddata_timeseries_MNInormalized")
 
@@ -45,22 +43,35 @@ fr = 20
 to = 25
 
 # load resting data
-resting0 = nib.load(
-        os.path.join(nsd_MNInorm_dir, f"subj{subj0:02d}_timeseries_session{sess:02d}_run{run_resting:02d}-MNI{res}mm-masked.nii.gz")
-    ).slicer[fr:to, fr:to, fr:to, :]
+# resting0 = nib.load(
+#         os.path.join(nsd_MNInorm_dir, f"subj{subj0:02d}_timeseries_session{sess:02d}_run{run_resting:02d}-MNI{res}mm-masked.nii.gz")
+#     ).slicer[fr:to, fr:to, fr:to, :]
 
-resting1= nib.load(
-        os.path.join(nsd_MNInorm_dir, f"subj{subj1:02d}_timeseries_session{sess:02d}_run{run_resting:02d}-MNI{res}mm-masked.nii.gz")
-    ).slicer[fr:to, fr:to, fr:to, :]
+# resting1= nib.load(
+#         os.path.join(nsd_MNInorm_dir, f"subj{subj1:02d}_timeseries_session{sess:02d}_run{run_resting:02d}-MNI{res}mm-masked.nii.gz")
+#     ).slicer[fr:to, fr:to, fr:to, :]
 
-# load task data
-task0 = nib.load(
-    os.path.join(nsd_MNInorm_dir, f"subj{subj0:02d}_timeseries_session{sess:02d}_run{run_task:02d}-MNI{res}mm-masked.nii.gz")
-    ).slicer[fr:to, fr:to, fr:to, :]
+# # load task data
+# task0 = nib.load(
+#     os.path.join(nsd_MNInorm_dir, f"subj{subj0:02d}_timeseries_session{sess:02d}_run{run_task:02d}-MNI{res}mm-masked.nii.gz")
+#     ).slicer[fr:to, fr:to, fr:to, :]
 
-task1= nib.load(
-        os.path.join(nsd_MNInorm_dir, f"subj{subj1:02d}_timeseries_session{sess:02d}_run{run_task:02d}-MNI{res}mm-masked.nii.gz")
-    ).slicer[fr:to, fr:to, fr:to, :]
+# task1= nib.load(
+#         os.path.join(nsd_MNInorm_dir, f"subj{subj1:02d}_timeseries_session{sess:02d}_run{run_task:02d}-MNI{res}mm-masked.nii.gz")
+#     ).slicer[fr:to, fr:to, fr:to, :]
+
+#%%
+# from math import prod
+# proportion_zeros_resting0 = np.sum(resting0.get_fdata() == 0) / prod(resting0.shape)
+# proportion_zeros_resting1 = np.sum(resting1.get_fdata() == 0) / prod(resting1.shape)
+# proportion_zeros_task0 = np.sum(task0.get_fdata() == 0) / prod(task0.shape)
+# proportion_zeros_task1 = np.sum(task1.get_fdata() == 0) / prod(task1.shape)
+
+# print(f'Proportion of zeros in resting0: {proportion_zeros_resting0:.4f}')
+# print(f'Proportion of zeros in resting1: {proportion_zeros_resting1:.4f}')
+# print(f'Proportion of zeros in task0: {proportion_zeros_task0:.4f}')
+# print(f'Proportion of zeros in task1: {proportion_zeros_task1:.4f}')
+
 
 #%%
 # PLOT SIGNAL FROM ONE RANDOM VOXEL FOR RESTING0 AND TASK0 #
