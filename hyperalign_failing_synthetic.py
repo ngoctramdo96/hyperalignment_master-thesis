@@ -15,7 +15,7 @@ from hyperalign_perfmetrics import *
 import numpy as np
 
 import matplotlib.pyplot as plt
-%matplotlib inline
+# %matplotlib inline
 
 #%%
 # CREATE SYNTHETIC DATA # 
