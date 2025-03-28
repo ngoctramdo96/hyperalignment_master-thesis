@@ -1,19 +1,6 @@
 import numpy as np
 from scipy.linalg import orthogonal_procrustes
 from hyperalign_perfmetrics import *
-import matplotlib.pyplot as plt
-
-# def create_data_matrix(data_4D):
-#     """
-#     data_4D (Nifti1Image or np.ndarray): 4D fMRI data. If Nifti1Image, only load the data with nib.load(), no need to get_fdata()
-#     Load 4D fMRI data and return a data matrix of shape (timepoints, voxels)
-#     """
-#     #Load 4D fMRI data
-#     if str(type(data_4D).__name__) == "Nifti1Image":
-#         data_matrix = data_4D.get_fdata().reshape(-1, data_4D.shape[3]).T.copy()
-#     else:
-#         data_matrix = data_4D.reshape(-1, data_4D.shape[3]).T.copy()
-#     return data_matrix
 
 def create_data_matrix(data_4D):
     """
@@ -85,9 +72,6 @@ def procrustes_hyperalign(data_list, normalize_method="euclidean",  hyp_method =
             'initial_tp_isc': Matrix of initial timepoint ISCs between all pairs of subjects
             'final_tp_isc': Matrix of initial timepoint ISCs between all pairs of subjects
     """
-    # TRANSFORM 4D NIFTI DATA TO 2D NUMPY ARRAY
-    if str(type(data_list[0]).__name__) == "Nifti1Image": 
-        data_list = [create_data_matrix(data) for data in data_list]
     
     # TRANSFORM 4D NUMPY DATA TO 2D NUMPY ARRAY   
     if len(data_list[0].shape) == 4:

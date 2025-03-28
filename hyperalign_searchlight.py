@@ -40,15 +40,14 @@ def get_searchlight_indices(center, image_shape, radius=1):
     return all_points.astype(int)
 
 
-def searchlight_hyperalign(data_list, image_shape, radius, stride, hyp_method, iterations=3, 
+def searchlight_hyperalign(data_list, radius, stride, hyp_method, iterations=3, 
                          normalize_method="euclidean", ref_subject=None,
                          correct_transmat="zscore", output_dir=None, save_mem=False):
     """
     Perform searchlight-based hyperalignment with improved memory management.
     
     Args:
-        data_list (list of np.ndarray or list of Nifti1Image): List of fMRI data matrices of shape (timepoints, voxels)
-        image_shape (tuple): Shape of the brain volume (x, y, z, timepoints)
+        data_list (list of np.ndarray): List of fMRI data matrices of 4D (x,y,z,t)
         radius (float): Radius of searchlight sphere in voxel units
         stride (int): Stride of searchlight sphere in voxel units
         hyp_method (str): Hyperalignment method ("RHA" or "CHA")
@@ -63,20 +62,15 @@ def searchlight_hyperalign(data_list, image_shape, radius, stride, hyp_method, i
         dict: Results containing performance metrics for each searchlight
     """
     
-    ### CALCULATE NUMBER OF VOXELS AND SUBJECTS ###
+    ### CALCULATE NUMBER OF VOXELS, SUBJECTS AND IMAGE SHAPE ###
     n_subjects = len(data_list)
-    if str(type(data_list[0]).__name__) == "Nifti1Image":
-        n_voxels = prod(data_list[0].shape[:-1])
-    elif len(data_list[0].shape) == 4:
-        n_voxels = prod(data_list[0].shape[:-1])
-    else:
-        n_voxels = data_list[0].shape[1]
+    n_voxels = prod(data_list[0].shape[:-1])
+    image_shape = data_list[0].shape
     
     ### SET UP TRANSFORMATION MATRICES STORAGE ###
     transformation_matrices = None
     h5_files = []
     
-
     if save_mem:
         # create separate files for each subject
         for subj in range(n_subjects):
@@ -119,26 +113,12 @@ def searchlight_hyperalign(data_list, image_shape, radius, stride, hyp_method, i
         
         # extract local data
         local_image_data = []
-        if str(type(data_list[0]).__name__) == "Nifti1Image":
-            for subj_image in data_list:
-                subj_voxel_data = []
-                for coord in local_image_coords:
-                    subj_voxel_data.append(subj_image.slicer[
-                        coord[0]:coord[0]+1,
-                        coord[1]:coord[1]+1,
-                        coord[2]:coord[2]+1,
-                        :
-                    ].get_fdata())
-                subj_local_image = np.concatenate(subj_voxel_data, axis=0)
-                local_image_data.append(create_data_matrix(subj_local_image))
-        elif len(data_list[0].shape) == 4:
-            coords = np.array(local_image_coords).T  # Convert to array and transpose
-            for subj_data in data_list:
-                subj_local_image = subj_data[coords[0], coords[1], coords[2], :].T
-                local_image_data.append(subj_local_image)
-        else:
-            for subj_data in data_list:
-                local_image_data.append(subj_data[:, local_image_indices])
+
+        coords = np.array(local_image_coords).T  # Convert to array and transpose
+        for subj_data in data_list:
+            subj_local_image = subj_data[coords[0], coords[1], coords[2], :].T
+            local_image_data.append(subj_local_image)
+
         
         # perform local hyperalignment
         local_results = procrustes_hyperalign(
@@ -148,14 +128,6 @@ def searchlight_hyperalign(data_list, image_shape, radius, stride, hyp_method, i
             normalize_method=normalize_method,
             ref_subject=ref_subject
         )
-        
-        # TEST FOR ALIGNING ONE VOXEL:
-        for transmat in local_results['transformation_matrices']:
-            if radius == 0:
-                if (transmat != 1) & (transmat != -1):
-                    print(f'Check center {center}')
-                
-        # END TEST
         
         # update the whole brain transformation matrices by adding the local transformation matrices at the corresponding voxel locations
         for subj in range(n_subjects):
