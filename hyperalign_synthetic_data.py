@@ -3,7 +3,7 @@
 # LOAD MODULES #
 ################
 
-from hyperalign_procrustes import procrustes_hyperalign, euclidean_normalize
+from hyperalign_procrustes import procrustes_hyperalign, euclidean_normalize, create_conn_mat
 from hyperalign_searchlight import *
 from hyperalign_visualization import *
 from hyperalign_perfmetrics import *
@@ -21,6 +21,7 @@ np.random.seed(42)
 # Number of timepoints and voxels
 n_timepoints = 100
 n_voxels = 50
+image_shape = (2, 5, 5, 100)
 
 # Create underlying patterns
 t = np.linspace(0, 4*np.pi, n_timepoints)
@@ -56,8 +57,11 @@ base_data2 = scale * base_data2 + shift
 noise = np.random.normal(0, 0.2, base_data2.shape)
 data2 = base_data2 + noise
 
+data_list = [data.T.reshape(image_shape) for data in [data1, data2]]
+
+
 # Run hyperalignment
-result = procrustes_hyperalign([data1, data2],                  # list of data matrices
+result = procrustes_hyperalign(data_list,                  # list of data matrices
                                normalize_method="euclidean",    # normalization applied to data matrices prior to alignment in a column-wise/feature-wise manner
                                hyp_method="RHA",                # alignment done directly on data matrices shape (timepoints, voxels)
                                ref_subject=0)                   # alignment reference subject index
@@ -72,12 +76,10 @@ print("Final ISC:", result['final_tp_isc'].mean())
 normalized_data_list = [euclidean_normalize(data1), euclidean_normalize(data2)]
 aligned_data_list = result['aligned_data_list']
 
-plot_aligned_signals_timewise(normalized_data_list, aligned_data_list, common_model=None, n_voxels=3, input_type="timexvoxel")
+plot_aligned_signals_timewise(normalized_data_list, aligned_data_list, common_model=None, input_type="timexvoxel")
 plot_aligned_matrices(normalized_data_list, aligned_data_list, common_model=None, n_voxels=50, input_type="timexvoxel")
 plot_disparity_matrices(result['initial_disparity_mat'], result['final_disparity_mat'])
 plot_isc_matrices(result['initial_tp_isc'], result['final_tp_isc'])
-
-
 
 
 #%%
@@ -150,9 +152,11 @@ for i in range(data2.shape[1]):
     plt.plot(data1[:, i])
     plt.plot(data2[:, i])
     # plt.show()
+    
+data_list = [data.T.reshape(image_shape) for data in [data1, data2]]
 
 # Run hyperalignment
-result = procrustes_hyperalign([data1, data2],                  # list of data matrices
+result = procrustes_hyperalign(data_list,                  # list of data matrices
                                normalize_method="euclidean",    # normalization applied to data matrices prior to alignment in a column-wise/feature-wise manner
                                hyp_method="RHA",                # alignment done directly on data matrices shape (timepoints, voxels)
                                ref_subject=0)                   # alignment reference subject index
@@ -167,7 +171,7 @@ print("Final ISC:", result['final_tp_isc'].mean())
 normalized_data_list = [euclidean_normalize(data1), euclidean_normalize(data2)]
 aligned_data_list = result['aligned_data_list']
 
-plot_aligned_signals_timewise(normalized_data_list, aligned_data_list, common_model=None, n_voxels=3, input_type="timexvoxel")
+plot_aligned_signals_timewise(normalized_data_list, aligned_data_list, common_model=None, input_type="timexvoxel")
 plot_aligned_matrices(normalized_data_list, aligned_data_list, common_model=None, n_voxels=50, input_type="timexvoxel")
 plot_disparity_matrices(result['initial_disparity_mat'], result['final_disparity_mat'])
 plot_isc_matrices(result['initial_tp_isc'], result['final_tp_isc'])
@@ -177,25 +181,31 @@ plot_isc_matrices(result['initial_tp_isc'], result['final_tp_isc'])
 # HYPERALIGNMENT 2 CONNECTIVITY MATRICES #
 ##########################################
 
-# Create two simple connectivity matrices that are rotated 90 degrees relative to each other
-n = 10  # Size of matrices
-t = np.linspace(0, 2*np.pi, n)
-x, y = np.meshgrid(t, t)
+# Create synthetic 4D data with high correlation among columns
+n_timepoints = 10  # Number of timepoints
+n_voxels = 5      # Number of voxels in each dimension
 
-# Create first connectivity matrix with a diagonal pattern
-conn1 = np.sin(x - y) 
-conn1 = (conn1 + 1) / 2  # Normalize to 0-1 range
-np.fill_diagonal(conn1, 1)  # Set diagonal to 1
 
-# Create second connectivity matrix rotated 90 degrees
-conn2 = np.cos(x - y)  # sin(x + 90°) = cos(x)
-conn2 = (conn2 + 1) / 2  # Normalize to 0-1 range
-np.fill_diagonal(conn2, 1)  # Set diagonal to 1
+# Create a base pattern that will be used to generate correlated data
+base_pattern = np.random.rand(n_timepoints, n_voxels)
+
+# Create 4D data with high correlation among columns
+data1 = np.zeros((n_timepoints, n_voxels, n_voxels, n_timepoints))
+data2 = np.zeros((n_timepoints, n_voxels, n_voxels, n_timepoints))
+
+for i in range(n_timepoints):
+    # Create correlated data by adding small random noise to the base pattern
+    noise = np.random.normal(0, 0.1, (n_voxels, n_voxels))  # Adjust noise shape to match data1 and data2
+    data1[i, :, :, 0] = base_pattern[i, :] + noise  # Fill subject 1
+    data2[i, :, :, 0] = base_pattern[i, :] + noise * 0.5  # Fill subject 2 with slightly less correlation
+
+# Reshape data to 4D format
+data_list = [data1, data2]
 
 # Run hyperalignment on these matrices
-result = procrustes_hyperalign([conn1, conn2],                  # list of data matrices
+result = procrustes_hyperalign(data_list,                  # list of data matrices
                                normalize_method="euclidean",    # normalization applied to data matrices prior to alignment in a column-wise/feature-wise manner
-                               hyp_method="RHA",                # set RHA to skip con_matt calculation step, the actual method is therefore still CHA
+                               hyp_method="CHA",                # set RHA to skip con_matt calculation step, the actual method is therefore still CHA
                                ref_subject=0)                   # alignment reference subject index
 
 print("\nSimple Rotated Matrices Hyperalignment Results:")
@@ -205,15 +215,24 @@ print("Initial ISC:", result['initial_tp_isc'].mean())
 print("Final ISC:", result['final_tp_isc'].mean())
 
 # Plot aligned results
-normalized_data_list = [euclidean_normalize(conn1), euclidean_normalize(conn2)]
+from math import prod 
+data1_flat = data1.reshape(prod(data1.shape[:-1]), -1).T  # Flatten to shape (t, x*y*z)
+data2_flat = data2.reshape(prod(data2.shape[:-1]), -1).T  # Flatten to shape (t, x*y*z)
+normalized_data_list = [euclidean_normalize(data1_flat), euclidean_normalize(data2_flat)]
+
+# Calculate correlation matrices
+corr_matrix1 = create_conn_mat(normalized_data_list[0])
+corr_matrix2 = create_conn_mat(normalized_data_list[1])
 aligned_data_list = result['aligned_data_list']
-plot_aligned_matrices(normalized_data_list, aligned_data_list, n_voxels=10, input_type="voxelxvoxel")
+plot_aligned_matrices(normalized_data_list, aligned_data_list, input_type="voxelxvoxel")
 plot_disparity_matrices(result['initial_disparity_mat'], result['final_disparity_mat'])
 plot_isc_matrices(result['initial_tp_isc'], result['final_tp_isc'])
 
 #%%
 # APPLY TRANSFORMATION MATRIX FROM RESTING TO TASK DATA #
 #########################################################
+
+# FIX ME: CONTINUE TESTING HERE 
 
 # Create synthetic test data
 # Number of timepoints and voxels
