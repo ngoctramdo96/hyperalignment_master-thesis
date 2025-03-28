@@ -1,6 +1,6 @@
 import numpy as np
 
-def calculate_feature_isc(data_list):
+def cal_feature_isc(data_list):
     """
     Calculate the ISC between all pairs of subjects in the data list.
     """
@@ -17,7 +17,7 @@ def calculate_feature_isc(data_list):
             
     return isc_mat
 
-def calculate_timepoint_isc(data_list):
+def cal_timepoint_isc(data_list):
     """
     Calculate the time-point ISC between all pairs of subjects in the data list.
     
@@ -43,7 +43,7 @@ def calculate_timepoint_isc(data_list):
     
     return isc_mat
 
-def calculate_disparity_matrix(data_list):
+def cal_disparity_matrix(data_list):
     """
     Calculate the disparity (distance between two matrices - Frobenius) between all pairs of subjects in the data list.
     """
