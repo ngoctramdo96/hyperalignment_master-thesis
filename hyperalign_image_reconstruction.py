@@ -22,7 +22,7 @@ def voxel_tracking(input, image_shape, conversion_type):
         z = input % z_dim
         y = (input // z_dim) % y_dim
         x = input // (y_dim * z_dim)
-        return (x, y, z)
+        return [x, y, z]
     
     else:  # coord_to_index
         x, y, z = input

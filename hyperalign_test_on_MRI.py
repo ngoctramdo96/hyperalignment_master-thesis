@@ -37,7 +37,7 @@ sess = 21
 run_resting = 1
 run_task = 2
 subj0 = 1
-subj1 = 2 
+subj1 = 2
 
 # define part of the data to load
 fr = 20
@@ -118,18 +118,20 @@ plt.show()
 ##################
 
 normalize_method = "zscore"
+ref_subject = 0
 
 # hyperalign task data using task-derived transmat
 task_derived_results = searchlight_hyperalign(
     [task0, task1],
     image_shape=task0.shape, 
     radius=2,
-    stride=3,
+    stride=2,
     hyp_method="RHA",
     iterations=3,
     normalize_method=normalize_method,   
-    ref_subject=None, # common model
+    ref_subject=ref_subject, # common model
     output_dir=os.path.join(test_dir, "task_derived"),
+    correct_transmat="zscore",
     save_mem=True
 )
 
@@ -138,13 +140,13 @@ resting_derived_results = searchlight_hyperalign(
     [resting0, resting1],
     image_shape=resting0.shape, 
     radius=2,
-    stride=3,
+    stride=2,
     hyp_method="CHA",
     iterations=3,
     normalize_method=normalize_method,
-    ref_subject=None, # common model
+    ref_subject=ref_subject, # common model
     output_dir=os.path.join(test_dir, "resting_derived"),
-    correct_transmat="z-score",
+    correct_transmat="zscore",
     save_mem=True
 )
 
@@ -153,19 +155,33 @@ resting_derived_results = searchlight_hyperalign(
 #######################################################
 
 n_subjects = 2
-# load transmat
-with h5py.File(os.path.join(test_dir, "resting_derived", "trans_matrices_CHA_euclidean_commonmodel_z-scoretransmat.h5"), 'r') as f:
-    resting_derived_transmat = {subj: f[f'{subj}/matrix'][()] for subj in range(n_subjects)}
+subj_list = [0, 1]
 
-with h5py.File(os.path.join(test_dir, "task_derived", "trans_matrices_RHA_euclidean_commonmodel_z-scoretransmat.h5"), 'r') as f:
-    task_derived_transmat = {subj: f[f'{subj}/matrix'][()] for subj in range(n_subjects)}
+resting_derived_transmat = {}
+task_derived_transmat = {}
 
-# load count matrix 
-with h5py.File(os.path.join(test_dir, "resting_derived", "trans_matrices_CHA_euclidean_commonmodel_z-scoretransmat.h5"), 'r') as f:
-    resting_derived_countmat = {subj: f[f'{subj}/count'][()] for subj in range(n_subjects)}
+resting_derived_countmat = {}
+task_derived_countmat = {}
 
-with h5py.File(os.path.join(test_dir, "task_derived", "trans_matrices_RHA_euclidean_commonmodel_z-scoretransmat.h5"), 'r') as f:
-    task_derived_countmat = {subj: f[f'{subj}/count'][()] for subj in range(n_subjects)}
+# Load transformation matrices and count matrices
+for subj in subj_list:
+    # Load resting-derived transformation matrix
+    resting_transmat_path = os.path.join(test_dir, "resting_derived", f"transmat_subj{subj+1}_CHA_zscore_commonmodel_z-scorecorrection.h5")
+    with h5py.File(resting_transmat_path, 'r') as f:
+        resting_derived_transmat[subj] = f['matrix'][()]
+
+    # Load task-derived transformation matrix
+    task_transmat_path = os.path.join(test_dir, "task_derived", f"transmat_subj{subj+1}_RHA_zscore_commonmodel_z-scorecorrection.h5")
+    with h5py.File(task_transmat_path, 'r') as f:
+        task_derived_transmat[subj] = f['matrix'][()]
+
+    # Load resting-derived count matrix
+    with h5py.File(resting_transmat_path, 'r') as f:
+        resting_derived_countmat[subj] = f['count'][()]
+
+    # Load task-derived count matrix
+    with h5py.File(task_transmat_path, 'r') as f:
+        task_derived_countmat[subj] = f['count'][()]
 
 #%%
 
@@ -190,8 +206,8 @@ common_model_task_derived =  np.mean(aligned_data_task_derived_all, axis=0)
 aligned_data_task_derived_all = None # remove to save memory
 
 # apply transformation matrices to one subject's data
-source_subj_data = normalized_data_task[0]
-source_subj_num = 0
+source_subj_data = normalized_data_task[1]
+source_subj_num = 1
 
 # apply task-derived transformation matrix  
 aligned_data_task_derived = source_subj_data @ task_derived_transmat[source_subj_num] 
@@ -243,8 +259,9 @@ fig, axes = plt.subplots(n_voxels, 1, figsize=(15, 4*n_voxels))
 time = np.arange(source_subj_data.shape[0])
 
 for i, voxel_idx in enumerate(voxel_indices):
-    voxel_coord = voxel_tracking(voxel_idx, resting0.shape, type="index_to_coord")
-    voxel_coord = [(coord + 20) for coord in voxel_coord[0]]
+    voxel_coord = voxel_tracking(voxel_idx, resting0.shape, conversion_type="index_to_coord")
+    print(voxel_coord)
+    voxel_coord = [(coord + fr) for coord in voxel_coord]
     
     axes[i].plot(time, aligned_data_task_derived[:, voxel_idx], 
                  label='Task-derived Aligned', alpha=0.7)
@@ -262,7 +279,7 @@ plt.show()
 # PLOT TRANSFORMATION MATRICES#
 #############################
 
-source_subj_num = 0
+source_subj_num = 1
 fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5))
 
 # Plot task-derived transformation matrix
@@ -313,6 +330,51 @@ rest_identical_values = resting_derived_transmat[source_subj_num][identical_elem
 print(f"All identical elements are 0: {np.all(task_identical_values == 0)}")
 print(f"Number of non-zero identical elements: {np.sum(task_identical_values != 0)}")
 
+# Calculate the Frobenius distance as disparity between task_derived_transmat and resting_derived_transmat for each subject
+for subj in task_derived_transmat.keys():
+    disparity = np.linalg.norm(task_derived_transmat[subj] - resting_derived_transmat[subj], 'fro')
+
+    # Print the Frobenius distance for the subject
+    print(f"Frobenius distance (disparity) for Subject {subj}: {disparity}")
+
+# Calculate correlation between task-derived and resting-derived transformation matrices for each subject
+for subj in task_derived_transmat.keys():
+    correlation = np.corrcoef(task_derived_transmat[subj].flatten(), resting_derived_transmat[subj].flatten())[0, 1]
+    
+    # Print the correlation for the subject
+    print(f"Correlation between task and resting transformation matrices for Subject {subj}: {correlation}")
+
+#%%
+# Calculate correlation between aligned task-derived and resting-derived data for each subject
+for subj in subj_list:
+    aligned_task_data = normalized_data_task[subj] @ task_derived_transmat[subj]
+    aligned_rest_data = normalized_data_task[subj] @ resting_derived_transmat[subj]
+    
+    correlations_row = []
+    correlations_col = []
+    
+    # Calculate row-wise correlations
+    for i in range(aligned_task_data.shape[0]):
+        task_data_flat = aligned_task_data[i, :].flatten()
+        rest_data_flat = aligned_rest_data[i, :].flatten()
+        
+        correlation = np.corrcoef(task_data_flat, rest_data_flat)[0, 1]
+        correlations_row.append(correlation)
+    
+    # Calculate column-wise correlations
+    for i in range(aligned_task_data.shape[1]):
+        task_data_flat = aligned_task_data[:, i].flatten()
+        rest_data_flat = aligned_rest_data[:, i].flatten()
+        
+        correlation = np.corrcoef(task_data_flat, rest_data_flat)[0, 1]
+        correlations_col.append(correlation)
+    
+    # Combine both row-wise and column-wise correlations
+    correlation = np.mean(correlations_row + correlations_col)
+    # Print the correlation for the subject
+    print(f"Correlation between aligned task-derived and resting-derived data for Subject {subj}: {correlation}")
+
+
 
 #%% 
 #PLOT COUNT MATRICES#
@@ -339,3 +401,5 @@ plt.show()
 
 print("Task data shape:", task0.shape)
 print("Resting data shape:", resting0.shape)
+
+#%%

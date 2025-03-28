@@ -42,7 +42,7 @@ def get_searchlight_indices(center, image_shape, radius=1):
 
 def searchlight_hyperalign(data_list, image_shape, radius, stride, hyp_method, iterations=3, 
                          normalize_method="euclidean", ref_subject=None,
-                         correct_transmat="z-score", output_dir=None, save_mem=False):
+                         correct_transmat="zscore", output_dir=None, save_mem=False):
     """
     Perform searchlight-based hyperalignment with improved memory management.
     
@@ -56,7 +56,7 @@ def searchlight_hyperalign(data_list, image_shape, radius, stride, hyp_method, i
         normalize_method (str): Normalization method ("euclidean", "zscore", or "none")
         ref_subject (int): The index of the reference subject, if None, align to common model, index starts from 0
         correct_transmat (str): How to normalize the transformation matrices 
-                              ("z-score", "count", or "none")
+                              ("zscore", "count", or "none")
         output_dir (str): Directory to save results when using save_mem=True
         save_mem (bool): Whether to save matrices to disk to save memory
     Returns:
@@ -116,7 +116,6 @@ def searchlight_hyperalign(data_list, image_shape, radius, stride, hyp_method, i
         local_image_coords = get_searchlight_indices(center, image_shape[:-1], radius)
         local_image_indices = [voxel_tracking(tuple(coord), image_shape, "coord_to_index") 
                                 for coord in local_image_coords]
-        # print(local_image_coords)
         
         # extract local data
         local_image_data = []
@@ -176,7 +175,7 @@ def searchlight_hyperalign(data_list, image_shape, radius, stride, hyp_method, i
                     for j, jdx in enumerate(local_image_indices):
                         transformation_matrices[subj][idx, jdx] += local_results['transformation_matrices'][subj][i, j]
                         count_matrices[subj][idx, jdx] += 1
-        
+
         # store performance metrics
         initial_local_disparity.append(local_results['initial_disparity_mat'].mean())
         final_local_disparity.append(local_results['final_disparity_mat'].mean())
