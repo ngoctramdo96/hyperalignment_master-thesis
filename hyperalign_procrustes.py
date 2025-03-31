@@ -74,7 +74,8 @@ def procrustes_hyperalign(data_list, normalize_method="euclidean",  hyp_method =
     
     # TRANSFORM 4D NUMPY DATA TO 2D NUMPY ARRAY 
     if len(data_list[0].shape) == 4:
-        data_list = [create_data_matrix(data) for data in data_list]
+        for i in range(len(data_list)):
+            data_list[i] = create_data_matrix(data_list[i])
     
     # NORMALIZE THE DATA MATRICES
     """
@@ -88,6 +89,8 @@ def procrustes_hyperalign(data_list, normalize_method="euclidean",  hyp_method =
         normalized_data_list = [zscore(data) for data in data_list]
     elif normalize_method == None:
         normalized_data_list = data_list
+        
+    del data_list 
     
     # CREATE CONNECTIVITY MATRICES IF CHA IS USED
     if hyp_method == "CHA":
@@ -97,7 +100,7 @@ def procrustes_hyperalign(data_list, normalize_method="euclidean",  hyp_method =
     if ref_subject is None:
         
         # FIRST ITERATION: Iteratively align each subject to mean of previously aligned data
-        aligned_data_list = [normalized_data_list[0]]  
+        aligned_data_list = [normalized_data_list[0]] 
         for data in normalized_data_list[1:]:
             reference = np.mean(aligned_data_list, axis=0)
             R, _ = orthogonal_procrustes(data, reference)
