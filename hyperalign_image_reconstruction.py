@@ -101,5 +101,3 @@ def reconstruct_img_4D(img_2D, img_4D, brain_mask_3D, save_nifti=False, save_pat
 
 # print(reshaped)
 # print(flattened)
-
-#%%

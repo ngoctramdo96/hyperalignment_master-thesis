@@ -20,7 +20,7 @@ def get_searchlight_indices(center, image_shape, radius=1):
     """
     # Define volume bounds from image shape as to exclude points outside the brain volume
     min_coords = np.array([0, 0, 0])
-    max_coords = np.array([s-1 for s in image_shape])
+    max_coords = np.array([s-1 for s in image_shape[:-1]])
     
     # Generate ranges for each dimension
     x_range = np.arange(center[0] - radius, center[0] + radius + 1)
@@ -109,7 +109,7 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method, iterations=3,
     for center_idx, center in enumerate(centers):
         
         # get neighboring voxels
-        local_image_coords = get_searchlight_indices(center, image_shape[:-1], radius)
+        local_image_coords = get_searchlight_indices(center, image_shape, radius)
         local_image_indices = [voxel_tracking(tuple(coord), image_shape, "coord_to_index") 
                                 for coord in local_image_coords]
         
