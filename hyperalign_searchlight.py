@@ -164,21 +164,12 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method, iterations=3,
     # if save_mem:
     for subj in range(n_subjects):
         matrix = h5_files[subj]['matrix'][:]
-        if correct_transmat == "count":
-            count = h5_files[subj]['count'][:]
-            # avoid division by zero
-            count[count == 0] = 1
-            matrix /= count
-        elif correct_transmat == "zscore":
+        if correct_transmat == "zscore":
             matrix = zscore(matrix, axis=0)
         h5_files[subj]['matrix'][:] = matrix
     # else:
     #     for subj in range(n_subjects):
-    #         if correct_transmat == "count":
-    #             # avoid division by zero
-    #             count_matrices[subj][count_matrices[subj] == 0] = 1
-    #             transformation_matrices[subj] /= count_matrices[subj]
-    #         elif correct_transmat == "zscore":
+    #         if correct_transmat == "zscore":
     #             transformation_matrices[subj] = zscore(transformation_matrices[subj], axis=0)
 
     # Define the path to save performance metrics
