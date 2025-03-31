@@ -80,8 +80,8 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method, iterations=3,
         h5_file = h5py.File(trans_mat_file, 'w')
         h5_file.create_dataset('matrix', (n_voxels, n_voxels), dtype='float32')
         h5_file['matrix'][:] = np.zeros((n_voxels, n_voxels))
-        h5_file.create_dataset('count', (n_voxels, n_voxels), dtype='float32')
-        h5_file['count'][:] = np.zeros((n_voxels, n_voxels))
+        # h5_file.create_dataset('count', (n_voxels, n_voxels), dtype='float32')
+        # h5_file['count'][:] = np.zeros((n_voxels, n_voxels))
         h5_files.append(h5_file)
     # else:
     #     transformation_matrices = [np.zeros((n_voxels, n_voxels)) for _ in range(n_subjects)]
@@ -101,8 +101,7 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method, iterations=3,
     x, y, z = np.meshgrid(np.arange(image_shape[0]), 
                             np.arange(image_shape[1]),
                             np.arange(image_shape[2]), indexing="ij")
-    all_coords = np.column_stack((x.ravel(), y.ravel(), z.ravel()))
-    centers = all_coords[::stride]
+    centers = np.column_stack((x.ravel(), y.ravel(), z.ravel()))[::stride]
     total_centers = len(centers)
             
     # hyperalign each searchlight
@@ -135,15 +134,15 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method, iterations=3,
         for subj in range(n_subjects):
             # if save_mem:
             current_matrix = h5_files[subj]['matrix'][:]
-            current_count = h5_files[subj]['count'][:]
+            # current_count = h5_files[subj]['count'][:]
             
             for i, idx in enumerate(local_image_indices):
                 for j, jdx in enumerate(local_image_indices):
                     current_matrix[idx, jdx] += local_results['transformation_matrices'][subj][i, j]
-                    current_count[idx, jdx] += 1
+                    # current_count[idx, jdx] += 1
             
             h5_files[subj]['matrix'][:] = current_matrix
-            h5_files[subj]['count'][:] = current_count
+            # h5_files[subj]['count'][:] = current_count
             # else:
             #     for i, idx in enumerate(local_image_indices):
             #         for j, jdx in enumerate(local_image_indices):
