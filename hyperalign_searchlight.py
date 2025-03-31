@@ -40,9 +40,11 @@ def get_searchlight_indices(center, image_shape, radius=1):
     return all_points.astype(int)
 
 
-def searchlight_hyperalign(data_list, radius, stride, hyp_method, iterations=3, 
-                         normalize_method="euclidean", ref_subject=None,
-                         correct_transmat="zscore", output_dir=None):
+def searchlight_hyperalign(data_list, radius, stride, hyp_method, 
+                           rem_nonbrain = False, brain_mask = None, 
+                           iterations=3,
+                           normalize_method="euclidean", ref_subject=None,
+                           correct_transmat="zscore", output_dir=None):
     """
     Perform searchlight-based hyperalignment with improved memory management.
     
@@ -69,6 +71,9 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method, iterations=3,
     n_voxels = prod(data_list[0].shape[:-1])
     image_shape = data_list[0].shape
     
+    if rem_nonbrain == True:
+        n_voxels = np.sum(brain_mask)
+        
     ### SET UP TRANSFORMATION MATRICES STORAGE ###
     transformation_matrices = None
     h5_files = []
@@ -109,9 +114,13 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method, iterations=3,
         
         # get neighboring voxels
         local_image_coords = get_searchlight_indices(center, image_shape, radius)
+        if rem_nonbrain:
+            local_image_coords = [coord for coord in local_image_coords if brain_mask[coord] == 1]  # Keep only brain coordinates
+                
         local_image_indices = [voxel_tracking(tuple(coord), image_shape, "coord_to_index") 
                                 for coord in local_image_coords]
         
+        #FIX ME: WOKRING ON REMOVING NON-BRAIN FROM HERE
         # extract local data
         local_image_data = []
 
