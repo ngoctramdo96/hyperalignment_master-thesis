@@ -61,3 +61,34 @@ for num in numbers:
 import numpy as np
 test = np.random.rand(301, 2)
 np.corrcoef(test)
+
+#%%
+from scipy.sparse import csr_matrix
+
+# Create a dense matrix
+dense_matrix = [[1, 0, 0], [0, 0, 3], [4, 0, 5]]
+
+# Convert to CSR sparse matrix
+sparse_matrix_csr = csr_matrix(dense_matrix)
+print(sparse_matrix_csr)
+
+from scipy.sparse import coo_matrix
+
+# Define the data, row indices, and column indices
+data = [4, 5, 7]
+row = [0, 1, 2]
+col = [0, 2, 1]
+
+# Create a sparse COO matrix
+sparse_matrix_coo = coo_matrix((data, (row, col)), shape=(3, 3))
+print(sparse_matrix_coo)
+
+from scipy.sparse import csc_matrix
+
+# Create a dense matrix
+dense_matrix = [[1, 0, 0], [0, 0, 3], [4, 0, 5]]
+
+# Convert to CSC sparse matrix
+sparse_matrix_csc = csc_matrix(dense_matrix)
+print(sparse_matrix_csc)
+
