@@ -144,7 +144,7 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method,
                             np.arange(image_shape[2]), indexing="ij")
     centers = np.column_stack((x.ravel(), y.ravel(), z.ravel()))[::stride]
     total_centers = len(centers)
-    print("Number of centers: ", len(total_centers))
+    print("Number of centers: ", total_centers)
             
     # hyperalign each searchlight
     for center_idx, center in enumerate(centers):
