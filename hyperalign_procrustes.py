@@ -2,11 +2,16 @@ import numpy as np
 from scipy.linalg import orthogonal_procrustes
 from hyperalign_perfmetrics import *
 
-def create_data_matrix(data_4D):
+def create_data_matrix(data_4D, brain_mask=None):
     """
     Load 4D fMRI data and return a data matrix of shape (timepoints, voxels)
     """
     data_matrix = data_4D.reshape(-1, data_4D.shape[3]).T.copy()
+    
+    if brain_mask is not None:
+        brain_mask = brain_mask.flatten().astype(bool)  # Ensure brain_mask is boolean
+        data_matrix = data_matrix[:, brain_mask]  # Keep columns based on brain_mask
+        
     return data_matrix
 
 def euclidean_normalize(data):
@@ -43,14 +48,17 @@ def create_conn_mat(data):
     data (np.ndarray): Data matrix of shape (timepoints, voxels)
     Create a connectivity matrix of shape (voxels, voxels) from a data matrix of shape (timepoints, voxels).
     """
+    if np.any(np.isnan(data)):
+        raise ValueError("Input data contains NaN values. Please clean the data before proceeding.")
+    
     conn_mat = np.corrcoef(data, rowvar=False) # correlation between columns/voxels/features
     
-    # Handle NaN values (including those from zero-variance columns) by setting them to 0
+    # Handle NaN values resulted by divide by 0 
     conn_mat = np.nan_to_num(conn_mat, nan=0.0)
             
     return conn_mat
 
-def procrustes_hyperalign(data_list, normalize_method="euclidean",  hyp_method = "RHA", iterations=3, ref_subject=None):
+def procrustes_hyperalign(data_list, normalize_method="euclidean",  hyp_method = "RHA", ref_subject=None):
     """
     Performs Procrustes hyperalignment between multiple fMRI data matrices.
     
@@ -108,7 +116,7 @@ def procrustes_hyperalign(data_list, normalize_method="euclidean",  hyp_method =
             
         # SUBSEQUENT ITERATIONS: Refine alignment by aligning each subject to the mean of all previously aligned data
         transformation_matrices = []
-        for iter in range(iterations):
+        for iter in range(2):
             reference = np.mean(aligned_data_list, axis=0)
             aligned_data_list = []
             for data in normalized_data_list:
@@ -116,7 +124,7 @@ def procrustes_hyperalign(data_list, normalize_method="euclidean",  hyp_method =
                 aligned_data_list.append(data @ R)
                 
                 #Store transformation matrix if last iteration
-                if iter == iterations - 2:  
+                if iter == 1:  
                     transformation_matrices.append(R)
         
         # COMMON MODEL as the last iteration's reference

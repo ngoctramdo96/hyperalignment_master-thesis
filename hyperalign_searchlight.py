@@ -1,6 +1,6 @@
 #%%
 import numpy as np
-from hyperalign_procrustes import procrustes_hyperalign, zscore
+from hyperalign_procrustes import *
 from hyperalign_image_reconstruction import voxel_tracking
 from math import prod
 import h5py
@@ -39,10 +39,43 @@ def get_searchlight_indices(center, image_shape, radius=1):
     
     return all_points.astype(int)
 
+def create_index_mapping(mask):
+    """Precomputes a mapping of old indices to new indices based on the mask."""
+    if len(mask.shape) != 1:
+        mask = mask.flatten()
+        
+    index_mapping = {}
+    new_index = 0  # Tracks new index positions
+    
+    for old_index, flag in enumerate(mask):
+        if flag == 1:  # If the element is kept
+            index_mapping[old_index] = new_index
+            new_index += 1
+        else:
+            index_mapping[old_index] = None 
+    return index_mapping
+
+def map_indices(old_indices, index_mapping):
+    """Returns the new index for a given old index, or None if removed."""
+    return [index_mapping[old_idx] for old_idx in old_indices]
+
+# # Example usage:
+# mask = [0, 1, 1, 0, 0, 1, 0, 1]  # 0 = Keep, 1 = Remove
+
+# # Precompute the index mapping
+# index_mapping = create_index_mapping(mask)
+
+# # List of old indices to map
+# old_indices = [0, 1, 3, 5, 6, 7]
+
+# # Get only valid new indices
+# new_indices = map_indices(old_indices, index_mapping)
+
+# print("Old Indices:", old_indices)
+# print("Mapped New Indices:", new_indices)
 
 def searchlight_hyperalign(data_list, radius, stride, hyp_method, 
-                           rem_nonbrain = False, brain_mask = None, 
-                           iterations=3,
+                           rem_nonbrain = False, brain_mask = None,
                            normalize_method="euclidean", ref_subject=None,
                            correct_transmat="zscore", output_dir=None):
     """
@@ -53,7 +86,6 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method,
         radius (float): Radius of searchlight sphere in voxel units
         stride (int): Stride of searchlight sphere in voxel units
         hyp_method (str): Hyperalignment method ("RHA" or "CHA")
-        iterations (int): Number of iterations for alignment
         normalize_method (str): Normalization method ("euclidean", "zscore", or "none")
         ref_subject (int): The index of the reference subject, if None, align to common model, index starts from 0
         correct_transmat (str): How to normalize the transformation matrices 
@@ -72,7 +104,7 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method,
     image_shape = data_list[0].shape
     
     if rem_nonbrain == True:
-        n_voxels = np.sum(brain_mask)
+        n_voxels = int(np.sum(brain_mask))
         
     ### SET UP TRANSFORMATION MATRICES STORAGE ###
     transformation_matrices = None
@@ -81,7 +113,11 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method,
     # if save_mem:
     # create separate files for each subject
     for subj in range(n_subjects):
-        trans_mat_file = os.path.join(output_dir, f'transmat_subj{subj+1:02d}_{hyp_method}_{ref_subject if ref_subject is not None else "commonmodel"}.h5')
+        
+        subj_str = f"{subj+1:02d}"  # or str(subj+1).zfill(2)
+        ref_str = f"{ref_subject+1:02d}" if ref_subject is not None else "commonmodel"
+        trans_mat_file = os.path.join(output_dir, f'transmat_subj{subj_str}_{hyp_method}_refsubj{ref_str if ref_subject is not None else "commonmodel"}.h5')
+        
         h5_file = h5py.File(trans_mat_file, 'w')
         h5_file.create_dataset('matrix', (n_voxels, n_voxels), dtype='float32')
         h5_file['matrix'][:] = np.zeros((n_voxels, n_voxels))
@@ -114,13 +150,12 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method,
         
         # get neighboring voxels
         local_image_coords = get_searchlight_indices(center, image_shape, radius)
-        if rem_nonbrain:
-            local_image_coords = [coord for coord in local_image_coords if brain_mask[coord] == 1]  # Keep only brain coordinates
-                
-        local_image_indices = [voxel_tracking(tuple(coord), image_shape, "coord_to_index") 
-                                for coord in local_image_coords]
         
-        #FIX ME: WOKRING ON REMOVING NON-BRAIN FROM HERE
+        if rem_nonbrain:
+            local_image_coords = [coord for coord in local_image_coords if brain_mask[tuple(coord)] == 1]  # Keep only brain coordinates
+            if not local_image_coords or len(local_image_coords) == 1:  # skip to the next center index
+                continue  # Skip to the next center loop
+            
         # extract local data
         local_image_data = []
 
@@ -134,27 +169,33 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method,
         local_results = procrustes_hyperalign(
             local_image_data,
             hyp_method=hyp_method,
-            iterations=iterations,
             normalize_method=normalize_method,
             ref_subject=ref_subject
         )
         
         # update the whole brain transformation matrices by adding the local transformation matrices at the corresponding voxel locations
+        transmat_indices = [voxel_tracking(tuple(coord), image_shape, "coord_to_index") 
+                                    for coord in local_image_coords]
+        
+        if rem_nonbrain:
+            index_mapping = create_index_mapping(brain_mask)  # Map before and after masking
+            transmat_indices = map_indices(transmat_indices, index_mapping)  # Apply mapping
+            
         for subj in range(n_subjects):
             # if save_mem:
             current_matrix = h5_files[subj]['matrix'][:]
             # current_count = h5_files[subj]['count'][:]
             
-            for i, idx in enumerate(local_image_indices):
-                for j, jdx in enumerate(local_image_indices):
+            for i, idx in enumerate(transmat_indices):
+                for j, jdx in enumerate(transmat_indices):
                     current_matrix[idx, jdx] += local_results['transformation_matrices'][subj][i, j]
                     # current_count[idx, jdx] += 1
             
             h5_files[subj]['matrix'][:] = current_matrix
             # h5_files[subj]['count'][:] = current_count
             # else:
-            #     for i, idx in enumerate(local_image_indices):
-            #         for j, jdx in enumerate(local_image_indices):
+            #     for i, idx in enumerate(transmat_indices):
+            #         for j, jdx in enumerate(transmat_indices):
             #             transformation_matrices[subj][idx, jdx] += local_results['transformation_matrices'][subj][i, j]
             #             count_matrices[subj][idx, jdx] += 1
 
@@ -194,6 +235,7 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method,
         f.create_dataset('initial_local_tp_isc', data=initial_local_tp_isc)
         f.create_dataset('final_local_tp_isc', data=final_local_tp_isc)
     
+    
     # return {
     #     'transformation_matrices': transformation_matrices if not save_mem else None,
     #     'initial_local_disparity': initial_local_disparity,
@@ -204,3 +246,18 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method,
     #     'final_local_tp_isc': final_local_tp_isc
     # }
 #%%
+def hyperalign_whole_brain(data_list, transmat_list, brain_mask=None):
+    
+    normalized_data = []
+    aligned_data = []
+    for i, img in enumerate(data_list):
+        data_mat = create_data_matrix(img, brain_mask)
+        normalized = euclidean_normalize(data_mat)
+        normalized_data.append(normalized)
+        
+        aligned = normalized @ transmat_list[i]
+        aligned_data.append(aligned)
+        
+    common_model = np.mean(aligned_data, axis=0)
+        
+    return normalized_data, aligned_data, common_model
