@@ -142,3 +142,55 @@ reference = torch.mean(torch.stack(aligned_data_list), dim=0)  # Shape: (2, 3), 
 import numpy as np
 aligned_data_list = [np.ones((2, 3)), np.ones((2, 3)) * 2, np.ones((2, 3)) * 3]
 reference = np.mean(aligned_data_list, axis=0)  # Shape: (2, 3), values: 2.0
+
+
+
+#%%
+import torch 
+def create_index_mapping(mask):
+    """Precomputes a mapping of old indices to new indices based on the mask.
+    
+    Args:
+        mask (torch.Tensor): Binary mask tensor (1 for kept elements, 0 for removed)
+        
+    Returns:
+        torch.Tensor: Mapping tensor where mapping[old_idx] = new_idx,
+                     with -1 representing masked-out indices
+    """
+    if len(mask.shape) != 1:
+        mask = mask.flatten()
+    
+    # Initialize all indices to -1
+    mapping = torch.full((len(mask),), -1, device=mask.device, dtype=torch.long)
+    
+    # Find indices where mask is 1
+    kept_indices = torch.nonzero(mask).squeeze()
+    
+    # Assign new indices (0 to n-1) to kept positions
+    mapping[kept_indices] = torch.arange(len(kept_indices), device=mask.device)
+    
+    return mapping
+
+def map_indices(old_indices, index_mapping):
+    """Returns the new indices for given old indices.
+    
+    Args:
+        old_indices (torch.Tensor): Original indices
+        index_mapping (torch.Tensor): Mapping tensor from create_index_mapping
+        
+    Returns:
+        torch.Tensor: Mapped indices
+    """
+    return index_mapping[old_indices]
+
+mask = torch.tensor([1, 0, 1, 1, 0, 1], dtype=torch.long)
+index_mapping = create_index_mapping(mask)
+print("Index Mapping:", index_mapping)
+
+
+old_indices = torch.tensor([3, 5, 1])
+new_indices = index_mapping[old_indices]
+
+
+print(old_indices)
+print(new_indices)

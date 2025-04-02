@@ -28,7 +28,7 @@ def get_searchlight_indices(center, image_shape, radius=1):
     z_range = np.arange(center[2] - radius, center[2] + radius + 1)
     
     # Create meshgrid of all points
-    x, y, z = np.meshgrid(x_range, y_range, z_range)
+    x, y, z = np.meshgrid(x_range, y_range, z_range, indexing="ij")
     
     # Stack coordinates into a single array
     all_points = np.column_stack((x.ravel(), y.ravel(), z.ravel()))
@@ -114,7 +114,7 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method,
     # create separate files for each subject
     for subj in range(n_subjects):
         
-        subj_str = f"{subj+1:02d}"  # or str(subj+1).zfill(2)
+        subj_str = f"{subj+1:02d}"  
         ref_str = f"{ref_subject+1:02d}" if ref_subject is not None else "commonmodel"
         trans_mat_file = os.path.join(output_dir, f'transmat_subj{subj_str}_{hyp_method}_refsubj{ref_str if ref_subject is not None else "commonmodel"}.h5')
         
