@@ -70,12 +70,8 @@ def torch_procrustes(X, Y):
         R: torch.Tensor orthogonal matrix of shape (m, m)
     """
     U, _, Vt = torch.linalg.svd(torch.matmul(X.T, Y))
-    # # Ensure a proper rotation (det(R) = +1)
-    # det = torch.det(torch.matmul(U, Vt))
-    # if det < 0:
-    #     U[:, -1] *= -1  # Flip the sign of the last column of U
-    
     R = torch.matmul(U, Vt)
+    
     return R
 
 def procrustes_hyperalign(data_list, normalize_method="euclidean", hyp_method="RHA", ref_subject=None, device=None, return_perfmetrics=True):

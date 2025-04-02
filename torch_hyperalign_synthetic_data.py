@@ -5,8 +5,8 @@
 import torch
 import numpy as np
 import matplotlib.pyplot as plt
-from torch_hyperalign_procrustes import procrustes_hyperalign, euclidean_normalize, create_conn_mat
-from hyperalign_visualization import *
+from torch_hyperalign_procrustes import *
+from torch_hyperalign_visualisation import *
 from torch_hyperalign_perfmetrics import *
 
 #%%
