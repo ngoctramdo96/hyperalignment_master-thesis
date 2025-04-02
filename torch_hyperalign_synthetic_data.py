@@ -84,8 +84,6 @@ plot_isc_matrices(result['initial_tp_isc'], result['final_tp_isc'])
 
 #%%
 
-# FIX ME: TESTING CONTINUE HERE 
-
 ### HYPERALIGN MORE COMPLEX DATA ###
 
 # Create synthetic test data
@@ -226,3 +224,5 @@ aligned_data_list = result['aligned_data_list']
 plot_aligned_matrices(normalized_data_list, aligned_data_list, input_type="voxelxvoxel")
 plot_disparity_matrices(result['initial_disparity_mat'], result['final_disparity_mat'])
 plot_isc_matrices(result['initial_tp_isc'], result['final_tp_isc'])
+
+#%%
