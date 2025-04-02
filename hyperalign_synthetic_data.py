@@ -21,7 +21,7 @@ np.random.seed(42)
 # Number of timepoints and voxels
 n_timepoints = 100
 n_voxels = 50
-image_shape = (2, 5, 5, 100)
+image_shape = (2, 5, 10, 100)
 
 # Create underlying patterns
 t = np.linspace(0, 4*np.pi, n_timepoints)
@@ -77,6 +77,7 @@ normalized_data_list = [euclidean_normalize(data1), euclidean_normalize(data2)]
 aligned_data_list = result['aligned_data_list']
 
 plot_aligned_signals_timewise(normalized_data_list, aligned_data_list, common_model=None, input_type="timexvoxel")
+plot_aligned_signals_voxelwise(normalized_data_list, aligned_data_list, common_model=None, input_type="timexvoxel")
 plot_aligned_matrices(normalized_data_list, aligned_data_list, common_model=None, n_voxels=50, input_type="timexvoxel")
 plot_disparity_matrices(result['initial_disparity_mat'], result['final_disparity_mat'])
 plot_isc_matrices(result['initial_tp_isc'], result['final_tp_isc'])

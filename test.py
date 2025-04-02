@@ -92,3 +92,53 @@ dense_matrix = [[1, 0, 0], [0, 0, 3], [4, 0, 5]]
 sparse_matrix_csc = csc_matrix(dense_matrix)
 print(sparse_matrix_csc)
 
+#%%
+import torch
+print(torch.__version__)
+print(torch.cuda.is_available())  # Should return True if GPU is detected
+
+#%%
+import torch
+import numpy as np
+from scipy.linalg import orthogonal_procrustes
+from torch_hyperalign_procrustes import torch_procrustes
+
+# Example data
+X = np.array([[1, 0], [0, 1]], dtype=np.float32)
+Y = np.array([[0, 1], [-1, 0]], dtype=np.float32)  # 90° rotation + possible reflection
+
+# SciPy
+R_scipy = orthogonal_procrustes(X, Y)
+print("SciPy R:\n", R_scipy)
+print("SciPy det(R):", np.linalg.det(R_scipy[0]))
+
+# PyTorch
+X_torch = torch.from_numpy(X)
+Y_torch = torch.from_numpy(Y)
+R_torch = torch_procrustes(X_torch, Y_torch).numpy()
+print("Torch R:\n", R_torch)
+print("Torch det(R):", np.linalg.det(R_torch))
+
+#%%
+import numpy as np
+arr = np.array([[1, 4],
+                [2, 5],
+                [3, 6]])
+mean_axis0 = np.mean(arr, axis=0)  # [2., 5.]
+
+import torch
+tensor = torch.tensor([[1, 4],
+                       [2, 5],
+                       [3, 6]], dtype=torch.float)
+mean_dim0 = torch.mean(tensor, dim=0)  # tensor([2., 5.])
+
+#%%
+
+import torch
+aligned_data_list = [torch.ones(2, 3), torch.ones(2, 3) * 2, torch.ones(2, 3) * 3]
+reference = torch.mean(torch.stack(aligned_data_list), dim=0)  # Shape: (2, 3), values: 2.0
+
+
+import numpy as np
+aligned_data_list = [np.ones((2, 3)), np.ones((2, 3)) * 2, np.ones((2, 3)) * 3]
+reference = np.mean(aligned_data_list, axis=0)  # Shape: (2, 3), values: 2.0
