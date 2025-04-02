@@ -8,8 +8,8 @@ import os
 # DEFINE DOWNSAMPLING
 base_path = "D:/nsd_tram/natural-scenes-dataset"
 mni_normalization_dir = os.path.join(base_path, "nsddata_timeseries_MNInormalized")
+nsd_numpy_dir = os.path.join(base_path, "nsddata_timeseries_numpy")
 template_dir = os.path.join(base_path, "nsddata", "templates")
-output_dir = os.path.join(base_path, "output")
 
 res = 5
 sourcespace = "func1mm"
@@ -37,11 +37,11 @@ interpmethod = "linear"
 # LOAD TEMPLATE, MASK and DETERMINE INPUTS
 
 mni_1mm_template = nib.load(os.path.join(template_dir, "MNI152_T1_1mm.nii.gz"))
-mni_5mm_template = datasets.load_mni152_template(resolution=res)
+mni_5mm_template = datasets.load_mni152_brain_mask(resolution=res)
 mni_mask = datasets.load_mni152_brain_mask(resolution=res)
 
 subjects = [1, 2]
-runs = [2]         #1 and 14 are resting state, the others are task 
+runs = [1, 2]         #1 and 14 are resting state, the others are task 
 sess = 21
 
 for subj in subjects:
@@ -63,6 +63,16 @@ for subj in subjects:
         # save downsampled data
         nib.save(masked_img, f'{mni_normalization_dir}/subj{subj:02d}_timeseries_session{sess}_run{run:02d}-{targetspace}-masked.nii.gz')
 
+        # export to array 
+        numpy_array = np.asanyarray(masked_img.dataobj)  # Efficient alternative to get_fdata()
+
+        # Save as .npy
+        np.save(os.path.join(nsd_numpy_dir,
+                             f"subj{subj:02d}_timeseries_session{sess:02d}_run{run:02d}_MNI{res}mm_masked"), numpy_array)
+
+        # Print shape to verify
+        print(numpy_array.shape)  # Example: (64, 64, 36, 180) for a 4D fMRI scan
+        
 #%%
 ### TEST AREA 
 # subj = "01"
@@ -91,34 +101,3 @@ for subj in subjects:
 
 # #%%
 # x = image.resample_to_img(mni_image_1mm, mni_image_5mm, interpolation="linear")
-
-#%%
-
-# EXPORT ALL DATA IN NP ARRAY
-subj_list = [1, 2]
-run_list = [1, 2]
-sess = 21
-resolution = 5
-
-base_path = "D:/nsd_tram/natural-scenes-dataset"
-nsd_MNInorm_dir = os.path.join(base_path, "nsddata_timeseries_MNInormalized")
-nsd_numpy_dir = os.path.join(base_path, "nsddata_timeseries_numpy")
-
-for subj in subj_list:
-    for run in run_list:
-        # Load the NIfTI file without fully loading data into memory
-        nifti_img =  nib.load(
-                os.path.join(nsd_MNInorm_dir, f"subj{subj:02d}_timeseries_session{sess:02d}_run{run:02d}-MNI{resolution}mm-masked.nii.gz")
-            )
-
-        # Access the data lazily (without full loading)
-        numpy_array = np.asanyarray(nifti_img.dataobj)  # Efficient alternative to get_fdata()
-
-        # Save as .npy
-        np.save(os.path.join(nsd_numpy_dir,
-                             f"subj{subj:02d}_timeseries_session{sess:02d}_run{run:02d}_MNI{resolution}mm_masked"), numpy_array)
-
-        # Print shape to verify
-        print(numpy_array.shape)  # Example: (64, 64, 36, 180) for a 4D fMRI scan
-
-#%%

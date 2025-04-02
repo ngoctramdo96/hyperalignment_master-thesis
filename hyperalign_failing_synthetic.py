@@ -15,7 +15,7 @@ from hyperalign_perfmetrics import *
 import numpy as np
 
 import matplotlib.pyplot as plt
-%matplotlib inline
+# %matplotlib inline
 
 #%%
 # CREATE SYNTHETIC DATA # 
@@ -73,31 +73,57 @@ data2 = base_data2 + noise
 
 data_list = [data1, data2]
 
+#%%
+# IF NEED 4D input type
+data_list = [data.T.reshape(image_shape) for data in data_list]
+
+#%%
+
 # plot voxel timeseries 
 # for i in range(data1.shape[1]):
-for i in range(20):
-    plt.plot(data1[:, i])
-    plt.plot(data2[:, i])
+# 2D Data Plotting
+# for i in range(20):
+#     plt.plot(data1[:, i])
+#     plt.plot(data2[:, i])
+#     plt.xlabel("Time")
+#     plt.title("Each line = One voxel timeseries")
+# plt.show()
+
+# # plot time points over all voxels
+# for i in range(3):
+#     plt.plot(data1[i, :])
+#     plt.plot(data2[i, :])
+#     plt.xlabel('Voxel')
+#     plt.title('Each line = One time point')
+# plt.show()
+
+# 4D Data Plotting
+for i in range(n_timepoints):
+    plt.plot(data_list[0][:, :, :, i].flatten())
+    plt.plot(data_list[1][:, :, :, i].flatten())
     plt.xlabel("Time")
-    plt.title("Each line = One voxel timeseries")
+    plt.title("Each line = One voxel timeseries (4D)")
 plt.show()
 
-# plot time points over all voxels
-# for i in range(data1.shape[0]):
-for i in range(3):
-    plt.plot(data1[i, :])
-    plt.plot(data2[i, :])
+# plot time points over all voxels (4D)
+from math import prod 
+n_voxels = prod(image_shape[:-1])
+
+temp0 = data_list[0].reshape(-1, n_voxels).T
+temp1= data_list[1].reshape(-1, n_voxels).T
+
+for i in range(n_voxels):
+    plt.plot(temp0[i, :])
+    plt.plot(temp0[i, :])
     plt.xlabel('Voxel')
-    plt.title('Each line = One time point')
+    plt.title('Each line = One time point (4D)')
 plt.show()
 
-#%% 
 
 #%%
 # HYPERALIGNMENT #
-data_list = [data1, data2]
 hyp_method = "RHA"
-normalize_method = None
+normalize_method = "zscore"
 ref_subject = 0
 input_type_vis = "timexvoxel"
 radius = 0
@@ -137,8 +163,20 @@ plt.legend()
 plt.show()
 
 # whole brain
+# normalized_data = []
+# for data in data_list:
+#     if normalize_method == "euclidean":
+#         data_mat_normalized = euclidean_normalize(data)
+#     elif normalize_method == "zscore":
+#         data_mat_normalized = zscore(data)
+#     else:
+#         data_mat_normalized = data
+#     normalized_data.append(data_mat_normalized)
+
+# 4D version
 normalized_data = []
 for data in data_list:
+    data = create_data_matrix(data)
     if normalize_method == "euclidean":
         data_mat_normalized = euclidean_normalize(data)
     elif normalize_method == "zscore":
@@ -160,14 +198,14 @@ plot_aligned_signals_voxelwise(normalized_data, aligned_data, voxel_indices, inp
 plot_aligned_signals_timewise(normalized_data, aligned_data, voxel_indices, input_type=input_type_vis)
 plot_aligned_matrices(normalized_data, aligned_data, input_type=input_type_vis)
 
-disparity_matrix_before = calculate_disparity_matrix(normalized_data)
-disparity_matrix_after = calculate_disparity_matrix(aligned_data)
+disparity_matrix_before = cal_disparity_matrix(normalized_data)
+disparity_matrix_after = cal_disparity_matrix(aligned_data)
 
-feature_isc_before = calculate_feature_isc(normalized_data)
-feature_isc_after = calculate_feature_isc(aligned_data)
+feature_isc_before = cal_feature_isc(normalized_data)
+feature_isc_after = cal_feature_isc(aligned_data)
 
-timepoint_isc_before = calculate_feature_isc(normalized_data)
-timepoint_isc_after = calculate_feature_isc(aligned_data)
+timepoint_isc_before = cal_feature_isc(normalized_data)
+timepoint_isc_after = cal_feature_isc(aligned_data)
 
 plot_disparity_matrices(disparity_matrix_before, disparity_matrix_after)
 plot_isc_matrices(feature_isc_before, feature_isc_after)

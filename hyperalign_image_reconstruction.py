@@ -1,5 +1,4 @@
 #%%
-import math
 import nibabel as nib
 import numpy as np 
 
@@ -22,16 +21,12 @@ def voxel_tracking(input, image_shape, conversion_type):
         z = input % z_dim
         y = (input // z_dim) % y_dim
         x = input // (y_dim * z_dim)
-        return (x, y, z)
+        return [x, y, z]
     
     else:  # coord_to_index
         x, y, z = input
         return x * (y_dim * z_dim) + y * z_dim + z
-    
-def create_1D_brain_mask(brain_mask_2D): # FIX ME: NEED TO TEST
-    """Converts a 2D brain mask to a 1D array.
-    """
-    return brain_mask_2D.flatten()
+
     
 def reconstruct_img_4D(img_2D, img_4D, brain_mask_3D, save_nifti=False, save_path=None): # FIX ME: NEED TO TEST
     """
@@ -50,7 +45,7 @@ def reconstruct_img_4D(img_2D, img_4D, brain_mask_3D, save_nifti=False, save_pat
     img_2D_full_shape = (np.prod(img_4D.shape[:-1]), img_4D.shape[-1])
     img_2D_full = np.zeros(img_2D_full_shape)
     
-    brain_mask = create_1D_brain_mask(brain_mask_3D)
+    brain_mask = brain_mask_3D.flatten()
     to_write_voxels = np.where(brain_mask == 1)[0]  # Get indices of valid voxels
     
     # Fill the full 2D image with the hyperaligned data
@@ -101,5 +96,3 @@ def reconstruct_img_4D(img_2D, img_4D, brain_mask_3D, save_nifti=False, save_pat
 
 # print(reshaped)
 # print(flattened)
-
-#%%

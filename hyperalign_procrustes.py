@@ -1,25 +1,17 @@
 import numpy as np
 from scipy.linalg import orthogonal_procrustes
 from hyperalign_perfmetrics import *
-import matplotlib.pyplot as plt
 
-# def create_data_matrix(data_4D):
-#     """
-#     data_4D (Nifti1Image or np.ndarray): 4D fMRI data. If Nifti1Image, only load the data with nib.load(), no need to get_fdata()
-#     Load 4D fMRI data and return a data matrix of shape (timepoints, voxels)
-#     """
-#     #Load 4D fMRI data
-#     if str(type(data_4D).__name__) == "Nifti1Image":
-#         data_matrix = data_4D.get_fdata().reshape(-1, data_4D.shape[3]).T.copy()
-#     else:
-#         data_matrix = data_4D.reshape(-1, data_4D.shape[3]).T.copy()
-#     return data_matrix
-
-def create_data_matrix(data_4D):
+def create_data_matrix(data_4D, brain_mask=None):
     """
     Load 4D fMRI data and return a data matrix of shape (timepoints, voxels)
     """
     data_matrix = data_4D.reshape(-1, data_4D.shape[3]).T.copy()
+    
+    if brain_mask is not None:
+        brain_mask = brain_mask.flatten().astype(bool)  # Ensure brain_mask is boolean
+        data_matrix = data_matrix[:, brain_mask]  # Keep columns based on brain_mask
+        
     return data_matrix
 
 def euclidean_normalize(data):
@@ -40,7 +32,6 @@ def euclidean_normalize(data):
     
     return normalized_data
 
-
 def zscore(data, axis=0):
     """
     data (np.ndarray): data matrix of shape (timepoints, voxels) or (voxels, voxels) connectivity matrix/transformation matrix
@@ -57,19 +48,22 @@ def create_conn_mat(data):
     data (np.ndarray): Data matrix of shape (timepoints, voxels)
     Create a connectivity matrix of shape (voxels, voxels) from a data matrix of shape (timepoints, voxels).
     """
-    conn_mat = np.corrcoef(data.T)
+    if np.any(np.isnan(data)):
+        raise ValueError("Input data contains NaN values. Please clean the data before proceeding.")
     
-    # Handle NaN values (including those from zero-variance columns) by setting them to 0
+    conn_mat = np.corrcoef(data, rowvar=False) # correlation between columns/voxels/features
+    
+    # Handle NaN values resulted by divide by 0 
     conn_mat = np.nan_to_num(conn_mat, nan=0.0)
             
     return conn_mat
 
-def procrustes_hyperalign(data_list, normalize_method="euclidean",  hyp_method = "RHA", iterations=3, ref_subject=None):
+def procrustes_hyperalign(data_list, normalize_method="euclidean",  hyp_method = "RHA", ref_subject=None):
     """
     Performs Procrustes hyperalignment between multiple fMRI data matrices.
     
     Args:
-        data_list (list of np.ndarray or list of Nifti1Image): List of fMRI data matrices of shape (timepoints, voxels)
+        data_list (list of np.ndarray): List of fMRI data matrices of shape (timepoints, voxels) or 4D (x,y,z,t)
         normalize_method (str): The method to use for normalization the input data. Either "euclidean" or "zscore" or None
         hyp_method (str): The method to use for hyperalignment. Either "RHA" for response-based hyperalignment or "CHA" for connectivity-based hyperalignment
         ref_subject (int): The index of the reference subject, if None, align to common model, index starts from 0
@@ -85,13 +79,11 @@ def procrustes_hyperalign(data_list, normalize_method="euclidean",  hyp_method =
             'initial_tp_isc': Matrix of initial timepoint ISCs between all pairs of subjects
             'final_tp_isc': Matrix of initial timepoint ISCs between all pairs of subjects
     """
-    # TRANSFORM 4D NIFTI DATA TO 2D NUMPY ARRAY
-    if str(type(data_list[0]).__name__) == "Nifti1Image": 
-        data_list = [create_data_matrix(data) for data in data_list]
     
-    # TRANSFORM 4D NUMPY DATA TO 2D NUMPY ARRAY   
+    # TRANSFORM 4D NUMPY DATA TO 2D NUMPY ARRAY 
     if len(data_list[0].shape) == 4:
-        data_list = [create_data_matrix(data) for data in data_list]
+        for i in range(len(data_list)):
+            data_list[i] = create_data_matrix(data_list[i])
     
     # NORMALIZE THE DATA MATRICES
     """
@@ -105,6 +97,8 @@ def procrustes_hyperalign(data_list, normalize_method="euclidean",  hyp_method =
         normalized_data_list = [zscore(data) for data in data_list]
     elif normalize_method == None:
         normalized_data_list = data_list
+        
+    del data_list 
     
     # CREATE CONNECTIVITY MATRICES IF CHA IS USED
     if hyp_method == "CHA":
@@ -114,7 +108,7 @@ def procrustes_hyperalign(data_list, normalize_method="euclidean",  hyp_method =
     if ref_subject is None:
         
         # FIRST ITERATION: Iteratively align each subject to mean of previously aligned data
-        aligned_data_list = [normalized_data_list[0]]  
+        aligned_data_list = [normalized_data_list[0]] 
         for data in normalized_data_list[1:]:
             reference = np.mean(aligned_data_list, axis=0)
             R, _ = orthogonal_procrustes(data, reference)
@@ -122,7 +116,7 @@ def procrustes_hyperalign(data_list, normalize_method="euclidean",  hyp_method =
             
         # SUBSEQUENT ITERATIONS: Refine alignment by aligning each subject to the mean of all previously aligned data
         transformation_matrices = []
-        for iter in range(iterations):
+        for iter in range(2):
             reference = np.mean(aligned_data_list, axis=0)
             aligned_data_list = []
             for data in normalized_data_list:
@@ -130,7 +124,7 @@ def procrustes_hyperalign(data_list, normalize_method="euclidean",  hyp_method =
                 aligned_data_list.append(data @ R)
                 
                 #Store transformation matrix if last iteration
-                if iter == iterations - 2:  
+                if iter == 1:  
                     transformation_matrices.append(R)
         
         # COMMON MODEL as the last iteration's reference
