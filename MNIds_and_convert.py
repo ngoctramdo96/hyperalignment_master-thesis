@@ -9,6 +9,8 @@ import os
 base_path = "D:/nsd_tram/natural-scenes-dataset"
 mni_normalization_dir = os.path.join(base_path, "nsddata_timeseries_MNInormalized")
 nsd_numpy_dir = os.path.join(base_path, "nsddata_timeseries_numpy")
+nsd_tensor_dir = os.path.join(base_path, "nsddata_timeseries_tensor")
+
 template_dir = os.path.join(base_path, "nsddata", "templates")
 
 res = 5
@@ -43,6 +45,8 @@ mni_mask = datasets.load_mni152_brain_mask(resolution=res)
 subjects = [1, 2]
 runs = [1, 2]         #1 and 14 are resting state, the others are task 
 sess = 21
+
+#%%
 
 for subj in subjects:
     for run in runs:
@@ -101,3 +105,28 @@ for subj in subjects:
 
 # #%%
 # x = image.resample_to_img(mni_image_1mm, mni_image_5mm, interpolation="linear")
+
+#%%
+# Convert numpy arrays to PyTorch tensors
+import torch
+import glob
+
+# Simple loop to load numpy arrays and convert to PyTorch tensors
+for subj in subjects:  
+    for run in runs:  
+        # Load numpy array
+        numpy_path = os.path.join(nsd_numpy_dir, 
+            f"subj{subj:02d}_timeseries_session{sess:02d}_run{run:02d}_MNI5mm_masked.npy")
+        numpy_array = np.load(numpy_path)
+        
+        # Convert to PyTorch tensor
+        torch_tensor = torch.from_numpy(numpy_array)
+        
+        # Save tensor
+        torch_path = os.path.join(nsd_tensor_dir,
+            f"subj{subj:02d}_timeseries_session{sess:02d}_run{run:02d}_MNI5mm_masked.pt")
+        torch.save(torch_tensor, torch_path)
+        
+        print(f"Converted subject {subj} session {sess} run {run}")
+        
+

@@ -1,7 +1,7 @@
 import numpy as np
 import torch
-from hyperalign_procrustes import *
-from hyperalign_image_reconstruction import voxel_tracking
+from torch_hyperalign_procrustes import *
+from torch_hyperalign_image_reconstruction import voxel_tracking
 from math import prod
 import h5py
 import os
@@ -37,7 +37,7 @@ def get_searchlight_indices(center, image_shape, radius=1):
     within_bounds = torch.all((all_points >= min_coords) & (all_points <= max_coords), dim=1)
     all_points = all_points[within_bounds]
     
-    return all_points.to(torch.int32)
+    return all_points
 
 def create_index_mapping(mask):
     """Precomputes a mapping of old indices to new indices based on the mask.
@@ -89,8 +89,10 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method,
     # Ensure all data is on the correct device
     data_list = [data.to(device) if isinstance(data, torch.Tensor) else torch.from_numpy(data).to(device) 
                  for data in data_list]
-
-
+    
+    if rem_nonbrain and brain_mask is not None:
+        brain_mask = brain_mask.to(device) if isinstance(brain_mask, torch.Tensor) else torch.from_numpy(brain_mask).to(device)
+        
     ### CALCULATE NUMBER OF VOXELS, SUBJECTS AND IMAGE SHAPE ###
     n_subjects = len(data_list)
     n_voxels = prod(data_list[0].shape[:-1])
@@ -137,20 +139,16 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method,
         local_image_coords = get_searchlight_indices(center, image_shape, radius)
         
         if rem_nonbrain:
-            if isinstance(brain_mask, torch.Tensor):
-                brain_mask_np = brain_mask.cpu().numpy()
-            else:
-                brain_mask_np = brain_mask
-            local_image_coords = [coord for coord in local_image_coords if brain_mask_np[tuple(coord.cpu().numpy())] == 1]
-            if not local_image_coords or len(local_image_coords) == 1:
+            valid_coords = brain_mask[local_image_coords[:, 0], local_image_coords[:, 1], local_image_coords[:, 2]] == 1
+            local_image_coords = local_image_coords[valid_coords]
+            if len(local_image_coords) <= 1:
                 continue
             
-        # Extract local data using PyTorch operations
-        coords = torch.stack(local_image_coords).T
+        # Extract local data
+        coords = local_image_coords.T
         local_image_data = []
         
         for subj_data in data_list:
-            # Use PyTorch indexing for better performance
             subj_local_image = subj_data[coords[0], coords[1], coords[2], :].T
             local_image_data.append(subj_local_image)
         
@@ -159,46 +157,48 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method,
             local_image_data,
             hyp_method=hyp_method,
             normalize_method=normalize_method,
-            ref_subject=ref_subject
+            ref_subject=ref_subject,
+            device=device,
+            return_perfmetrics=True
         )
         
-        # Update transformation matrices
-        transmat_indices = [voxel_tracking(tuple(coord.cpu().numpy()), image_shape, "coord_to_index") 
-                          for coord in local_image_coords]
+        # Get indices for transformation matrices
+        transmat_indices = [voxel_tracking(tuple(coord), image_shape, "coord_to_index") 
+                                       for coord in local_image_coords]
         
         if rem_nonbrain:
             index_mapping = create_index_mapping(brain_mask)
             transmat_indices = index_mapping[transmat_indices]
             
+        # Update transformation matrices
         for subj in range(n_subjects):
+            # Load current matrix from HDF5 to GPU
             current_matrix = torch.from_numpy(h5_files[subj]['matrix'][:]).to(device)
             
-            # Convert transformation matrix to PyTorch tensor
-            trans_matrix = torch.from_numpy(local_results['transformation_matrices'][subj]).to(device)
-            
-            # Update matrix using PyTorch operations
             for i, idx in enumerate(transmat_indices):
                 for j, jdx in enumerate(transmat_indices):
-                    current_matrix[idx, jdx] += trans_matrix[i, j]
+                    current_matrix[idx, jdx] += local_results['transformation_matrices'][subj][i, j]
             
             # Save back to HDF5 file
             h5_files[subj]['matrix'][:] = current_matrix.cpu().numpy()
 
-        # Store performance metrics
-        initial_local_disparity.append(local_results['initial_disparity_mat'].mean())
-        final_local_disparity.append(local_results['final_disparity_mat'].mean())
-        initial_local_feature_isc.append(local_results['initial_feature_isc'].mean())
-        final_local_feature_isc.append(local_results['final_feature_isc'].mean())
-        initial_local_tp_isc.append(local_results['initial_tp_isc'].mean())
-        final_local_tp_isc.append(local_results['final_tp_isc'].mean())
+        # Store performance metrics (already tensors from procrustes_hyperalign)
+        initial_local_disparity.append(local_results['initial_disparity_mat'].mean().item())
+        final_local_disparity.append(local_results['final_disparity_mat'].mean().item())
+        initial_local_feature_isc.append(local_results['initial_feature_isc'].mean().item())
+        final_local_feature_isc.append(local_results['final_feature_isc'].mean().item())
+        initial_local_tp_isc.append(local_results['initial_tp_isc'].mean().item())
+        final_local_tp_isc.append(local_results['final_tp_isc'].mean().item())
         
         print(f"Processed {(center_idx + 1)/total_centers*100:.2f}% searchlights")
     
     ### NORMALIZE TRANSFORMATION MATRICES ###
     for subj in range(n_subjects):
+        # Load matrix to GPU for normalization
         matrix = torch.from_numpy(h5_files[subj]['matrix'][:]).to(device)
         if correct_transmat == "zscore":
-            matrix = (matrix - matrix.mean(dim=0)) / (matrix.std(dim=0) + 1e-8)
+            matrix = zscore(matrix, dim=0)
+        # Save back to HDF5 file
         h5_files[subj]['matrix'][:] = matrix.cpu().numpy()
 
     # Save performance metrics
@@ -228,27 +228,22 @@ def hyperalign_whole_brain(data_list, transmat_list, brain_mask=None):
     transmat_list = [transmat.to(device) if isinstance(transmat, torch.Tensor) else torch.from_numpy(transmat).to(device) 
                     for transmat in transmat_list]
     
+    if brain_mask is not None:
+        brain_mask = brain_mask.to(device) if isinstance(brain_mask, torch.Tensor) else torch.from_numpy(brain_mask).to(device)
+    
     normalized_data = []
     aligned_data = []
     
     for i, img in enumerate(data_list):
-        if isinstance(brain_mask, torch.Tensor):
-            brain_mask_np = brain_mask.cpu().numpy()
-        else:
-            brain_mask_np = brain_mask
-            
-        data_mat = create_data_matrix(img.cpu().numpy(), brain_mask_np)
-        data_tensor = torch.from_numpy(data_mat).to(device)
-        
-        # Normalize using PyTorch operations
-        normalized = data_tensor / (torch.norm(data_tensor, dim=0) + 1e-8)
-        normalized_data.append(normalized.cpu().numpy())
-        
-        # Perform alignment using PyTorch matrix multiplication
-        aligned = normalized @ transmat_list[i]
-        aligned_data.append(aligned.cpu().numpy())
+        data_mat = create_data_matrix(img, brain_mask)
     
-    # Calculate common model
-    common_model = np.mean(aligned_data, axis=0)
+        normalized = euclidean_normalize(data_mat)
+        normalized_data.append(normalized)
+        
+        aligned = torch.mulmat(normalized, transmat_list[i])
+        aligned_data.append(aligned)
+    
+    # Calculate common model on GPU
+    common_model = torch.stack(aligned_data).mean(dim=0)
     
     return normalized_data, aligned_data, common_model 

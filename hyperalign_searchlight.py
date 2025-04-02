@@ -107,7 +107,7 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method,
         n_voxels = int(np.sum(brain_mask))
         
     ### SET UP TRANSFORMATION MATRICES STORAGE ###
-    transformation_matrices = None
+    # transformation_matrices = None
     h5_files = []
     
     # if save_mem:
@@ -159,7 +159,6 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method,
             
         # extract local data
         local_image_data = []
-
         coords = np.array(local_image_coords).T  # Convert to array and transpose
         for subj_data in data_list:
             subj_local_image = subj_data[coords[0], coords[1], coords[2], :].T
