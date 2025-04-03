@@ -162,7 +162,7 @@ searchlight_hyperalign(
 #######################################################
 
 n_subjects = 2
-subj_list = [1]
+subj_list = [0, 1]
 ref_subject
 
 resting_derived_transmat = {}
@@ -191,49 +191,37 @@ for subj in subj_list:
     # with h5py.File(task_transmat_path, 'r') as f:
     #     task_derived_countmat[subj] = f['count'][()]
 
-#%%
 
+#%%
+## check results within each method
+task_derived_transmat_list = [value for key, value in task_derived_transmat.items()]
+normalized_data_task, aligned_data_task, common_model_task = hyperalign_whole_brain([task0, task1], 
+                                                                         task_derived_transmat_list, 
+                                                                         brain_mask=mni_5mm_template)
+
+resting_derived_transmat_list = [value for key, value in resting_derived_transmat.items()]
+normalized_data_rest, aligned_data_rest, common_model_rest = hyperalign_whole_brain([resting0, resting1], 
+                                                                         resting_derived_transmat_list, 
+                                                                         brain_mask=mni_5mm_template)
+
+corr_feature = np.corrcoef(aligned_data_task[0][0, :], aligned_data_task[1][0, :])[0, 1]
+corr_tp = np.corrcoef(aligned_data_task[0][:, 0], aligned_data_task[1][:, 0])[0, 1]
+print(corr_feature)
+print(corr_tp)
+
+corr_feature = np.corrcoef(aligned_data_rest[0][0, :], aligned_data_rest[1][0, :])[0, 1]
+corr_tp = np.corrcoef(aligned_data_rest[0][:, 0], aligned_data_rest[1][:, 0])[0, 1]
+print(corr_feature)
+print(corr_tp)
+#%%
 # COMPARISON BETWEEN TASK-DERIVED AND RESTING-DERIVED TRANSFORMATION MATRICES #
 ###############################################################################
 
-normalized_data_task, _, common_model_task_derived = hyperalign_whole_brain([task0, task1], 
-                                                                         task_derived_transmat, 
-                                                                         brain_mask=mni_5mm_template)
-
-
 # test subject 1 
 source_subj_num = 1 
-source_subj_data = normalized_data_task[1]
-
-aligned_data_task_derived = hyperalign_whole_brain(source_subj_data, task_derived_transmat[source_subj_num], brain_mask=mni_5mm_template)
-aligned_data_resting_derived = hyperalign_whole_brain(source_subj_data, resting_derived_transmat[source_subj_num], brain_mask=mni_5mm_template)
-
-# # normalize original task data
-# normalized_data_task = []
-# for i, img in enumerate([task0, task1]):
-#     data_mat = create_data_matrix(img, brain_mask=mni_5mm_template)
-#     data_mat_normalized = euclidean_normalize(data_mat)
-#     normalized_data_task.append(data_mat_normalized)
-
-
-# # derive target (common model) = mean of aligned data in task-derived
-# aligned_data_task_derived_all = []
-# for i, img in enumerate([task0, task1]):
-#     aligned = normalized_data_task[i] @ task_derived_transmat[i]
-#     aligned_data_task_derived_all.append(aligned)
-    
-# common_model_task_derived =  np.mean(aligned_data_task_derived, axis=0)
-# aligned_data_task_derived = None # remove to save memory
-
-# # apply transformation matrices to one subject's data
-# source_subj_data = normalized_data_task[1]
-# source_subj_num = 1
-
-# # apply task-derived transformation matrix  
-# aligned_data_task_derived = source_subj_data @ task_derived_transmat[source_subj_num] 
-
-# # apply resting-derived transformation matrix
-# aligned_data_resting_derived = source_subj_data @ resting_derived_transmat[source_subj_num]
+source_subj_data = task1
+_, aligned_data_resting_derived, _ = hyperalign_whole_brain([source_subj_data], [resting_derived_transmat[source_subj_num]], brain_mask=mni_5mm_template)
+aligned_data_task_derived = aligned_data_task[source_subj_num]
 
  #%%
 # PLOT COMMON MODEL AGAINST 2 TRANSFORMED DATA#
@@ -244,7 +232,7 @@ voxel_indices = np.random.choice(source_subj_data.shape[1], n_voxels, replace=Fa
 # Create figure with subplots side by side
 fig, axes = plt.subplots(n_voxels, 2, figsize=(20, 6*n_voxels))
 
-time = np.arange(source_subj_data.shape[0])
+time = np.arange(source_subj_data.shape[3])
 
 for i, voxel_idx in enumerate(voxel_indices):
     # Plot task-derived alignment
@@ -268,24 +256,27 @@ for i, voxel_idx in enumerate(voxel_indices):
 plt.tight_layout()
 plt.show()
 
-
 #%%
 # PLOT ALIGNED SIGNALS#
 ######################
+
+fr = 0
+
 n_voxels = 5
 voxel_indices = np.random.choice(source_subj_data.shape[1], n_voxels, replace=False)
+print(voxel_indices)
 
 fig, axes = plt.subplots(n_voxels, 1, figsize=(15, 4*n_voxels))
-time = np.arange(source_subj_data.shape[0])
+time = np.arange(source_subj_data.shape[3])
 
 for i, voxel_idx in enumerate(voxel_indices):
-    voxel_coord = voxel_tracking(voxel_idx, resting0.shape, conversion_type="index_to_coord")
-    print(voxel_coord)
-    voxel_coord = [(coord + fr) for coord in voxel_coord]
     
-    axes[i].plot(time, aligned_data_task_derived[:, voxel_idx], 
+    voxel_coord = voxel_tracking(voxel_idx, resting0.shape, conversion_type="index_to_coord")
+    # voxel_coord = [(coord + fr) for coord in voxel_coord]
+    
+    axes[i].plot(time, aligned_data_task_derived[source_subj_num][:, voxel_idx], 
                  label='Task-derived Aligned', alpha=0.7)
-    axes[i].plot(time, aligned_data_resting_derived[:, voxel_idx], 
+    axes[i].plot(time, aligned_data_resting_derived[0][:, voxel_idx], 
                  label='Rest-derived Aligned', alpha=0.7)
     axes[i].set_xlabel('Time')
     axes[i].set_ylabel('Signal')
@@ -371,33 +362,40 @@ for subj in task_derived_transmat.keys():
 
 #%%
 # Calculate correlation between aligned task-derived and resting-derived data for each subject
+
+corr = {}
+
 for subj in subj_list:
-    aligned_task_data = normalized_data_task[subj] @ task_derived_transmat[subj]
-    aligned_rest_data = normalized_data_task[subj] @ resting_derived_transmat[subj]
+    corr[subj] = {}
+    aligned_task_derived = normalized_data_task[subj] @ task_derived_transmat[subj]
+    aligned_rest_derived = normalized_data_task[subj] @ resting_derived_transmat[subj]
     
     correlations_row = []
     correlations_col = []
     
     # Calculate row-wise correlations
-    for i in range(aligned_task_data.shape[0]):
-        task_data_flat = aligned_task_data[i, :].flatten()
-        rest_data_flat = aligned_rest_data[i, :].flatten()
+    for i in range(aligned_task_derived.shape[0]):
+        task_data_flat = aligned_task_derived[i, :].flatten()
+        rest_data_flat = aligned_rest_derived[i, :].flatten()
         
         correlation = np.corrcoef(task_data_flat, rest_data_flat)[0, 1]
         correlations_row.append(correlation)
     
     # Calculate column-wise correlations
-    for i in range(aligned_task_data.shape[1]):
-        task_data_flat = aligned_task_data[:, i].flatten()
-        rest_data_flat = aligned_rest_data[:, i].flatten()
+    for i in range(aligned_task_derived.shape[1]):
+        task_data_flat = aligned_task_derived[:, i].flatten()
+        rest_data_flat = aligned_rest_derived[:, i].flatten()
         
         correlation = np.corrcoef(task_data_flat, rest_data_flat)[0, 1]
         correlations_col.append(correlation)
+        
+    mean_correlation_row = np.nanmean(correlations_row)
+    mean_correlation_col = np.nanmean(correlations_col)
+
+    corr[subj]["row"] = mean_correlation_row
+    corr[subj]["col"] = mean_correlation_col
     
-    # Combine both row-wise and column-wise correlations
-    correlation = np.mean(correlations_row + correlations_col)
-    # Print the correlation for the subject
-    print(f"Correlation between aligned task-derived and resting-derived data for Subject {subj}: {correlation}")
+#%%
 
 
 

@@ -250,6 +250,7 @@ def hyperalign_whole_brain(data_list, transmat_list, brain_mask=None, hyp_method
     
     normalized_data = []
     aligned_data = []
+    
     for i, img in enumerate(data_list):
         data_mat = create_data_matrix(img, brain_mask)
         
@@ -261,6 +262,7 @@ def hyperalign_whole_brain(data_list, transmat_list, brain_mask=None, hyp_method
         normalized = euclidean_normalize(data_mat)
         normalized_data.append(normalized)
         
+        print(normalized.shape)
         aligned = normalized @ transmat_list[i]
         aligned_data.append(aligned)
     
