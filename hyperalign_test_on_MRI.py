@@ -121,7 +121,7 @@ correct_transmat ="zscore"
 
 ref_subject = 0
 mni_5mm_template = datasets.load_mni152_brain_mask(resolution=res).get_fdata()#[fr:to, fr:to, fr:to]
-stride = 100
+stride = 500
 radius = 5
 
 #%%

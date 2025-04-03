@@ -104,7 +104,7 @@ def procrustes_hyperalign(data_list, normalize_method="euclidean", hyp_method="R
             final_tp_isc (torch.Tensor): Matrix of final timepoint ISCs between all pairs of subjects (if return_metrics=True)
     """
     
-    # Set device
+    # SET DEVICE:
     if device is None:
         device = 'cuda' if torch.cuda.is_available() else 'cpu'
     
@@ -114,7 +114,8 @@ def procrustes_hyperalign(data_list, normalize_method="euclidean", hyp_method="R
             data_list[i] = create_data_matrix(data_list[i])
     
     # Move all tensors to specified device
-    data_list = [data.to(device) for data in data_list]
+    data_list = [data.to(device) if isinstance(data, torch.Tensor) else torch.from_numpy(data).to(device) 
+                 for data in data_list]
     
     # NORMALIZE THE DATA MATRICES
     if normalize_method == "euclidean":

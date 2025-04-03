@@ -246,18 +246,27 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method,
     #     'final_local_tp_isc': final_local_tp_isc
     # }
 #%%
-def hyperalign_whole_brain(data_list, transmat_list, brain_mask=None):
+def hyperalign_whole_brain(data_list, transmat_list, brain_mask=None, hyp_method="RHA", searchlight=True):
     
     normalized_data = []
     aligned_data = []
     for i, img in enumerate(data_list):
         data_mat = create_data_matrix(img, brain_mask)
+        
+        if hyp_method == "CHA":
+            data_mat = create_conn_mat(data_mat)
+        elif hyp_method == "RHA":
+            data_mat = data_mat
+            
         normalized = euclidean_normalize(data_mat)
         normalized_data.append(normalized)
         
         aligned = normalized @ transmat_list[i]
         aligned_data.append(aligned)
-        
-    common_model = np.mean(aligned_data, axis=0)
-        
+    
+    if searchlight:  
+        common_model = np.mean(aligned_data, axis=0)
+    else:
+        common_model = "Please turn to the result of hyperalignment proscrustes for the common model."
+    
     return normalized_data, aligned_data, common_model

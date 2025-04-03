@@ -66,8 +66,7 @@ def create_index_mapping(mask):
 def searchlight_hyperalign(data_list, radius, stride, hyp_method, 
                          rem_nonbrain=False, brain_mask=None,
                          normalize_method="euclidean", ref_subject=None,
-                         correct_transmat="zscore", output_dir=None,
-                         device=None):
+                         correct_transmat="zscore", output_dir=None):
     """
     Perform searchlight-based hyperalignment with PyTorch implementation.
     
@@ -83,10 +82,10 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method,
         output_dir (str): Directory to save results
         device (str): PyTorch device to use ('cuda' or 'cpu')
     """
-    if device is None:
-        device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
     
     # Ensure all data is on the correct device
+    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+
     data_list = [data.to(device) if isinstance(data, torch.Tensor) else torch.from_numpy(data).to(device) 
                  for data in data_list]
     
@@ -95,11 +94,12 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method,
         
     ### CALCULATE NUMBER OF VOXELS, SUBJECTS AND IMAGE SHAPE ###
     n_subjects = len(data_list)
-    n_voxels = prod(data_list[0].shape[:-1])
     image_shape = data_list[0].shape
     
     if rem_nonbrain:
         n_voxels = int(torch.sum(brain_mask))
+    else:
+        n_voxels = prod(data_list[0].shape[:-1])
         
     ### SET UP TRANSFORMATION MATRICES STORAGE ###
     h5_files = []
@@ -137,15 +137,19 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method,
     for center_idx, center in enumerate(centers):
         # Get neighboring voxels
         local_image_coords = get_searchlight_indices(center, image_shape, radius)
+        print(local_image_coords)
         
         if rem_nonbrain:
             valid_coords = brain_mask[local_image_coords[:, 0], local_image_coords[:, 1], local_image_coords[:, 2]] == 1
+            print(valid_coords)
             local_image_coords = local_image_coords[valid_coords]
             if len(local_image_coords) <= 1:
                 continue
             
         # Extract local data
+        print(local_image_coords)
         coords = local_image_coords.T
+        print(coords)
         local_image_data = []
         
         for subj_data in data_list:
@@ -193,15 +197,15 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method,
         print(f"Processed {(center_idx + 1)/total_centers*100:.2f}% searchlights")
     
     ### NORMALIZE TRANSFORMATION MATRICES ###
-    for subj in range(n_subjects):
+    if correct_transmat == "zscore":
+        for subj in range(n_subjects):
         # Load matrix to GPU for normalization
-        matrix = torch.from_numpy(h5_files[subj]['matrix'][:]).to(device)
-        if correct_transmat == "zscore":
-            matrix = zscore(matrix, dim=0)
-        # Save back to HDF5 file
-        h5_files[subj]['matrix'][:] = matrix.cpu().numpy()
+         matrix = torch.from_numpy(h5_files[subj]['matrix'][:]).to(device)
+         matrix_norm = zscore(matrix, dim=0)
+         h5_files[subj]['matrix'][:] = matrix_norm.cpu().numpy()
 
-    # Save performance metrics
+
+    ### SAVE PERFORMANCE METRICS ###
     metrics_file_path = os.path.join(output_dir, f'performance_metrics_{hyp_method}.h5')
     with h5py.File(metrics_file_path, 'w') as f:
         f.create_dataset('initial_local_disparity', data=initial_local_disparity)
@@ -211,7 +215,7 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method,
         f.create_dataset('initial_local_tp_isc', data=initial_local_tp_isc)
         f.create_dataset('final_local_tp_isc', data=final_local_tp_isc)
 
-def hyperalign_whole_brain(data_list, transmat_list, brain_mask=None):
+def hyperalign_whole_brain(data_list, transmat_list, brain_mask=None, hyp_method="RHA", searchlight=True):
     """
     Apply hyperalignment to whole brain data using PyTorch.
     
@@ -227,7 +231,6 @@ def hyperalign_whole_brain(data_list, transmat_list, brain_mask=None):
                  for data in data_list]
     transmat_list = [transmat.to(device) if isinstance(transmat, torch.Tensor) else torch.from_numpy(transmat).to(device) 
                     for transmat in transmat_list]
-    
     if brain_mask is not None:
         brain_mask = brain_mask.to(device) if isinstance(brain_mask, torch.Tensor) else torch.from_numpy(brain_mask).to(device)
     
@@ -236,6 +239,11 @@ def hyperalign_whole_brain(data_list, transmat_list, brain_mask=None):
     
     for i, img in enumerate(data_list):
         data_mat = create_data_matrix(img, brain_mask)
+        
+        if hyp_method == "CHA":
+            data_mat = create_conn_mat(data_mat)
+        elif hyp_method == "RHA":
+            data_mat = data_mat
     
         normalized = euclidean_normalize(data_mat)
         normalized_data.append(normalized)
@@ -244,6 +252,9 @@ def hyperalign_whole_brain(data_list, transmat_list, brain_mask=None):
         aligned_data.append(aligned)
     
     # Calculate common model on GPU
-    common_model = torch.stack(aligned_data).mean(dim=0)
+    if searchlight:
+        common_model = torch.stack(aligned_data).mean(dim=0)
+    else:
+        common_model = "Please turn to the result of hyperalignment proscrustes for the common model."
     
-    return normalized_data, aligned_data, common_model 
+    return normalized_data, aligned_data, common_model
