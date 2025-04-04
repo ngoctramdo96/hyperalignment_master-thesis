@@ -122,12 +122,12 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method,
         
         h5_file = h5py.File(trans_mat_file, 'w')
         h5_file.create_dataset('matrix', (n_voxels, n_voxels), dtype='float32')
-        h5_file['matrix'][:] = np.zeros((n_voxels, n_voxels))
+        h5_file['matrix'][:] = np.eye(n_voxels)
         # h5_file.create_dataset('count', (n_voxels, n_voxels), dtype='float32')
         # h5_file['count'][:] = np.zeros((n_voxels, n_voxels))
         h5_files.append(h5_file)
     # else:
-    #     transformation_matrices = [np.zeros((n_voxels, n_voxels)) for _ in range(n_subjects)]
+    #     transformation_matrices = [np.eye(n_voxels) for _ in range(n_subjects)]
     #     count_matrices = [np.zeros((n_voxels, n_voxels)) for _ in range(n_subjects)]
     
     ### SET UP PERFORMANCE METRICS STORAGE ###
