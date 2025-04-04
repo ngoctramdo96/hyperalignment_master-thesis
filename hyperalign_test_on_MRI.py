@@ -478,7 +478,7 @@ for subj in task_derived_transmat.keys():
 # plt.tight_layout()
 # plt.show()
 
-# print("Task data shape:", task0.shape)
-# print("Resting data shape:", resting0.shape)
+print("Task data shape:", task0.shape)
+print("Resting data shape:", resting0.shape)
 
 #%%
