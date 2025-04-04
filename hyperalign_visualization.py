@@ -175,7 +175,7 @@ def plot_aligned_signals_voxelwise(signal_list_before, signal_list_after, image_
         print(f"Warning: Requested {n_voxels} voxels but only {max_voxels} available. Using {max_voxels} voxels.")
     
     # Set up the figure
-    fig, axes = plt.subplots(n_voxels, 2, figsize=(10, 10), sharex=True, sharey=True)
+    fig, axes = plt.subplots(n_voxels, 2, figsize=(10, 10))#, sharex=True, sharey=True)
     fig.suptitle('Alignment Results: Before vs After')
     
     # Handle case of single voxel plot
@@ -227,7 +227,7 @@ def plot_aligned_signals_voxelwise(signal_list_before, signal_list_after, image_
                 elif input_type == "voxelxvoxel":
                     axes[i,1].set_xlabel('Voxel')
                     axes[i,1].set_ylabel('Correlation')
-                    axes[i,1].set_ylim(-1, 1)
+                    # axes[i,1].set_ylim(-1, 1)
                     
             except IndexError as e:
                 print(f"Error plotting aligned subject {j} data: {e}")
@@ -250,7 +250,7 @@ def plot_aligned_signals_voxelwise(signal_list_before, signal_list_after, image_
 
 #%%
 
-def plot_aligned_signals_timewise(signal_list_before, signal_list_after, image_shape=None, 
+def plot_aligned_signals_timewise(signal_list_before, signal_list_after, 
                                 time_indices=None, common_model=None, n_timepoints=5, 
                                 input_type="timexvoxel"):
     """
@@ -259,7 +259,6 @@ def plot_aligned_signals_timewise(signal_list_before, signal_list_after, image_s
     Args: 
         signal_list_before (list): List of signal data before alignment
         signal_list_after (list): List of signal data after alignment
-        image_shape (tuple): Shape of the brain volume (x, y, z, timepoints)
         time_indices (list): List of timepoint indices to plot, only need to specify if time_indices is not provided
         n_timepoints (int): Number of example timepoints to plot, only need to specify if time_indices is not provided
         input_type (str): "voxelxvoxel" or "timexvoxel"

@@ -93,26 +93,26 @@ task1 = np.load(
 # PLOT SIGNAL FROM ONE RANDOM VOXEL FOR RESTING0 AND TASK0 #
 ############################################################
 
-x, y, z = np.random.randint(0, resting0.shape[0]), np.random.randint(0, resting0.shape[1]), np.random.randint(0, resting0.shape[2])
+# x, y, z = np.random.randint(0, resting0.shape[0]), np.random.randint(0, resting0.shape[1]), np.random.randint(0, resting0.shape[2])
 
-fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 4), sharex=True, sharey=True)
+# fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 4), sharex=True, sharey=True)
 
-# ax1.plot(resting0.get_fdata()[x,y,z,:], label=f'Voxel ({x},{y},{z})')
-ax1.plot(resting0[x,y,z,:], label=f'Voxel ({x},{y},{z})')
-ax1.set_title(f'Resting State Signal - Subject {subj0}')
-ax1.set_xlabel('Time')
-ax1.set_ylabel('Signal')
-ax1.legend()
+# # ax1.plot(resting0.get_fdata()[x,y,z,:], label=f'Voxel ({x},{y},{z})')
+# ax1.plot(resting0[x,y,z,:], label=f'Voxel ({x},{y},{z})')
+# ax1.set_title(f'Resting State Signal - Subject {subj0}')
+# ax1.set_xlabel('Time')
+# ax1.set_ylabel('Signal')
+# ax1.legend()
 
-# ax2.plot(task0.get_fdata()[x,y,z,:], label=f'Voxel ({x},{y},{z})')
-ax2.plot(task0[x,y,z,:], label=f'Voxel ({x},{y},{z})')
-ax2.set_title(f'Task Signal - Subject {subj0}')
-ax2.set_xlabel('Time')
-ax2.set_ylabel('Signal')
-ax2.legend()
+# # ax2.plot(task0.get_fdata()[x,y,z,:], label=f'Voxel ({x},{y},{z})')
+# ax2.plot(task0[x,y,z,:], label=f'Voxel ({x},{y},{z})')
+# ax2.set_title(f'Task Signal - Subject {subj0}')
+# ax2.set_xlabel('Time')
+# ax2.set_ylabel('Signal')
+# ax2.legend()
 
-plt.tight_layout()
-plt.show()
+# plt.tight_layout()
+# plt.show()
 
 #%%
 
@@ -130,32 +130,32 @@ radius = 5
 
 
 # hyperalign task data using task-derived transmat
-searchlight_hyperalign(
-    [task0, task1],
-    radius=radius,
-    stride=stride,
-    hyp_method="RHA",
-    normalize_method=normalize_method,   
-    ref_subject=ref_subject,
-    output_dir=os.path.join(test_dir, "task_derived"),
-    correct_transmat=correct_transmat,
-    rem_nonbrain=True,
-    brain_mask=mni_5mm_template
-)
+# searchlight_hyperalign(
+#     [task0, task1],
+#     radius=radius,
+#     stride=stride,
+#     hyp_method="RHA",
+#     normalize_method=normalize_method,   
+#     ref_subject=ref_subject,
+#     output_dir=os.path.join(test_dir, "task_derived"),
+#     correct_transmat=correct_transmat,
+#     rem_nonbrain=True,
+#     brain_mask=mni_5mm_template
+# )
 
-# hyperalign task data using resting-derived transmat
-searchlight_hyperalign(
-    [resting0, resting1],
-    radius=radius,
-    stride=stride,
-    hyp_method="CHA",
-    normalize_method=normalize_method,
-    ref_subject=ref_subject,
-    output_dir=os.path.join(test_dir, "resting_derived"),
-    correct_transmat=correct_transmat,    
-    rem_nonbrain=True,
-    brain_mask=mni_5mm_template
-)
+# # hyperalign task data using resting-derived transmat
+# searchlight_hyperalign(
+#     [resting0, resting1],
+#     radius=radius,
+#     stride=stride,
+#     hyp_method="CHA",
+#     normalize_method=normalize_method,
+#     ref_subject=ref_subject,
+#     output_dir=os.path.join(test_dir, "resting_derived"),
+#     correct_transmat=correct_transmat,    
+#     rem_nonbrain=True,
+#     brain_mask=mni_5mm_template
+# )
 
 #%%
 #################### CHECK RESULTS ####################
@@ -197,94 +197,86 @@ for subj in subj_list:
 task_derived_transmat_list = [value for key, value in task_derived_transmat.items()]
 normalized_data_task, aligned_data_task, common_model_task = hyperalign_whole_brain([task0, task1], 
                                                                          task_derived_transmat_list, 
-                                                                         brain_mask=mni_5mm_template)
+                                                                         brain_mask=mni_5mm_template,
+                                                                         hyp_method = "RHA")
 
 resting_derived_transmat_list = [value for key, value in resting_derived_transmat.items()]
 normalized_data_rest, aligned_data_rest, common_model_rest = hyperalign_whole_brain([resting0, resting1], 
                                                                          resting_derived_transmat_list, 
-                                                                         brain_mask=mni_5mm_template)
+                                                                         brain_mask=mni_5mm_template,
+                                                                         hyp_method = "CHA")
 
-corr_feature = np.corrcoef(aligned_data_task[0][0, :], aligned_data_task[1][0, :])[0, 1]
-corr_tp = np.corrcoef(aligned_data_task[0][:, 0], aligned_data_task[1][:, 0])[0, 1]
-print(corr_feature)
-print(corr_tp)
+corr_feature_task_bef = np.corrcoef(normalized_data_task[0][0, :], normalized_data_task[1][0, :])[0, 1]
+corr_tp_task_bef = np.corrcoef(normalized_data_task[0][:, 0], normalized_data_task[1][:, 0])[0, 1]
 
-corr_feature = np.corrcoef(aligned_data_rest[0][0, :], aligned_data_rest[1][0, :])[0, 1]
-corr_tp = np.corrcoef(aligned_data_rest[0][:, 0], aligned_data_rest[1][:, 0])[0, 1]
-print(corr_feature)
-print(corr_tp)
+corr_feature_task_aft = np.corrcoef(aligned_data_task[0][0, :], aligned_data_task[1][0, :])[0, 1]
+corr_tp_task_aft = np.corrcoef(aligned_data_task[0][:, 0], aligned_data_task[1][:, 0])[0, 1]
+
+corr_feature_rest_bef = np.corrcoef(normalized_data_rest[0][0, :], normalized_data_rest[1][0, :])[0, 1]
+corr_tp_rest_bef = np.corrcoef(normalized_data_rest[0][:, 0], normalized_data_rest[1][:, 0])[0, 1]
+
+corr_feature_rest_aft = np.corrcoef(aligned_data_rest[0][0, :], aligned_data_rest[1][0, :])[0, 1]
+corr_tp_rest_aft = np.corrcoef(aligned_data_rest[0][:, 0], aligned_data_rest[1][:, 0])[0, 1]
+
+#%%
+print("Feature correlation between task data before alignment using task-derived transformation matrix: ", corr_feature_task_bef)
+print("Feature correlation between task data after alignment using task-derived transformation matrix: ", corr_feature_task_aft)
+
+print("Timepoint correlation between task data before alignment using task-derived transformation matrix: ", corr_tp_task_bef)
+print("Timepoint correlation between task data after alignment using task-derived transformation matrix: ", corr_tp_task_aft)
+
+print("Feature correlation between resting data before alignment using resting-derived transformation matrix: ", corr_feature_rest_bef)
+print("Feature correlation between resting data after alignment using resting-derived transformation matrix: ", corr_feature_rest_aft)
+
+print("Timepoint correlation between resting data before alignment using resting-derived transformation matrix: ", corr_tp_rest_bef)
+print("Timepoint correlation between resting data after alignment using resting-derived transformation matrix: ", corr_tp_rest_aft)
+
+#%%
+### PLOT RESULT ###
+plot_aligned_signals_voxelwise(normalized_data_task, aligned_data_task, input_type="timexvoxel")
+
+
+# IS IT PROBLEMATIC FOR CORRELATION TO SCALE UP TO LARGER THAN 1
+test = 50
+normalized_data_rest_test = [data[:test, :test] for data in normalized_data_rest]
+aligned_data_rest_test = [data[:test, :test] for data in aligned_data_rest]
+
+plot_aligned_signals_voxelwise(normalized_data_rest_test, aligned_data_rest_test, input_type="voxelxvoxel", n_voxels=5)
+
+
 #%%
 # COMPARISON BETWEEN TASK-DERIVED AND RESTING-DERIVED TRANSFORMATION MATRICES #
 ###############################################################################
 
 # test subject 1 
 source_subj_num = 1 
-source_subj_data = task1
-_, aligned_data_resting_derived, _ = hyperalign_whole_brain([source_subj_data], [resting_derived_transmat[source_subj_num]], brain_mask=mni_5mm_template)
+_, aligned_data_resting_derived, _ = hyperalign_whole_brain(task1, [resting_derived_transmat[source_subj_num]], brain_mask=mni_5mm_template, hyp_method="RHA")
 aligned_data_task_derived = aligned_data_task[source_subj_num]
 
  #%%
-# PLOT COMMON MODEL AGAINST 2 TRANSFORMED DATA#
+# PLOT ALIGHNED SIGNALS AGAINST EACH OTHER #
 ###############################################
-n_voxels = 5
-voxel_indices = np.random.choice(source_subj_data.shape[1], n_voxels, replace=False)
+n_voxels = 20
+voxel_indices = np.random.choice(task1.shape[1], n_voxels, replace=False)
 
-# Create figure with subplots side by side
-fig, axes = plt.subplots(n_voxels, 2, figsize=(20, 6*n_voxels))
+# Create figure with subplots for each voxel
+fig, axes = plt.subplots(n_voxels, 1, figsize=(20, 6*n_voxels))
 
-time = np.arange(source_subj_data.shape[3])
-
-for i, voxel_idx in enumerate(voxel_indices):
-    # Plot task-derived alignment
-    # axes[i,0].plot(time, source_subj_data[:, voxel_idx], label=f'Source Data', alpha=0.7, color='blue')
-    axes[i,0].plot(time, aligned_data_task_derived[:, voxel_idx], label=f'Task-derived Aligned', alpha=0.7, color='orange')
-    # axes[i,0].plot(time, common_model_task_derived[:, voxel_idx], label=f'Common Model', alpha=0.7, color='green')
-    axes[i,0].set_xlabel('Time')
-    axes[i,0].set_ylabel('Signal')
-    axes[i,0].set_title(f'Task-derived Alignment - Voxel {voxel_idx}')
-    axes[i,0].legend()
-
-    # Plot resting-derived alignment
-    # axes[i,1].plot(time, source_subj_data[:, voxel_idx], label=f'Source Data', alpha=0.7, color='blue')
-    axes[i,1].plot(time, aligned_data_resting_derived[:, voxel_idx], label=f'Rest-derived Aligned', alpha=0.7, color='red')
-    # axes[i,1].plot(time, common_model_task_derived[:, voxel_idx], label=f'Common Model', alpha=0.7, color='green')
-    axes[i,1].set_xlabel('Time')
-    axes[i,1].set_ylabel('Signal')
-    axes[i,1].set_title(f'Rest-derived Alignment - Voxel {voxel_idx}')
-    axes[i,1].legend()
-
-plt.tight_layout()
-plt.show()
-
-#%%
-# PLOT ALIGNED SIGNALS#
-######################
-
-fr = 0
-
-n_voxels = 5
-voxel_indices = np.random.choice(source_subj_data.shape[1], n_voxels, replace=False)
-print(voxel_indices)
-
-fig, axes = plt.subplots(n_voxels, 1, figsize=(15, 4*n_voxels))
-time = np.arange(source_subj_data.shape[3])
+time = np.arange(task1.shape[3])
 
 for i, voxel_idx in enumerate(voxel_indices):
+    # Plot both task-derived and resting-derived alignment in the same plot
+    axes[i].plot(time, aligned_data_task_derived[:, voxel_idx], label='Task-derived Aligned', alpha=0.7, color='blue')
+    axes[i].plot(time, aligned_data_resting_derived[0][:, voxel_idx], label='Rest-derived Aligned', alpha=0.7, color='red')
     
-    voxel_coord = voxel_tracking(voxel_idx, resting0.shape, conversion_type="index_to_coord")
-    # voxel_coord = [(coord + fr) for coord in voxel_coord]
-    
-    axes[i].plot(time, aligned_data_task_derived[source_subj_num][:, voxel_idx], 
-                 label='Task-derived Aligned', alpha=0.7)
-    axes[i].plot(time, aligned_data_resting_derived[0][:, voxel_idx], 
-                 label='Rest-derived Aligned', alpha=0.7)
     axes[i].set_xlabel('Time')
     axes[i].set_ylabel('Signal')
-    axes[i].set_title(f'Aligned Signals Comparison - Voxel {voxel_idx} - Coord {voxel_coord}')
+    axes[i].set_title(f'Alignment Comparison - Voxel {voxel_idx}')
     axes[i].legend()
 
 plt.tight_layout()
 plt.show()
+
 
 #%%
 # PLOT TRANSFORMATION MATRICES#
@@ -315,88 +307,62 @@ plt.tight_layout()
 plt.show()
 
 #%%
-# check if task-derived and resting-derived transmat are the same
-# Calculate boolean array of identical elements
-identical_elements = task_derived_transmat[source_subj_num] == resting_derived_transmat[source_subj_num]
-
-# Get indices where elements are identical
-identical_indices = np.where(identical_elements)
-print("Identical indices: ", identical_indices)
-
-# Plot the identical elements
-# plt.figure(figsize=(8, 6))
-
-# # Only plot first 100x100 elements
-# plt.imshow(identical_elements)
-# plt.colorbar()
-# plt.xlabel('Voxel')
-# plt.ylabel('Voxel')
-# plt.tight_layout()
-# plt.show()
-
-# Check if there are any identical elements
-print(f"Number of identical elements: {np.sum(identical_elements)}")
-print(f"Number of non-identical elements: {np.sum(~identical_elements)}")
-
-# Get values from both matrices where they are identical
-task_identical_values = task_derived_transmat[source_subj_num][identical_elements]
-rest_identical_values = resting_derived_transmat[source_subj_num][identical_elements]
-
-# Check if those identical values are 0
-print(f"All identical elements are 0: {np.all(task_identical_values == 0)}")
-print(f"Number of non-zero identical elements: {np.sum(task_identical_values != 0)}")
-
 # Calculate the Frobenius distance as disparity between task_derived_transmat and resting_derived_transmat for each subject
 for subj in task_derived_transmat.keys():
     disparity = np.linalg.norm(task_derived_transmat[subj] - resting_derived_transmat[subj], 'fro')
-
-    # Print the Frobenius distance for the subject
     print(f"Frobenius distance (disparity) for Subject {subj}: {disparity}")
 
 # Calculate correlation between task-derived and resting-derived transformation matrices for each subject
 for subj in task_derived_transmat.keys():
     correlation = np.corrcoef(task_derived_transmat[subj].flatten(), resting_derived_transmat[subj].flatten())[0, 1]
-    
-    # Print the correlation for the subject
     print(f"Correlation between task and resting transformation matrices for Subject {subj}: {correlation}")
 
+
 #%%
-# Calculate correlation between aligned task-derived and resting-derived data for each subject
+# # check if task-derived and resting-derived transmat are the same
+# # Calculate boolean array of identical elements
+# identical_elements = task_derived_transmat[source_subj_num] == resting_derived_transmat[source_subj_num]
 
-corr = {}
+# # Get indices where elements are identical
+# identical_indices = np.where(identical_elements)
+# print("Identical indices: ", identical_indices)
 
-for subj in subj_list:
-    corr[subj] = {}
-    aligned_task_derived = normalized_data_task[subj] @ task_derived_transmat[subj]
-    aligned_rest_derived = normalized_data_task[subj] @ resting_derived_transmat[subj]
-    
-    correlations_row = []
-    correlations_col = []
-    
-    # Calculate row-wise correlations
-    for i in range(aligned_task_derived.shape[0]):
-        task_data_flat = aligned_task_derived[i, :].flatten()
-        rest_data_flat = aligned_rest_derived[i, :].flatten()
-        
-        correlation = np.corrcoef(task_data_flat, rest_data_flat)[0, 1]
-        correlations_row.append(correlation)
-    
-    # Calculate column-wise correlations
-    for i in range(aligned_task_derived.shape[1]):
-        task_data_flat = aligned_task_derived[:, i].flatten()
-        rest_data_flat = aligned_rest_derived[:, i].flatten()
-        
-        correlation = np.corrcoef(task_data_flat, rest_data_flat)[0, 1]
-        correlations_col.append(correlation)
-        
-    mean_correlation_row = np.nanmean(correlations_row)
-    mean_correlation_col = np.nanmean(correlations_col)
+# # Plot the identical elements
+# # plt.figure(figsize=(8, 6))
 
-    corr[subj]["row"] = mean_correlation_row
-    corr[subj]["col"] = mean_correlation_col
-    
-#%%
+# # # Only plot first 100x100 elements
+# # plt.imshow(identical_elements)
+# # plt.colorbar()
+# # plt.xlabel('Voxel')
+# # plt.ylabel('Voxel')
+# # plt.tight_layout()
+# # plt.show()
 
+# # Check if there are any identical elements
+# print(f"Number of identical elements: {np.sum(identical_elements)}")
+# print(f"Number of non-identical elements: {np.sum(~identical_elements)}")
+
+# # Get values from both matrices where they are identical
+# task_identical_values = task_derived_transmat[source_subj_num][identical_elements]
+# rest_identical_values = resting_derived_transmat[source_subj_num][identical_elements]
+
+# # Check if those identical values are 0
+# print(f"All identical elements are 0: {np.all(task_identical_values == 0)}")
+# print(f"Number of non-zero identical elements: {np.sum(task_identical_values != 0)}")
+
+# # Calculate the Frobenius distance as disparity between task_derived_transmat and resting_derived_transmat for each subject
+# for subj in task_derived_transmat.keys():
+#     disparity = np.linalg.norm(task_derived_transmat[subj] - resting_derived_transmat[subj], 'fro')
+
+#     # Print the Frobenius distance for the subject
+#     print(f"Frobenius distance (disparity) for Subject {subj}: {disparity}")
+
+# # Calculate correlation between task-derived and resting-derived transformation matrices for each subject
+# for subj in task_derived_transmat.keys():
+#     correlation = np.corrcoef(task_derived_transmat[subj].flatten(), resting_derived_transmat[subj].flatten())[0, 1]
+    
+#     # Print the correlation for the subject
+#     print(f"Correlation between task and resting transformation matrices for Subject {subj}: {correlation}")
 
 
 #%% 
