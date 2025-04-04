@@ -202,7 +202,7 @@ def plot_aligned_signals_voxelwise(signal_list_before, signal_list_after, image_
                 elif input_type == "voxelxvoxel":
                     axes[i,0].set_xlabel('Voxel')
                     axes[i,0].set_ylabel('Correlation')
-                    axes[i,0].set_ylim(-1, 1)
+                    # axes[i,0].set_ylim(-1, 1)
                     
             except IndexError as e:
                 print(f"Error plotting subject {j} data: {e}")

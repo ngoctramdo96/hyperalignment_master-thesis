@@ -59,6 +59,8 @@ def map_indices(old_indices, index_mapping):
     """Returns the new index for a given old index, or None if removed."""
     return [index_mapping[old_idx] for old_idx in old_indices]
 
+
+
 # # Example usage:
 # mask = [0, 1, 1, 0, 0, 1, 0, 1]  # 0 = Keep, 1 = Remove
 
@@ -259,11 +261,12 @@ def hyperalign_whole_brain(data_list, transmat_list, brain_mask=None, hyp_method
         elif hyp_method == "RHA":
             data_mat = data_mat
             
-        normalized = euclidean_normalize(data_mat)
+        normalized = zscore(data_mat, axis=0)
         normalized_data.append(normalized)
         
         aligned = normalized @ transmat_list[i]
-        aligned_data.append(aligned)
+        aligned_normalized = zscore(aligned, axis=0)
+        aligned_data.append(aligned_normalized)
     
     if searchlight:  
         common_model = np.mean(aligned_data, axis=0)

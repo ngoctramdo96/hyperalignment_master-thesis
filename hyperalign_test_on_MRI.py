@@ -128,7 +128,6 @@ radius = 5
 # HYPERALIGNMENT #
 ##################
 
-
 # hyperalign task data using task-derived transmat
 # searchlight_hyperalign(
 #     [task0, task1],
@@ -206,30 +205,104 @@ normalized_data_rest, aligned_data_rest, common_model_rest = hyperalign_whole_br
                                                                          brain_mask=mni_5mm_template,
                                                                          hyp_method = "CHA")
 
-corr_feature_task_bef = np.corrcoef(normalized_data_task[0][0, :], normalized_data_task[1][0, :])[0, 1]
-corr_tp_task_bef = np.corrcoef(normalized_data_task[0][:, 0], normalized_data_task[1][:, 0])[0, 1]
+#%%
 
-corr_feature_task_aft = np.corrcoef(aligned_data_task[0][0, :], aligned_data_task[1][0, :])[0, 1]
-corr_tp_task_aft = np.corrcoef(aligned_data_task[0][:, 0], aligned_data_task[1][:, 0])[0, 1]
+corr_feature_task_bef = []
+corr_feature_task_aft = []
 
-corr_feature_rest_bef = np.corrcoef(normalized_data_rest[0][0, :], normalized_data_rest[1][0, :])[0, 1]
-corr_tp_rest_bef = np.corrcoef(normalized_data_rest[0][:, 0], normalized_data_rest[1][:, 0])[0, 1]
+for i in np.arange(normalized_data_task[0].shape[1]):
+    corr_feature_task_bef.append(np.corrcoef(normalized_data_task[0][:, i], normalized_data_task[1][:, i])[0, 1])
+    corr_feature_task_aft.append(np.corrcoef(aligned_data_task[0][:, i], aligned_data_task[1][:, i])[0, 1])
 
-corr_feature_rest_aft = np.corrcoef(aligned_data_rest[0][0, :], aligned_data_rest[1][0, :])[0, 1]
-corr_tp_rest_aft = np.corrcoef(aligned_data_rest[0][:, 0], aligned_data_rest[1][:, 0])[0, 1]
+corr_tp_task_bef = []
+corr_tp_task_aft = []
+
+for i in np.arange(normalized_data_task[0].shape[0]):
+    corr_tp_task_bef.append(np.corrcoef(normalized_data_task[0][i, :], normalized_data_task[1][i, :])[0, 1])
+    corr_tp_task_aft.append(np.corrcoef(aligned_data_task[0][i, : ], aligned_data_task[1][i, : ])[0, 1])
+
+plt.plot(corr_feature_task_bef, label = "Task Before")
+plt.plot(corr_feature_task_aft, label = "Task After")
+plt.legend()
+plt.show()
+
+plt.plot(corr_tp_task_bef, label = "Task Before")
+plt.plot(corr_tp_task_aft, label = "Task After")
+plt.legend()
+plt.show()
 
 #%%
-print("Feature correlation between task data before alignment using task-derived transformation matrix: ", corr_feature_task_bef)
-print("Feature correlation between task data after alignment using task-derived transformation matrix: ", corr_feature_task_aft)
+# Resting data correlation
+corr_feature_rest_bef = []
+corr_feature_rest_aft = []
 
-print("Timepoint correlation between task data before alignment using task-derived transformation matrix: ", corr_tp_task_bef)
-print("Timepoint correlation between task data after alignment using task-derived transformation matrix: ", corr_tp_task_aft)
+for i in np.arange(normalized_data_rest[0].shape[1]):
+    corr_feature_rest_bef.append(np.corrcoef(normalized_data_rest[0][:, i], normalized_data_rest[1][:, i])[0, 1])
+    corr_feature_rest_aft.append(np.corrcoef(aligned_data_rest[0][:, i], aligned_data_rest[1][:, i])[0, 1])
 
-print("Feature correlation between resting data before alignment using resting-derived transformation matrix: ", corr_feature_rest_bef)
-print("Feature correlation between resting data after alignment using resting-derived transformation matrix: ", corr_feature_rest_aft)
+corr_tp_rest_bef = []
+corr_tp_rest_aft = []
 
-print("Timepoint correlation between resting data before alignment using resting-derived transformation matrix: ", corr_tp_rest_bef)
-print("Timepoint correlation between resting data after alignment using resting-derived transformation matrix: ", corr_tp_rest_aft)
+for i in np.arange(normalized_data_rest[0].shape[0]):
+    corr_tp_rest_bef.append(np.corrcoef(normalized_data_rest[0][i, :], normalized_data_rest[1][i, :])[0, 1])
+    corr_tp_rest_aft.append(np.corrcoef(aligned_data_rest[0][i, : ], aligned_data_rest[1][i, : ])[0, 1])
+
+plt.plot(corr_feature_rest_bef, label = "Resting Before")
+plt.plot(corr_feature_rest_aft, label = "Resting After")
+plt.legend()
+plt.show()
+
+plt.plot(corr_tp_rest_bef, label = "Resting Before")
+plt.plot(corr_tp_rest_aft, label = "Resting After")
+plt.legend()
+plt.show()
+
+#%% 
+# mean_corr_feature_task_bef = np.nanmean(np.abs(corr_feature_task_bef))
+# mean_corr_feature_task_aft = np.nanmean(np.abs(corr_feature_task_aft))
+# mean_corr_tp_task_bef = np.nanmean(np.abs(corr_tp_task_bef))
+# mean_corr_tp_task_aft = np.nanmean(np.abs(corr_tp_task_aft))
+
+# mean_corr_feature_rest_bef = np.nanmean(np.abs(corr_feature_rest_bef))
+# mean_corr_feature_rest_aft = np.nanmean(np.abs(corr_feature_rest_aft))
+# mean_corr_tp_rest_bef = np.nanmean(np.abs(corr_tp_rest_bef))
+# mean_corr_tp_rest_aft = np.nanmean(np.abs(corr_tp_rest_aft))
+
+mean_corr_feature_task_bef = np.nanmean(corr_feature_task_bef)
+mean_corr_feature_task_aft = np.nanmean(corr_feature_task_aft)
+mean_corr_tp_task_bef = np.nanmean(corr_tp_task_bef)
+mean_corr_tp_task_aft = np.nanmean(corr_tp_task_aft)
+
+mean_corr_feature_rest_bef = np.nanmean(corr_feature_rest_bef)
+mean_corr_feature_rest_aft = np.nanmean(corr_feature_rest_aft)
+mean_corr_tp_rest_bef = np.nanmean(corr_tp_rest_bef)
+mean_corr_tp_rest_aft = np.nanmean(corr_tp_rest_aft)
+
+print("Mean feature correlation between task data before alignment: ", mean_corr_feature_task_bef)
+print("Mean feature correlation between task data after alignment: ", mean_corr_feature_task_aft)
+print("Mean timepoint correlation between task data before alignment: ", mean_corr_tp_task_bef)
+print("Mean timepoint correlation between task data after alignment: ", mean_corr_tp_task_aft)
+
+print("Mean feature correlation between resting data before alignment: ", mean_corr_feature_rest_bef)
+print("Mean feature correlation between resting data after alignment: ", mean_corr_feature_rest_aft)
+print("Mean timepoint correlation between resting data before alignment: ", mean_corr_tp_rest_bef)
+print("Mean timepoint correlation between resting data after alignment: ", mean_corr_tp_rest_aft)
+
+#%%
+# Calculate Frobenius distance as disparity for task data
+disparity_task_bef = np.linalg.norm(np.array(normalized_data_task[0]) - np.array(normalized_data_task[1]))
+disparity_task_aft = np.linalg.norm(np.array(aligned_data_task[0]) - np.array(aligned_data_task[1]))
+
+# Calculate Frobenius distance as disparity for resting data
+disparity_rest_bef = np.linalg.norm(np.array(normalized_data_rest[0]) - np.array(normalized_data_rest[1]))
+disparity_rest_aft = np.linalg.norm(np.array(aligned_data_rest[0]) - np.array(aligned_data_rest[1]))
+
+# Print the disparities
+print("Frobenius distance for task data before: ", disparity_task_bef)
+print("Frobenius distance for task data after: ", disparity_task_aft)
+print("Frobenius distance for rest data before: ", disparity_rest_bef)
+print("Frobenius distance for rest data after: ", disparity_rest_aft)
+
 
 #%%
 ### PLOT RESULT ###
@@ -237,12 +310,29 @@ plot_aligned_signals_voxelwise(normalized_data_task, aligned_data_task, input_ty
 
 
 # IS IT PROBLEMATIC FOR CORRELATION TO SCALE UP TO LARGER THAN 1
-test = 50
-normalized_data_rest_test = [data[:test, :test] for data in normalized_data_rest]
-aligned_data_rest_test = [data[:test, :test] for data in aligned_data_rest]
+fr = 250
+to = 300
+normalized_data_rest_test = [data[fr:to, fr:to] for data in normalized_data_rest]
+aligned_data_rest_test = [data[fr:to, fr:to] for data in aligned_data_rest]
 
 plot_aligned_signals_voxelwise(normalized_data_rest_test, aligned_data_rest_test, input_type="voxelxvoxel", n_voxels=5)
 
+#%%
+
+conn_matrices_normalized = [zscore(data, axis=0) for data in normalized_data_rest]
+conn_matrices_normalized_aft = [zscore(data, axis=0) for data in aligned_data_rest]
+
+#%%
+
+# IS IT PROBLEMATIC FOR CORRELATION TO SCALE UP TO LARGER THAN 1
+test = 50
+normalized_data_rest_test = [data[:test, :test] for data in conn_matrices_normalized]
+aligned_data_rest_test = [data[:test, :test] for data in conn_matrices_normalized_aft]
+
+plot_aligned_signals_voxelwise(normalized_data_rest_test, aligned_data_rest_test, input_type="voxelxvoxel", n_voxels=5)
+
+
+#%%
 
 #%%
 # COMPARISON BETWEEN TASK-DERIVED AND RESTING-DERIVED TRANSFORMATION MATRICES #
@@ -250,13 +340,18 @@ plot_aligned_signals_voxelwise(normalized_data_rest_test, aligned_data_rest_test
 
 # test subject 1 
 source_subj_num = 1 
-_, aligned_data_resting_derived, _ = hyperalign_whole_brain(task1, [resting_derived_transmat[source_subj_num]], brain_mask=mni_5mm_template, hyp_method="RHA")
+_, aligned_data_resting_derived, _ = hyperalign_whole_brain([task1], [resting_derived_transmat[source_subj_num]], brain_mask=mni_5mm_template, hyp_method="RHA")
 aligned_data_task_derived = aligned_data_task[source_subj_num]
 
  #%%
 # PLOT ALIGHNED SIGNALS AGAINST EACH OTHER #
 ###############################################
-n_voxels = 20
+
+norm_resting_derived  = zscore(aligned_data_resting_derived[0], axis=0) 
+norm_task_derived = zscore(aligned_data_task_derived, axis=0) 
+
+
+n_voxels = 5
 voxel_indices = np.random.choice(task1.shape[1], n_voxels, replace=False)
 
 # Create figure with subplots for each voxel
@@ -266,8 +361,8 @@ time = np.arange(task1.shape[3])
 
 for i, voxel_idx in enumerate(voxel_indices):
     # Plot both task-derived and resting-derived alignment in the same plot
-    axes[i].plot(time, aligned_data_task_derived[:, voxel_idx], label='Task-derived Aligned', alpha=0.7, color='blue')
-    axes[i].plot(time, aligned_data_resting_derived[0][:, voxel_idx], label='Rest-derived Aligned', alpha=0.7, color='red')
+    axes[i].plot(time, norm_task_derived[:, voxel_idx], label='Task-derived Aligned', alpha=0.7, color='blue')
+    axes[i].plot(time, norm_resting_derived[:, voxel_idx], label='Rest-derived Aligned', alpha=0.7, color='red')
     
     axes[i].set_xlabel('Time')
     axes[i].set_ylabel('Signal')
