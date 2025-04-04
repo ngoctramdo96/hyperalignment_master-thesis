@@ -109,26 +109,8 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method,
         n_voxels = int(np.sum(brain_mask))
         
     ### SET UP TRANSFORMATION MATRICES STORAGE ###
-    # transformation_matrices = None
-    h5_files = []
-    
-    # if save_mem:
-    # create separate files for each subject
-    for subj in range(n_subjects):
-        
-        subj_str = f"{subj+1:02d}"  
-        ref_str = f"{ref_subject+1:02d}" if ref_subject is not None else "commonmodel"
-        trans_mat_file = os.path.join(output_dir, f'transmat_subj{subj_str}_{hyp_method}_refsubj{ref_str if ref_subject is not None else "commonmodel"}.h5')
-        
-        h5_file = h5py.File(trans_mat_file, 'w')
-        h5_file.create_dataset('matrix', (n_voxels, n_voxels), dtype='float32')
-        h5_file['matrix'][:] = np.eye(n_voxels)
-        # h5_file.create_dataset('count', (n_voxels, n_voxels), dtype='float32')
-        # h5_file['count'][:] = np.zeros((n_voxels, n_voxels))
-        h5_files.append(h5_file)
-    # else:
-    #     transformation_matrices = [np.eye(n_voxels) for _ in range(n_subjects)]
-    #     count_matrices = [np.zeros((n_voxels, n_voxels)) for _ in range(n_subjects)]
+    transformation_matrices = [np.eye(n_voxels) for _ in range(n_subjects)]
+    # count_matrices = [np.zeros((n_voxels, n_voxels)) for _ in range(n_subjects)]
     
     ### SET UP PERFORMANCE METRICS STORAGE ###
     initial_local_disparity = []
@@ -184,22 +166,10 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method,
             transmat_indices = map_indices(transmat_indices, index_mapping)  # Apply mapping
             
         for subj in range(n_subjects):
-            # if save_mem:
-            current_matrix = h5_files[subj]['matrix'][:]
-            # current_count = h5_files[subj]['count'][:]
-            
             for i, idx in enumerate(transmat_indices):
                 for j, jdx in enumerate(transmat_indices):
-                    current_matrix[idx, jdx] += local_results['transformation_matrices'][subj][i, j]
-                    # current_count[idx, jdx] += 1
-            
-            h5_files[subj]['matrix'][:] = current_matrix
-            # h5_files[subj]['count'][:] = current_count
-            # else:
-            #     for i, idx in enumerate(transmat_indices):
-            #         for j, jdx in enumerate(transmat_indices):
-            #             transformation_matrices[subj][idx, jdx] += local_results['transformation_matrices'][subj][i, j]
-            #             count_matrices[subj][idx, jdx] += 1
+                    transformation_matrices[subj][idx, jdx] += local_results['transformation_matrices'][subj][i, j]
+                    # count_matrices[subj][idx, jdx] += 1
 
         # store performance metrics
         initial_local_disparity.append(local_results['initial_disparity_mat'].mean())
@@ -213,16 +183,9 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method,
         print(f"Processed {(center_idx + 1)/total_centers*100:.2f}% searchlights")
     
     ### NORMALIZE TRANSFORMATION MATRICES ###
-    # if save_mem:
     for subj in range(n_subjects):
-        matrix = h5_files[subj]['matrix'][:]
         if correct_transmat == "zscore":
-            matrix = zscore(matrix, axis=0)
-        h5_files[subj]['matrix'][:] = matrix
-    # else:
-    #     for subj in range(n_subjects):
-    #         if correct_transmat == "zscore":
-    #             transformation_matrices[subj] = zscore(transformation_matrices[subj], axis=0)
+            transformation_matrices[subj] = zscore(transformation_matrices[subj], axis=0)
 
     # Define the path to save performance metrics
     metrics_file_path = os.path.join(output_dir, f'performance_metrics_{hyp_method}.h5')
@@ -237,16 +200,13 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method,
         f.create_dataset('initial_local_tp_isc', data=initial_local_tp_isc)
         f.create_dataset('final_local_tp_isc', data=final_local_tp_isc)
     
-    
-    # return {
-    #     'transformation_matrices': transformation_matrices if not save_mem else None,
-    #     'initial_local_disparity': initial_local_disparity,
-    #     'final_local_disparity': final_local_disparity,
-    #     'initial_local_feature_isc': initial_local_feature_isc,
-    #     'final_local_feature_isc': final_local_feature_isc,
-    #     'initial_local_tp_isc': initial_local_tp_isc,
-    #     'final_local_tp_isc': final_local_tp_isc
-    # }
+    for subj in range(n_subjects):
+        subj_str = subj+1
+        refsubj_str = ref_subject+1
+        subj_file_path = os.path.join(output_dir, f'transmat_subj{subj_str:02d}_{hyp_method}_refsubj{refsubj_str:02d}.h5')
+        with h5py.File(subj_file_path, 'w') as f:
+            f.create_dataset(f'transmat', data=transformation_matrices[subj])
+
 #%%
 def hyperalign_whole_brain(data_list, transmat_list, brain_mask=None, hyp_method="RHA", searchlight=True):
     

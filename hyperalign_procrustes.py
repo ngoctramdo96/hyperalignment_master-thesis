@@ -63,15 +63,10 @@ def cal_procrustes_transmat(data, reference):
     Compute the orthogonal Procrustes transformation
     """
     U, _, Vt = np.linalg.svd(data.T @ reference)
-
-    # Ensure a proper rotation (det(R) = +1)
-    det = np.linalg.det(U @ Vt)
-    if det < 0:
-        U[:, -1] *= -1  # Flip the sign of the last column of U
     
     return U @ Vt
 
-def procrustes_hyperalign(data_list, normalize_method="euclidean",  hyp_method = "RHA", ref_subject=None):
+def procrustes_hyperalign(data_list, normalize_method="zscore",  hyp_method = "RHA", ref_subject=None):
     """
     Performs Procrustes hyperalignment between multiple fMRI data matrices.
     
