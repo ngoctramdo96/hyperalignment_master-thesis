@@ -317,20 +317,18 @@ aligned_data_rest_test = [data[fr:to, fr:to] for data in aligned_data_rest]
 
 plot_aligned_signals_voxelwise(normalized_data_rest_test, aligned_data_rest_test, input_type="voxelxvoxel", n_voxels=5)
 
-#%%
+# #%%
 
-conn_matrices_normalized = [zscore(data, axis=0) for data in normalized_data_rest]
-conn_matrices_normalized_aft = [zscore(data, axis=0) for data in aligned_data_rest]
+# conn_matrices_normalized = [zscore(data, axis=0) for data in normalized_data_rest]
+# conn_matrices_normalized_aft = [zscore(data, axis=0) for data in aligned_data_rest]
 
-#%%
+# #%%
 
-# IS IT PROBLEMATIC FOR CORRELATION TO SCALE UP TO LARGER THAN 1
-test = 50
-normalized_data_rest_test = [data[:test, :test] for data in conn_matrices_normalized]
-aligned_data_rest_test = [data[:test, :test] for data in conn_matrices_normalized_aft]
+# test = 50
+# normalized_data_rest_test = [data[:test, :test] for data in conn_matrices_normalized]
+# aligned_data_rest_test = [data[:test, :test] for data in conn_matrices_normalized_aft]
 
-plot_aligned_signals_voxelwise(normalized_data_rest_test, aligned_data_rest_test, input_type="voxelxvoxel", n_voxels=5)
-
+# plot_aligned_signals_voxelwise(normalized_data_rest_test, aligned_data_rest_test, input_type="voxelxvoxel", n_voxels=5)
 
 #%%
 
@@ -347,9 +345,6 @@ aligned_data_task_derived = aligned_data_task[source_subj_num]
 # PLOT ALIGHNED SIGNALS AGAINST EACH OTHER #
 ###############################################
 
-norm_resting_derived  = zscore(aligned_data_resting_derived[0], axis=0) 
-norm_task_derived = zscore(aligned_data_task_derived, axis=0) 
-
 
 n_voxels = 5
 voxel_indices = np.random.choice(task1.shape[1], n_voxels, replace=False)
@@ -361,8 +356,8 @@ time = np.arange(task1.shape[3])
 
 for i, voxel_idx in enumerate(voxel_indices):
     # Plot both task-derived and resting-derived alignment in the same plot
-    axes[i].plot(time, norm_task_derived[:, voxel_idx], label='Task-derived Aligned', alpha=0.7, color='blue')
-    axes[i].plot(time, norm_resting_derived[:, voxel_idx], label='Rest-derived Aligned', alpha=0.7, color='red')
+    axes[i].plot(time, aligned_data_task_derived[:, voxel_idx], label='Task-derived Aligned', alpha=0.7, color='blue')
+    axes[i].plot(time, aligned_data_resting_derived[0][:, voxel_idx], label='Rest-derived Aligned', alpha=0.7, color='red')
     
     axes[i].set_xlabel('Time')
     axes[i].set_ylabel('Signal')

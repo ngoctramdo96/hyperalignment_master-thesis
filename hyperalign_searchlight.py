@@ -256,12 +256,13 @@ def hyperalign_whole_brain(data_list, transmat_list, brain_mask=None, hyp_method
     for i, img in enumerate(data_list):
         data_mat = create_data_matrix(img, brain_mask)
         
+        normalized = zscore(data_mat, axis=0)
+        
         if hyp_method == "CHA":
             data_mat = create_conn_mat(data_mat)
         elif hyp_method == "RHA":
             data_mat = data_mat
             
-        normalized = zscore(data_mat, axis=0)
         normalized_data.append(normalized)
         
         aligned = normalized @ transmat_list[i]
