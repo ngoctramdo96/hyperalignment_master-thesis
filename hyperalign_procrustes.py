@@ -151,7 +151,7 @@ def procrustes_hyperalign(data_list,  hyp_method = "RHA", ref_subject=None):
         
     # CALCULATE PERFORMANCE METRICS
     initial_feature_isc = cal_isc(normalized_data_list, isc_type="feature")
-    final_feature_isc = cal_isc(aligned_data_list), isc_type="feature"
+    final_feature_isc = cal_isc(aligned_data_list, isc_type="feature")
     
     initial_tp_isc = cal_isc(normalized_data_list, isc_type="timepoint")
     final_tp_isc = cal_isc(aligned_data_list, isc_type="timepoint")

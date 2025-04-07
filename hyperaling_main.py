@@ -20,7 +20,7 @@ from nilearn import datasets
 base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset"
 nsd_numpy_dir = os.path.join(base_path, "nsddata_timeseries_numpy")
 
-output_dir = os.path.join(base_path, "output2")
+output_dir = os.path.join(base_path, "output_allow_reflection")
 os.makedirs(output_dir, exist_ok=True)
 os.makedirs(os.path.join(output_dir, "task_derived"), exist_ok=True)
 os.makedirs(os.path.join(output_dir, "resting_derived"), exist_ok=True)
@@ -64,30 +64,30 @@ radius = 3
 # HYPERALIGNMENT #
 ##################
 
-# hyperalign task data using task-derived transmat
-searchlight_hyperalign(
-    task,
-    radius=radius,
-    stride=stride,
-    hyp_method="RHA",  
-    ref_subject=ref_subject,
-    output_dir=os.path.join(output_dir, "task_derived"),
-    correct_transmat=correct_transmat,
-    brain_mask=mni_5mm_template
-)
+# # hyperalign task data using task-derived transmat
+# searchlight_hyperalign(
+#     task,
+#     radius=radius,
+#     stride=stride,
+#     hyp_method="RHA",  
+#     ref_subject=ref_subject,
+#     output_dir=os.path.join(output_dir, "task_derived"),
+#     correct_transmat=correct_transmat,
+#     brain_mask=mni_5mm_template
+# )
 
 
-# hyperalign task data using resting-derived transmat
-searchlight_hyperalign(
-    resting,
-    radius=radius,
-    stride=stride,
-    hyp_method="CHA",
-    ref_subject=ref_subject,
-    output_dir=os.path.join(output_dir, "resting_derived"),
-    correct_transmat=correct_transmat,
-    brain_mask=mni_5mm_template
-)
+# # hyperalign task data using resting-derived transmat
+# searchlight_hyperalign(
+#     resting,
+#     radius=radius,
+#     stride=stride,
+#     hyp_method="CHA",
+#     ref_subject=ref_subject,
+#     output_dir=os.path.join(output_dir, "resting_derived"),
+#     correct_transmat=correct_transmat,
+#     brain_mask=mni_5mm_template
+# )
 
 #%%
 #################### CHECK RESULTS ####################
@@ -295,9 +295,10 @@ aligned_data_task_derived = aligned_data_task[source_subj_num]
 import numpy as np
 import matplotlib.pyplot as plt
 from scipy.stats import pearsonr
+from math import prod
 
 n_voxels_to_plot = 5
-n_total_voxels = task[source_subj_num].shape[1]
+n_total_voxels = task_derived_transmat[0].shape[0]
 
 # Calculate correlations for all voxels
 all_correlations = []
@@ -335,35 +336,10 @@ plt.show()
 mean_corr = np.mean(all_correlations)
 print(f"Mean correlation across ALL voxels: {mean_corr:.3f}")
 
-
+#%%
+plt.plot(all_correlations, "bo", markersize=0.2)
 
 #%%
-# PLOT TRANSFORMATION MATRICES#
-#############################
-
-source_subj_num = 1
-fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5))
-
-# Determine the vmin and vmax for consistent color scaling
-vmin = min(np.min(task_derived_transmat[source_subj_num]), np.min(resting_derived_transmat[source_subj_num]))
-vmax = max(np.max(task_derived_transmat[source_subj_num]), np.max(resting_derived_transmat[source_subj_num]))
-
-# Plot task-derived transformation matrix
-im1 = ax1.imshow(task_derived_transmat[source_subj_num], cmap='autumn', vmin=vmin, vmax=vmax)
-ax1.set_title(f'Task-derived Transformation Matrix\nSubject {source_subj_num}')
-ax1.set_xlabel('Voxel')
-ax1.set_ylabel('Voxel')
-fig.colorbar(im1, ax=ax1)
-
-# Plot rest-derived transformation matrix  
-im2 = ax2.imshow(resting_derived_transmat[source_subj_num], cmap='autumn', vmin=vmin, vmax=vmax)
-ax2.set_title(f'Rest-derived Transformation Matrix\nSubject {source_subj_num}')
-ax2.set_xlabel('Voxel')
-ax2.set_ylabel('Voxel')
-fig.colorbar(im2, ax=ax2)
-
-plt.tight_layout()
-plt.show()
 
 #%%
 # Calculate the Frobenius distance as disparity between task_derived_transmat and resting_derived_transmat for each subject

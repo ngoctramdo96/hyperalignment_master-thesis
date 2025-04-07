@@ -173,9 +173,8 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method, brain_mask,
         final_local_tp_isc.append(local_results['final_tp_isc'][mask].mean())
         
         # print progress
-        progress = (center_idx + 1)/total_centers*100
-        if progress % 5 == 0:
-            print(f"Processed {progress:.2f}% searchlights")
+        if center_idx % 100 == 0:
+            print(f"Processed {(center_idx + 1)/total_centers*100:.2f}% searchlights")
     
     ### NORMALIZE TRANSFORMATION MATRICES ###
     if correct_transmat == "zscore":
