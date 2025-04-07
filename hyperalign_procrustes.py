@@ -63,6 +63,11 @@ def cal_procrustes_transmat(data, reference):
     Compute the orthogonal Procrustes transformation
     """
     U, _, Vt = np.linalg.svd(data.T @ reference)
+
+    # Ensure a proper rotation (det(R) = +1)
+    det = np.linalg.det(U @ Vt)
+    if det < 0:
+        U[:, -1] *= -1  # Flip the sign of the last column of U
     
     return U @ Vt
 

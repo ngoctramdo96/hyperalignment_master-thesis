@@ -20,7 +20,7 @@ from nilearn import datasets
 base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset"
 nsd_numpy_dir = os.path.join(base_path, "nsddata_timeseries_numpy")
 
-output_dir = os.path.join(base_path, "output_allow_reflection")
+output_dir = os.path.join(base_path, "output")
 os.makedirs(output_dir, exist_ok=True)
 os.makedirs(os.path.join(output_dir, "task_derived"), exist_ok=True)
 os.makedirs(os.path.join(output_dir, "resting_derived"), exist_ok=True)
@@ -254,7 +254,7 @@ print("Frobenius distance for rest data after: ", disparity_rest_aft)
 
 #%%
 ### PLOT RESULT ###
-plot_aligned_signals_voxelwise(normalized_data_task, aligned_data_task, input_type="timexvoxel")
+plot_aligned_signals_timewise(normalized_data_task, aligned_data_task, input_type="timexvoxel")
 
 
 fr = 250
@@ -262,7 +262,7 @@ to = 300
 normalized_data_rest_test = [data[fr:to, fr:to] for data in normalized_data_rest]
 aligned_data_rest_test = [data[fr:to, fr:to] for data in aligned_data_rest]
 
-plot_aligned_signals_voxelwise(normalized_data_rest_test, aligned_data_rest_test, input_type="voxelxvoxel", n_voxels=5)
+plot_aligned_signals_timewise(normalized_data_rest_test, aligned_data_rest_test, input_type="voxelxvoxel", n_voxels=5)
 
 # #%%
 
@@ -294,19 +294,28 @@ aligned_data_task_derived = aligned_data_task[source_subj_num]
 
 import numpy as np
 import matplotlib.pyplot as plt
-from scipy.stats import pearsonr
+from scipy.stats import spearmanr
 from math import prod
 
 n_voxels_to_plot = 5
 n_total_voxels = task_derived_transmat[0].shape[0]
 
-# Calculate correlations for all voxels
+
 all_correlations = []
+
+# Assuming n_total_voxels, aligned_data_task_derived,
+# and aligned_data_resting_derived are already defined
+
 for voxel_idx in range(n_total_voxels):
     task_signal = aligned_data_task_derived[:, voxel_idx]
+    # Assuming the [0] index for resting data is correct for your data structure
     rest_signal = aligned_data_resting_derived[0][:, voxel_idx]
-    
-    corr, _ = pearsonr(task_signal, rest_signal)
+
+    # Calculate Spearman rank correlation coefficient and p-value
+    # We only keep the correlation coefficient (corr) and discard the p-value (_)
+    corr, _ = spearmanr(task_signal, rest_signal)
+
+    # Append the Spearman correlation coefficient to the list
     all_correlations.append(corr)
 
 # Pick random voxels for plotting
@@ -336,9 +345,67 @@ plt.show()
 mean_corr = np.mean(all_correlations)
 print(f"Mean correlation across ALL voxels: {mean_corr:.3f}")
 
-#%%
-plt.plot(all_correlations, "bo", markersize=0.2)
+plt.plot(all_correlations, "bo", markersize=0.5)
 
+
+ #%%
+# PLOT ALIGHNED SIGNALS - TIMEWISE#
+###############################################
+
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy.stats import spearmanr
+from math import prod
+
+n_tps_to_plot = 5
+n_total_tp = normalized_data_task[0].shape[0]
+
+
+all_correlations = []
+
+for tp in range(n_total_tp):
+    task_signal = aligned_data_task_derived[tp, :]
+    # Assuming the [0] index for resting data is correct for your data structure
+    rest_signal = aligned_data_resting_derived[0][tp, :]
+
+    # Calculate Spearman rank correlation coefficient and p-value
+    # We only keep the correlation coefficient (corr) and discard the p-value (_)
+    corr, _ = spearmanr(task_signal, rest_signal)
+
+    # Append the Spearman correlation coefficient to the list
+    all_correlations.append(corr)
+
+# Pick random voxels for plotting
+tps_to_plot = np.random.choice(n_total_tp, n_tps_to_plot, replace=False)
+
+# Create figure
+fig, axes = plt.subplots(n_tps_to_plot, 1, figsize=(20, 6 * n_tps_to_plot))
+n_voxels = normalized_data_task[0].shape[1]
+
+fr = 2000
+to = 2500
+
+for i, tp in enumerate(tps_to_plot):
+    task_signal = aligned_data_task_derived[tp, :][fr:to]
+    rest_signal = aligned_data_resting_derived[0][tp, :][fr:to]
+    corr = all_correlations[tp]  # Already computed
+    
+    axes[i].plot(task_signal, label='Task-derived Aligned', alpha=0.7, color='blue')
+    axes[i].plot(rest_signal, label='Rest-derived Aligned', alpha=0.7, color='red')
+    
+    axes[i].set_xlabel('Voxel')
+    axes[i].set_ylabel('Signal')
+    axes[i].set_title(f'Timepoint {tp} | Corr = {corr:.3f}')
+    axes[i].legend()
+
+plt.tight_layout()
+plt.show()
+
+# Mean correlation across all voxels
+mean_corr = np.mean(all_correlations)
+print(f"Mean correlation across ALL voxels: {mean_corr:.3f}")
+
+plt.plot(all_correlations, "bo", markersize=0.2)
 #%%
 
 #%%
