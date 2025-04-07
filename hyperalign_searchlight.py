@@ -210,6 +210,7 @@ def hyperalign_whole_brain(data_list, transmat_list, brain_mask, hyp_method="RHA
         normalized_data.append(normalized)
         
         aligned = normalized @ transmat_list[i]
+        aligned = zscore(aligned, axis=0)
         aligned_data.append(aligned)
     
     if searchlight:  
