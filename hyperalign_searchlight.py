@@ -60,7 +60,6 @@ def map_indices(old_indices, index_mapping):
     return [index_mapping[old_idx] for old_idx in old_indices]
 
 
-
 # # Example usage:
 # mask = [0, 1, 1, 0, 0, 1, 0, 1]  # 0 = Keep, 1 = Remove
 
@@ -76,10 +75,8 @@ def map_indices(old_indices, index_mapping):
 # print("Old Indices:", old_indices)
 # print("Mapped New Indices:", new_indices)
 
-def searchlight_hyperalign(data_list, radius, stride, hyp_method, 
-                           rem_nonbrain = False, brain_mask = None,
-                           normalize_method="euclidean", ref_subject=None,
-                           correct_transmat="zscore", output_dir=None):
+def searchlight_hyperalign(data_list, radius, stride, hyp_method, brain_mask, 
+                           ref_subject=None, correct_transmat="zscore", output_dir=None):
     """
     Perform searchlight-based hyperalignment with improved memory management.
     
@@ -88,7 +85,6 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method,
         radius (float): Radius of searchlight sphere in voxel units
         stride (int): Stride of searchlight sphere in voxel units
         hyp_method (str): Hyperalignment method ("RHA" or "CHA")
-        normalize_method (str): Normalization method ("euclidean", "zscore", or "none")
         ref_subject (int): The index of the reference subject, if None, align to common model, index starts from 0
         correct_transmat (str): How to normalize the transformation matrices 
                               ("zscore", "count", or "none")
@@ -102,11 +98,8 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method,
     
     ### CALCULATE NUMBER OF VOXELS, SUBJECTS AND IMAGE SHAPE ###
     n_subjects = len(data_list)
-    n_voxels = prod(data_list[0].shape[:-1])
     image_shape = data_list[0].shape
-    
-    if rem_nonbrain == True:
-        n_voxels = int(np.sum(brain_mask))
+    n_voxels = int(np.sum(brain_mask))
         
     ### SET UP TRANSFORMATION MATRICES STORAGE ###
     transformation_matrices = [np.eye(n_voxels) for _ in range(n_subjects)]
@@ -135,11 +128,9 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method,
         
         # get neighboring voxels
         local_image_coords = get_searchlight_indices(center, image_shape, radius)
-        
-        if rem_nonbrain:
-            local_image_coords = [coord for coord in local_image_coords if brain_mask[tuple(coord)] == 1]  # Keep only brain coordinates
-            if not local_image_coords or len(local_image_coords) == 1:  # skip to the next center index
-                continue  # Skip to the next center loop
+        local_image_coords = [coord for coord in local_image_coords if brain_mask[tuple(coord)] == 1]  # Keep only brain coordinates
+        if not local_image_coords or len(local_image_coords) < 50:  # skip to the next center index
+            continue  # Skip to the next center loop
             
         # extract local data
         local_image_data = []
@@ -148,22 +139,18 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method,
             subj_local_image = subj_data[coords[0], coords[1], coords[2], :].T
             local_image_data.append(subj_local_image)
 
-        
         # perform local hyperalignment
         local_results = procrustes_hyperalign(
             local_image_data,
             hyp_method=hyp_method,
-            normalize_method=normalize_method,
             ref_subject=ref_subject
         )
         
         # update the whole brain transformation matrices by adding the local transformation matrices at the corresponding voxel locations
         transmat_indices = [voxel_tracking(tuple(coord), image_shape, "coord_to_index") 
-                                    for coord in local_image_coords]
-        
-        if rem_nonbrain:
-            index_mapping = create_index_mapping(brain_mask)  # Map before and after masking
-            transmat_indices = map_indices(transmat_indices, index_mapping)  # Apply mapping
+                                    for coord in local_image_coords] #before masking 
+        index_mapping = create_index_mapping(brain_mask)  # Map before and after masking
+        transmat_indices = map_indices(transmat_indices, index_mapping)  # Apply mapping
             
         for subj in range(n_subjects):
             for i, idx in enumerate(transmat_indices):
@@ -183,14 +170,12 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method,
         print(f"Processed {(center_idx + 1)/total_centers*100:.2f}% searchlights")
     
     ### NORMALIZE TRANSFORMATION MATRICES ###
-    for subj in range(n_subjects):
-        if correct_transmat == "zscore":
+    if correct_transmat == "zscore":
+        for subj in range(n_subjects):
             transformation_matrices[subj] = zscore(transformation_matrices[subj], axis=0)
 
-    # Define the path to save performance metrics
+    ### SAVE PERFORMANCE METRICS ###
     metrics_file_path = os.path.join(output_dir, f'performance_metrics_{hyp_method}.h5')
-
-    # Create or open the HDF5 file to save metrics
     with h5py.File(metrics_file_path, 'w') as f:
         # Create a dataset to save all performance metrics for all subjects
         f.create_dataset('initial_local_disparity', data=initial_local_disparity)
@@ -200,6 +185,7 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method,
         f.create_dataset('initial_local_tp_isc', data=initial_local_tp_isc)
         f.create_dataset('final_local_tp_isc', data=final_local_tp_isc)
     
+    ### SAVE TRANSFORMATION MATRICES ###
     for subj in range(n_subjects):
         subj_str = subj+1
         refsubj_str = ref_subject+1
@@ -208,26 +194,23 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method,
             f.create_dataset(f'transmat', data=transformation_matrices[subj])
 
 #%%
-def hyperalign_whole_brain(data_list, transmat_list, brain_mask=None, hyp_method="RHA", searchlight=True):
+def hyperalign_whole_brain(data_list, transmat_list, brain_mask, hyp_method="RHA", searchlight=True):
     
     normalized_data = []
     aligned_data = []
     
     for i, img in enumerate(data_list):
         data_mat = create_data_matrix(img, brain_mask)
-        
         normalized = zscore(data_mat, axis=0)
         
         if hyp_method == "CHA":
-            data_mat = create_conn_mat(data_mat)
-        elif hyp_method == "RHA":
-            data_mat = data_mat
+            normalized = create_conn_mat(normalized)
+            normalized = zscore(normalized)
             
         normalized_data.append(normalized)
         
         aligned = normalized @ transmat_list[i]
-        aligned_normalized = zscore(aligned, axis=0)
-        aligned_data.append(aligned_normalized)
+        aligned_data.append(aligned)
     
     if searchlight:  
         common_model = np.mean(aligned_data, axis=0)

@@ -66,7 +66,7 @@ def cal_procrustes_transmat(data, reference):
     
     return U @ Vt
 
-def procrustes_hyperalign(data_list, normalize_method="zscore",  hyp_method = "RHA", ref_subject=None):
+def procrustes_hyperalign(data_list,  hyp_method = "RHA", ref_subject=None):
     """
     Performs Procrustes hyperalignment between multiple fMRI data matrices.
     
@@ -99,18 +99,13 @@ def procrustes_hyperalign(data_list, normalize_method="zscore",  hyp_method = "R
     (e.g., higher variance) would disproportionately influence the optimization, 
     leading to an Ri that prioritizes aligning those voxels at the expense of others.
     """
-    if normalize_method == "euclidean":
-        normalized_data_list = [euclidean_normalize(data) for data in data_list]
-    elif normalize_method == "zscore":
-        normalized_data_list = [zscore(data) for data in data_list]
-    elif normalize_method == None:
-        normalized_data_list = data_list
-        
+    normalized_data_list = [zscore(data) for data in data_list]
     del data_list 
     
     # CREATE CONNECTIVITY MATRICES IF CHA IS USED
     if hyp_method == "CHA":
         normalized_data_list = [create_conn_mat(data) for data in normalized_data_list]
+        normalized_data_list = [zscore(data) for data in normalized_data_list]
     
     # HYPERALIGNMENT TO COMMON MODEL
     if ref_subject is None:
