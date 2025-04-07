@@ -150,11 +150,11 @@ def procrustes_hyperalign(data_list,  hyp_method = "RHA", ref_subject=None):
         
         
     # CALCULATE PERFORMANCE METRICS
-    initial_feature_isc = cal_feature_isc(normalized_data_list)
-    final_feature_isc = cal_feature_isc(aligned_data_list)
+    initial_feature_isc = cal_isc(normalized_data_list, isc_type="feature")
+    final_feature_isc = cal_isc(aligned_data_list), isc_type="feature"
     
-    initial_tp_isc = cal_timepoint_isc(normalized_data_list)
-    final_tp_isc = cal_timepoint_isc(aligned_data_list)
+    initial_tp_isc = cal_isc(normalized_data_list, isc_type="timepoint")
+    final_tp_isc = cal_isc(aligned_data_list, isc_type="timepoint")
     
     initial_disparity_mat = cal_disparity_matrix(normalized_data_list)   
     final_disparity_mat = cal_disparity_matrix(aligned_data_list)
