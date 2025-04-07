@@ -1,81 +1,377 @@
 #%%
+# IMPORT PACKAGES #
+################### 
+
 import os 
-import nibabel as nib
 from hyperalign_searchlight import *
 from hyperalign_procrustes import *
 from hyperalign_visualization import *
 from hyperalign_perfmetrics import *
+from nilearn import datasets
 # Check where warnings are coming from, if from conn_mat, it's ok since the nan or inf values are set to 0 later 
 # import warnings
 # warnings.filterwarnings("error")
 
-
 #%%
-##### PATH AND SETUP #####
-#########################
+# DEFINE PATHS #
+################
+#base_path = "D:/nsd_tram/natural-scenes-dataset"
 
-base_path = "D:/nsd_tram/natural-scenes-dataset"
-nsd_MNInorm_dir = os.path.join(base_path, "nsddata_timeseries_MNInormalized")
+base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset"
+nsd_numpy_dir = os.path.join(base_path, "nsddata_timeseries_numpy")
 
 output_dir = os.path.join(base_path, "output")
 os.makedirs(output_dir, exist_ok=True)
+os.makedirs(os.path.join(output_dir, "task_derived"), exist_ok=True)
+os.makedirs(os.path.join(output_dir, "resting_derived"), exist_ok=True)
 
 #%%
-##### LOAD DATA #####
-#####################
+# LOAD DATA #
+#############
 
-resolution = 5 
-session = 21
+res = 5 
+sess = 21
 run_resting = 1
 run_task = 2
-subj_list = [1,2]
+subj_list = [0,1]
 
-resting_data = []
+resting = []
 for subj in subj_list:
-    resting_data.append(nib.load(
-        os.path.join(nsd_MNInorm_dir, f"subj{subj:02d}_timeseries_session{session:02d}_run{run_resting:02d}-MNI{resolution}mm-masked.nii.gz")
-    ))
+    subj_str = subj+1
+    data = np.load(
+            os.path.join(nsd_numpy_dir, f"subj{subj_str:02d}_timeseries_session{sess:02d}_run{run_resting:02d}_MNI{res}mm_masked.npy")
+        )
+    resting.append(data)
 
-task_data = []
+task = []
 for subj in subj_list:
-    task_data.append(nib.load(
-        os.path.join(nsd_MNInorm_dir, f"subj{subj:02d}_timeseries_session{session:02d}_run{run_task:02d}-MNI{resolution}mm-masked.nii.gz")
-    ))
+    subj_str = subj+1
+    data = np.load(
+        os.path.join(nsd_numpy_dir, f"subj{subj_str:02d}_timeseries_session{sess:02d}_run{run_task:02d}_MNI{res}mm_masked.npy")
+        )
+    task.append(data)
+
+mni_5mm_template = datasets.load_mni152_brain_mask(resolution=res).get_fdata()
+
 
 #%%
-##### HYPERALIGNMENT 2 SUBJECTS #####
-#################################################################
+ref_subject = 0
+correct_transmat ="zscore"
+stride = 1
+radius = 3
 
-# apply RHA on task data
-os.makedirs(os.path.join(output_dir, "RHA"), exist_ok=True)
-RHA_results = searchlight_hyperalign(
-    task_data,
-    image_shape=task_data[0].shape, 
-    radius=2,
-    stride=3,
-    hyp_method="RHA",
-    iterations=3,
-    normalize_method="euclidean",
-    ref_subject=None, # common model
-    output_dir=os.path.join(output_dir, "RHA"),
-    correct_transmat="z-score",
-    save_mem=True
+#%%
+# HYPERALIGNMENT #
+##################
+
+# hyperalign task data using task-derived transmat
+searchlight_hyperalign(
+    task,
+    radius=radius,
+    stride=stride,
+    hyp_method="RHA",  
+    ref_subject=ref_subject,
+    output_dir=os.path.join(output_dir, "task_derived"),
+    correct_transmat=correct_transmat,
+    brain_mask=mni_5mm_template
 )
 
-# apply CHA on resting data
-os.makedirs(os.path.join(output_dir, "CHA"), exist_ok=True)
-CHA_results = searchlight_hyperalign(
-    resting_data,
-    image_shape=resting_data[0].shape, 
-    radius=2,
-    stride=3,
+
+# hyperalign task data using resting-derived transmat
+searchlight_hyperalign(
+    resting,
+    radius=radius,
+    stride=stride,
     hyp_method="CHA",
-    iterations=3,
-    normalize_method="euclidean",
-    ref_subject=None, # common model
-    output_dir=os.path.join(output_dir, "CHA"),
-    correct_transmat="z-score",
-    save_mem=True
+    ref_subject=ref_subject,
+    output_dir=os.path.join(output_dir, "resting_derived"),
+    correct_transmat=correct_transmat,
+    brain_mask=mni_5mm_template
 )
 
 #%%
+#################### CHECK RESULTS ####################
+#######################################################
+
+subj_list = [0, 1]
+ref_subject = 0
+
+resting_derived_transmat = []
+task_derived_transmat = []
+
+# Load transformation matrices
+for subj in subj_list:
+    # Load resting-derived transformation matrix
+    resting_transmat_path = os.path.join(output_dir, "resting_derived", f"transmat_subj{subj+1:02d}_CHA_refsubj{ref_subject+1:02d}.h5")
+    with h5py.File(resting_transmat_path, 'r') as f:
+        resting_derived_transmat.append(f['transmat'][()])
+
+    # Load task-derived transformation matrix
+    task_transmat_path = os.path.join(output_dir, "task_derived", f"transmat_subj{subj+1:02d}_RHA_refsubj{ref_subject+1:02d}.h5")
+    with h5py.File(task_transmat_path, 'r') as f:
+        task_derived_transmat.append(f['transmat'][()])
+
+# Load perf metrics:
+path = os.path.join(output_dir, "resting_derived", "performance_metrics_CHA.h5")
+resting_metrics = {}
+with h5py.File(path, 'r') as f:
+    for key in f.keys():
+        resting_metrics[key] = f[key][()]
+
+path = os.path.join(output_dir, "task_derived", "performance_metrics_RHA.h5")
+task_metrics = {}
+with h5py.File(path, 'r') as f:
+    for key in f.keys():
+        task_metrics[key] = f[key][()]
+
+#%%
+## local performance 
+
+plt.plot(resting_metrics['initial_local_disparity'][:1000])
+plt.plot(resting_metrics['final_local_disparity'][:1000])
+plt.show()
+
+plt.plot(resting_metrics['initial_local_feature_isc'])
+plt.plot(resting_metrics['final_local_feature_isc'])
+plt.show()
+
+plt.plot(resting_metrics['initial_local_tp_isc'])
+plt.plot(resting_metrics['final_local_tp_isc'])
+plt.show()
+
+plt.plot(task_metrics['initial_local_disparity'][:1000])
+plt.plot(task_metrics['final_local_disparity'][:1000])
+plt.show()
+
+plt.plot(task_metrics['initial_local_feature_isc'])
+plt.plot(task_metrics['final_local_feature_isc'])
+plt.show()
+
+plt.plot(task_metrics['initial_local_tp_isc'])
+plt.plot(task_metrics['final_local_tp_isc'])
+plt.show()
+
+
+#%%
+normalized_data_task, aligned_data_task, common_model_task = hyperalign_whole_brain(task,
+                                                                         task_derived_transmat, 
+                                                                         brain_mask=mni_5mm_template,
+                                                                         hyp_method = "RHA")
+
+normalized_data_rest, aligned_data_rest, common_model_rest = hyperalign_whole_brain(resting, 
+                                                                         resting_derived_transmat, 
+                                                                         brain_mask=mni_5mm_template,
+                                                                         hyp_method = "CHA")
+
+#%%
+# Task data correlation 
+
+corr_feature_task_bef = np.diagonal(np.corrcoef(normalized_data_task[0], 
+                                                normalized_data_task[1], 
+                                                rowvar=False), 
+                                   offset=normalized_data_task[0].shape[1])
+corr_feature_task_aft = np.diagonal(np.corrcoef(aligned_data_task[0], 
+                                                aligned_data_task[1], 
+                                                rowvar=False), 
+                                   offset=aligned_data_task[0].shape[1])
+
+corr_tp_task_bef = np.diagonal(np.corrcoef(normalized_data_task[0], 
+                                                normalized_data_task[1], 
+                                                rowvar=True), 
+                                   offset=normalized_data_task[0].shape[0])
+corr_tp_task_aft = np.diagonal(np.corrcoef(aligned_data_task[0], 
+                                                aligned_data_task[1], 
+                                                rowvar=True), 
+                                   offset=aligned_data_task[0].shape[0])
+
+plt.plot(corr_feature_task_aft, label = "Task After", color="orange")                                 
+plt.plot(corr_feature_task_bef, label = "Task Before", color="C0")
+
+plt.legend()
+plt.show()
+
+plt.plot(corr_tp_task_aft, label = "Task After", color="orange")
+plt.plot(corr_tp_task_bef, label = "Task Before", color="C0")
+plt.legend()
+plt.show()
+
+#%%
+# Resting data correlation
+corr_feature_rest_bef = np.diagonal(np.corrcoef(normalized_data_rest[0], 
+                                                normalized_data_rest[1], 
+                                                rowvar=False), 
+                                   offset=normalized_data_rest[0].shape[1])
+corr_feature_rest_aft = np.diagonal(np.corrcoef(aligned_data_rest[0], 
+                                                aligned_data_rest[1], 
+                                                rowvar=False), 
+                                   offset=aligned_data_rest[0].shape[1])
+
+corr_tp_rest_bef = np.diagonal(np.corrcoef(normalized_data_rest[0], 
+                                                normalized_data_rest[1], 
+                                                rowvar=True), 
+                                   offset=normalized_data_rest[0].shape[0])
+corr_tp_rest_aft = np.diagonal(np.corrcoef(aligned_data_rest[0], 
+                                                aligned_data_rest[1], 
+                                                rowvar=True), 
+                                   offset=aligned_data_rest[0].shape[0])
+
+plt.plot(corr_feature_rest_aft, label = "Rest After", color="orange")                                  
+plt.plot(corr_feature_rest_bef, label = "Rest Before")
+
+plt.legend()
+plt.show()
+
+plt.plot(corr_tp_rest_aft, label = "Rest After", color = "orange")
+plt.plot(corr_tp_rest_bef, label = "Rest Before")
+plt.legend()
+plt.show()
+
+print("Mean feature correlation between task data before alignment: ", np.mean(corr_feature_task_bef))
+print("Mean feature correlation between task data after alignment: ", np.mean(corr_feature_task_aft))
+print("Mean timepoint correlation between task data before alignment: ", np.mean(corr_tp_task_bef))
+print("Mean timepoint correlation between task data after alignment: ", np.mean(corr_tp_task_aft))
+
+print("Mean feature correlation between resting data before alignment: ", np.mean(corr_feature_rest_bef))
+print("Mean feature correlation between resting data after alignment: ", np.mean(corr_feature_rest_aft))
+print("Mean timepoint correlation between resting data before alignment: ", np.mean(corr_tp_rest_bef))
+print("Mean timepoint correlation between resting data after alignment: ", np.mean(corr_tp_rest_aft))
+
+#%%
+# Calculate Frobenius distance as disparity for task data
+disparity_task_bef = np.linalg.norm(np.array(normalized_data_task[0]) - np.array(normalized_data_task[1]))
+disparity_task_aft = np.linalg.norm(np.array(aligned_data_task[0]) - np.array(aligned_data_task[1]))
+
+# Calculate Frobenius distance as disparity for resting data
+disparity_rest_bef = np.linalg.norm(np.array(normalized_data_rest[0]) - np.array(normalized_data_rest[1]))
+disparity_rest_aft = np.linalg.norm(np.array(aligned_data_rest[0]) - np.array(aligned_data_rest[1]))
+
+# Print the disparities
+print("Frobenius distance for task data before: ", disparity_task_bef)
+print("Frobenius distance for task data after: ", disparity_task_aft)
+print("Frobenius distance for rest data before: ", disparity_rest_bef)
+print("Frobenius distance for rest data after: ", disparity_rest_aft)
+
+
+#%%
+### PLOT RESULT ###
+plot_aligned_signals_voxelwise(normalized_data_task, aligned_data_task, input_type="timexvoxel")
+
+
+fr = 250
+to = 300
+normalized_data_rest_test = [data[fr:to, fr:to] for data in normalized_data_rest]
+aligned_data_rest_test = [data[fr:to, fr:to] for data in aligned_data_rest]
+
+plot_aligned_signals_voxelwise(normalized_data_rest_test, aligned_data_rest_test, input_type="voxelxvoxel", n_voxels=5)
+
+# #%%
+
+# conn_matrices_normalized = [zscore(data, axis=0) for data in normalized_data_rest]
+# conn_matrices_normalized_aft = [zscore(data, axis=0) for data in aligned_data_rest]
+
+# #%%
+
+# test = 50
+# normalized_data_rest_test = [data[:test, :test] for data in conn_matrices_normalized]
+# aligned_data_rest_test = [data[:test, :test] for data in conn_matrices_normalized_aft]
+
+# plot_aligned_signals_voxelwise(normalized_data_rest_test, aligned_data_rest_test, input_type="voxelxvoxel", n_voxels=5)
+
+#%%
+
+#%%
+# COMPARISON BETWEEN TASK-DERIVED AND RESTING-DERIVED TRANSFORMATION MATRICES #
+###############################################################################
+
+# test subject 1 
+source_subj_num = 1 
+_, aligned_data_resting_derived, _ = hyperalign_whole_brain([task[source_subj_num]], [resting_derived_transmat[source_subj_num]], brain_mask=mni_5mm_template, hyp_method="RHA")
+aligned_data_task_derived = aligned_data_task[source_subj_num]
+
+ #%%
+# PLOT ALIGHNED SIGNALS AGAINST EACH OTHER #
+###############################################
+
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy.stats import pearsonr
+
+n_voxels_to_plot = 5
+n_total_voxels = task[source_subj_num].shape[1]
+
+# Calculate correlations for all voxels
+all_correlations = []
+for voxel_idx in range(n_total_voxels):
+    task_signal = aligned_data_task_derived[:, voxel_idx]
+    rest_signal = aligned_data_resting_derived[0][:, voxel_idx]
+    
+    corr, _ = pearsonr(task_signal, rest_signal)
+    all_correlations.append(corr)
+
+# Pick random voxels for plotting
+voxel_indices_to_plot = np.random.choice(n_total_voxels, n_voxels_to_plot, replace=False)
+
+# Create figure
+fig, axes = plt.subplots(n_voxels_to_plot, 1, figsize=(20, 6 * n_voxels_to_plot))
+time = np.arange(task[source_subj_num].shape[3])
+
+for i, voxel_idx in enumerate(voxel_indices_to_plot):
+    task_signal = aligned_data_task_derived[:, voxel_idx]
+    rest_signal = aligned_data_resting_derived[0][:, voxel_idx]
+    corr = all_correlations[voxel_idx]  # Already computed
+    
+    axes[i].plot(time, task_signal, label='Task-derived Aligned', alpha=0.7, color='blue')
+    axes[i].plot(time, rest_signal, label='Rest-derived Aligned', alpha=0.7, color='red')
+    
+    axes[i].set_xlabel('Time')
+    axes[i].set_ylabel('Signal')
+    axes[i].set_title(f'Voxel {voxel_idx} | Corr = {corr:.3f}')
+    axes[i].legend()
+
+plt.tight_layout()
+plt.show()
+
+# Mean correlation across all voxels
+mean_corr = np.mean(all_correlations)
+print(f"Mean correlation across ALL voxels: {mean_corr:.3f}")
+
+
+
+#%%
+# PLOT TRANSFORMATION MATRICES#
+#############################
+
+source_subj_num = 1
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5))
+
+# Determine the vmin and vmax for consistent color scaling
+vmin = min(np.min(task_derived_transmat[source_subj_num]), np.min(resting_derived_transmat[source_subj_num]))
+vmax = max(np.max(task_derived_transmat[source_subj_num]), np.max(resting_derived_transmat[source_subj_num]))
+
+# Plot task-derived transformation matrix
+im1 = ax1.imshow(task_derived_transmat[source_subj_num], cmap='autumn', vmin=vmin, vmax=vmax)
+ax1.set_title(f'Task-derived Transformation Matrix\nSubject {source_subj_num}')
+ax1.set_xlabel('Voxel')
+ax1.set_ylabel('Voxel')
+fig.colorbar(im1, ax=ax1)
+
+# Plot rest-derived transformation matrix  
+im2 = ax2.imshow(resting_derived_transmat[source_subj_num], cmap='autumn', vmin=vmin, vmax=vmax)
+ax2.set_title(f'Rest-derived Transformation Matrix\nSubject {source_subj_num}')
+ax2.set_xlabel('Voxel')
+ax2.set_ylabel('Voxel')
+fig.colorbar(im2, ax=ax2)
+
+plt.tight_layout()
+plt.show()
+
+#%%
+# Calculate the Frobenius distance as disparity between task_derived_transmat and resting_derived_transmat for each subject
+for subj in np.arange(2):
+    disparity = np.linalg.norm(task_derived_transmat[subj] - resting_derived_transmat[subj], 'fro')
+    print(f"Frobenius distance (disparity) for Subject {subj}: {disparity}")
+
+# Calculate correlation between task-derived and resting-derived transformation matrices for each subject
+for subj in np.arange(2):
+    correlation = np.corrcoef(task_derived_transmat[subj].flatten(), resting_derived_transmat[subj].flatten())[0, 1]
+    print(f"Correlation between task and resting transformation matrices for Subject {subj}: {correlation}")

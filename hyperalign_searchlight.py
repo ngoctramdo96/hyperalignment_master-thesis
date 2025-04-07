@@ -128,7 +128,8 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method, brain_mask,
         
         # get neighboring voxels
         local_image_coords = get_searchlight_indices(center, image_shape, radius)
-        local_image_coords = [coord for coord in local_image_coords if brain_mask[tuple(coord)] == 1]  # Keep only brain coordinates
+        # keep only brain coordinates
+        local_image_coords = [coord for coord in local_image_coords if brain_mask[tuple(coord)] == 1]  
         if not local_image_coords or len(local_image_coords) < 50:  # skip to the next center index
             continue  # Skip to the next center loop
             
@@ -159,15 +160,22 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method, brain_mask,
                     # count_matrices[subj][idx, jdx] += 1
 
         # store performance metrics
+        mask = ~np.eye(local_results['initial_disparity_mat'].shape[0], dtype=bool)
         initial_local_disparity.append(local_results['initial_disparity_mat'].mean())
         final_local_disparity.append(local_results['final_disparity_mat'].mean())
-        initial_local_feature_isc.append(local_results['initial_feature_isc'].mean())
-        final_local_feature_isc.append(local_results['final_feature_isc'].mean())
-        initial_local_tp_isc.append(local_results['initial_tp_isc'].mean())
-        final_local_tp_isc.append(local_results['final_tp_isc'].mean())
+
+        mask = ~np.eye(local_results['initial_feature_isc'].shape[0], dtype=bool)  # False on diagonal, True elsewhere
+        initial_local_feature_isc.append(local_results['initial_feature_isc'][mask].mean())
+        final_local_feature_isc.append(local_results['final_feature_isc'][mask].mean())
+
+        mask = ~np.eye(local_results['initial_tp_isc'].shape[0], dtype=bool)
+        initial_local_tp_isc.append(local_results['initial_tp_isc'][mask].mean())
+        final_local_tp_isc.append(local_results['final_tp_isc'][mask].mean())
         
         # print progress
-        print(f"Processed {(center_idx + 1)/total_centers*100:.2f}% searchlights")
+        progress = (center_idx + 1)/total_centers*100
+        if progress % 5 == 0:
+            print(f"Processed {progress:.2f}% searchlights")
     
     ### NORMALIZE TRANSFORMATION MATRICES ###
     if correct_transmat == "zscore":

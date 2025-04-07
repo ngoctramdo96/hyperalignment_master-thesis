@@ -20,7 +20,7 @@ from nilearn import datasets
 # DEFINE PATHS #
 ################
 
-base_path = "D:/nsd_tram/natural-scenes-dataset"
+base_path = "/media/tram/Elements"
 nsd_MNInorm_dir = os.path.join(base_path, "nsddata_timeseries_MNInormalized")
 nsd_numpy_dir = os.path.join(base_path, "nsddata_timeseries_numpy")
 
