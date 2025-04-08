@@ -194,3 +194,64 @@ new_indices = index_mapping[old_indices]
 
 print(old_indices)
 print(new_indices)
+
+
+#%%
+import numpy as np
+import pandas as pd
+from pingouin import partial_corr
+
+def create_conn_mat_partial_correlation(data_4D, brain_mask=None):
+    """
+    Calculate partial correlation matrix between every pair of voxels,
+    controlling for all other voxels.
+
+    Args:
+        data_4D (np.ndarray): 4D fMRI data (timepoints, x, y, z).
+        brain_mask (np.ndarray, optional): 3D brain mask. Defaults to None.
+
+    Returns:
+        np.ndarray: Partial correlation matrix (n_voxels, n_voxels).
+    """
+
+    # Reshape data: (timepoints x voxels)
+    data_matrix = data_4D.reshape(-1, data_4D.shape[3]).T.copy()
+    print(data_matrix.shape)
+
+    # Apply brain mask
+    if brain_mask is not None:
+        brain_mask = brain_mask.flatten().astype(bool)
+        data_matrix = data_matrix[:, brain_mask]
+
+    n_voxels = data_matrix.shape[1]
+    connectivity_matrix = np.eye(n_voxels)
+
+    df = pd.DataFrame(data_matrix)
+    print(df)
+
+    # Compute partial correlations pairwise
+    for i in range(n_voxels):
+        for j in range(i+1, n_voxels):
+            covar = list(df.columns.drop([i, j]))  # Control for all other voxels
+            r = partial_corr(data=df, x=i, y=j, covar=covar)['r'].values[0]
+            connectivity_matrix[i, j] = r
+            connectivity_matrix[j, i] = r  # Symmetry
+
+    return connectivity_matrix
+
+
+#%% Test Example
+n_timepoints = 10
+data_shape = (2, 2, 2)
+np.random.seed(42)
+synthetic_data_4D = np.random.rand(*data_shape, n_timepoints)
+
+brain_mask_3D = np.zeros(data_shape, dtype=bool)
+brain_mask_3D[0, 0, 0] = True
+brain_mask_3D[1, 1, 1] = True
+brain_mask_3D[0, 1, 0] = True
+
+print("--- Partial Correlation Matrix ---")
+conn_mat = create_conn_mat_partial_correlation(synthetic_data_4D, brain_mask=None)
+print("Shape:", conn_mat.shape)
+print(conn_mat)

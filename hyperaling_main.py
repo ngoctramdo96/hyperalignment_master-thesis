@@ -20,7 +20,7 @@ from nilearn import datasets
 base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset"
 nsd_numpy_dir = os.path.join(base_path, "nsddata_timeseries_numpy")
 
-output_dir = os.path.join(base_path, "output")
+output_dir = os.path.join(base_path, "output_radius2_partialcorr")
 os.makedirs(output_dir, exist_ok=True)
 os.makedirs(os.path.join(output_dir, "task_derived"), exist_ok=True)
 os.makedirs(os.path.join(output_dir, "resting_derived"), exist_ok=True)
@@ -58,7 +58,7 @@ mni_5mm_template = datasets.load_mni152_brain_mask(resolution=res).get_fdata()
 ref_subject = 0
 correct_transmat ="zscore"
 stride = 1
-radius = 3
+radius = 2
 
 #%%
 # HYPERALIGNMENT #
@@ -78,16 +78,16 @@ radius = 3
 
 
 # # hyperalign task data using resting-derived transmat
-# searchlight_hyperalign(
-#     resting,
-#     radius=radius,
-#     stride=stride,
-#     hyp_method="CHA",
-#     ref_subject=ref_subject,
-#     output_dir=os.path.join(output_dir, "resting_derived"),
-#     correct_transmat=correct_transmat,
-#     brain_mask=mni_5mm_template
-# )
+searchlight_hyperalign(
+    resting,
+    radius=radius,
+    stride=stride,
+    hyp_method="CHA",
+    ref_subject=ref_subject,
+    output_dir=os.path.join(output_dir, "resting_derived"),
+    correct_transmat=correct_transmat,
+    brain_mask=mni_5mm_template
+)
 
 #%%
 #################### CHECK RESULTS ####################

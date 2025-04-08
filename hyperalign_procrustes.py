@@ -1,6 +1,10 @@
 import numpy as np
 from scipy.linalg import orthogonal_procrustes
 from hyperalign_perfmetrics import *
+from pingouin import partial_corr
+import pandas as pd
+import numpy as np
+from sklearn.covariance import GraphicalLasso
 
 def create_data_matrix(data_4D, brain_mask=None):
     """
@@ -58,16 +62,60 @@ def create_conn_mat(data):
             
     return conn_mat
 
+def create_conn_mat_partial_correlation(data):
+    """
+    data (np.ndarray): Data matrix of shape (timepoints, voxels)
+    """
+    n_voxels = data.shape[1]
+    connectivity_matrix = np.eye(n_voxels)
+
+    df = pd.DataFrame(data)
+
+    # Compute partial correlations pairwise
+    for i in range(n_voxels):
+        for j in range(i+1, n_voxels):
+            covar = list(df.columns.drop([i, j]))  # Control for all other voxels
+            r = partial_corr(data=df, x=i, y=j, covar=covar)['r'].values[0]
+            connectivity_matrix[i, j] = r
+            connectivity_matrix[j, i] = r  # Symmetry
+
+    return connectivity_matrix
+
+
+# def create_conn_mat_partial_correlation(data, alpha=0.5):
+#     """
+#     Compute partial correlation-based connectivity matrix using Graphical Lasso.
+
+#     Parameters:
+#     data (np.ndarray): Time series data of shape (timepoints, voxels)
+#     alpha (float): Regularization parameter for Graphical Lasso (higher -> sparser)
+
+#     Returns:
+#     np.ndarray: Partial correlation matrix of shape (voxels, voxels)
+#     """
+#     model = GraphicalLasso(alpha=alpha)
+#     model.fit(data)
+
+#     precision = model.precision_  # Inverse covariance (precision matrix)
+
+#     # Convert precision matrix to partial correlation matrix
+#     D = np.sqrt(np.diag(precision))
+#     partial_corr = -precision / np.outer(D, D)
+#     np.fill_diagonal(partial_corr, 1.0)
+
+#     return partial_corr
+
+
 def cal_procrustes_transmat(data, reference):
     """
     Compute the orthogonal Procrustes transformation
     """
     U, _, Vt = np.linalg.svd(data.T @ reference)
 
-    # Ensure a proper rotation (det(R) = +1)
-    det = np.linalg.det(U @ Vt)
-    if det < 0:
-        U[:, -1] *= -1  # Flip the sign of the last column of U
+    # # Ensure a proper rotation (det(R) = +1)
+    # det = np.linalg.det(U @ Vt)
+    # if det < 0:
+    #     U[:, -1] *= -1  # Flip the sign of the last column of U
     
     return U @ Vt
 
@@ -109,7 +157,8 @@ def procrustes_hyperalign(data_list,  hyp_method = "RHA", ref_subject=None):
     
     # CREATE CONNECTIVITY MATRICES IF CHA IS USED
     if hyp_method == "CHA":
-        normalized_data_list = [create_conn_mat(data) for data in normalized_data_list]
+        # normalized_data_list = [create_conn_mat(data) for data in normalized_data_list]
+        normalized_data_list = [create_conn_mat_partial_correlation(data) for data in normalized_data_list]
         normalized_data_list = [zscore(data) for data in normalized_data_list]
     
     # HYPERALIGNMENT TO COMMON MODEL
