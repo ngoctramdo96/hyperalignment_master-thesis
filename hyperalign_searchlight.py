@@ -172,7 +172,7 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method, brain_mask,
                          ref_subject=ref_subject)
     
     # Get number of available CPU cores
-    num_cores = mp.cpu_count()
+    num_cores = mp.cpu_count() - 2
     print(f"Using {num_cores} CPU cores for parallel processing")
     
     # Create a pool of workers
