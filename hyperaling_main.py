@@ -57,8 +57,8 @@ mni_5mm_template = datasets.load_mni152_brain_mask(resolution=res).get_fdata()
 #%%
 ref_subject = 0
 correct_transmat ="zscore"
-stride = 500
-radius = 2
+stride = 1
+radius = 3
 
 #%%
 # HYPERALIGNMENT #
@@ -76,8 +76,28 @@ searchlight_hyperalign(
     brain_mask=mni_5mm_template
 )
 
+searchlight_hyperalign(
+    task,
+    radius=radius,
+    stride=stride,
+    hyp_method="CHA",  
+    ref_subject=ref_subject,
+    output_dir=os.path.join(output_dir, "task_derived"),
+    correct_transmat=correct_transmat,
+    brain_mask=mni_5mm_template
+)
 
-# hyperalign task data using resting-derived transmat
+searchlight_hyperalign(
+    resting,
+    radius=radius,
+    stride=stride,
+    hyp_method="RHA",
+    ref_subject=ref_subject,
+    output_dir=os.path.join(output_dir, "resting_derived"),
+    correct_transmat=correct_transmat,
+    brain_mask=mni_5mm_template
+)
+
 searchlight_hyperalign(
     resting,
     radius=radius,
