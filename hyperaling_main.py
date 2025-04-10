@@ -20,7 +20,7 @@ from nilearn import datasets
 base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset"
 nsd_numpy_dir = os.path.join(base_path, "nsddata_timeseries_numpy")
 
-output_dir = os.path.join(base_path, "output_radius2_partialcorr")
+output_dir = os.path.join(base_path, "output")
 os.makedirs(output_dir, exist_ok=True)
 os.makedirs(os.path.join(output_dir, "task_derived"), exist_ok=True)
 os.makedirs(os.path.join(output_dir, "resting_derived"), exist_ok=True)
@@ -57,27 +57,27 @@ mni_5mm_template = datasets.load_mni152_brain_mask(resolution=res).get_fdata()
 #%%
 ref_subject = 0
 correct_transmat ="zscore"
-stride = 1
+stride = 500
 radius = 2
 
 #%%
 # HYPERALIGNMENT #
 ##################
 
-# # hyperalign task data using task-derived transmat
-# searchlight_hyperalign(
-#     task,
-#     radius=radius,
-#     stride=stride,
-#     hyp_method="RHA",  
-#     ref_subject=ref_subject,
-#     output_dir=os.path.join(output_dir, "task_derived"),
-#     correct_transmat=correct_transmat,
-#     brain_mask=mni_5mm_template
-# )
+# hyperalign task data using task-derived transmat
+searchlight_hyperalign(
+    task,
+    radius=radius,
+    stride=stride,
+    hyp_method="RHA",  
+    ref_subject=ref_subject,
+    output_dir=os.path.join(output_dir, "task_derived"),
+    correct_transmat=correct_transmat,
+    brain_mask=mni_5mm_template
+)
 
 
-# # hyperalign task data using resting-derived transmat
+# hyperalign task data using resting-derived transmat
 searchlight_hyperalign(
     resting,
     radius=radius,
@@ -254,7 +254,7 @@ print("Frobenius distance for rest data after: ", disparity_rest_aft)
 
 #%%
 ### PLOT RESULT ###
-plot_aligned_signals_timewise(normalized_data_task, aligned_data_task, input_type="timexvoxel")
+# plot_aligned_signals_timewise(normalized_data_task, aligned_data_task, input_type="timexvoxel")
 
 
 fr = 250
@@ -262,7 +262,7 @@ to = 300
 normalized_data_rest_test = [data[fr:to, fr:to] for data in normalized_data_rest]
 aligned_data_rest_test = [data[fr:to, fr:to] for data in aligned_data_rest]
 
-plot_aligned_signals_timewise(normalized_data_rest_test, aligned_data_rest_test, input_type="voxelxvoxel", n_voxels=5)
+plot_aligned_signals_timewise(normalized_data_rest_test, aligned_data_rest_test, input_type="voxelxvoxel")
 
 # #%%
 
@@ -285,8 +285,11 @@ plot_aligned_signals_timewise(normalized_data_rest_test, aligned_data_rest_test,
 
 # test subject 1 
 source_subj_num = 1 
+# _, aligned_data_resting_derived, _ = hyperalign_whole_brain([task[source_subj_num]], [resting_derived_transmat[source_subj_num]], brain_mask=mni_5mm_template, hyp_method="CHA")
 _, aligned_data_resting_derived, _ = hyperalign_whole_brain([task[source_subj_num]], [resting_derived_transmat[source_subj_num]], brain_mask=mni_5mm_template, hyp_method="RHA")
+
 aligned_data_task_derived = aligned_data_task[source_subj_num]
+# aligned_data_task_derived = create_conn_mat(aligned_data_task_derived)
 
  #%%
 # PLOT ALIGHNED SIGNALS AGAINST EACH OTHER #
@@ -303,8 +306,6 @@ n_total_voxels = task_derived_transmat[0].shape[0]
 
 all_correlations = []
 
-# Assuming n_total_voxels, aligned_data_task_derived,
-# and aligned_data_resting_derived are already defined
 
 for voxel_idx in range(n_total_voxels):
     task_signal = aligned_data_task_derived[:, voxel_idx]

@@ -297,7 +297,7 @@ def plot_aligned_signals_timewise(signal_list_before, signal_list_after,
                 elif input_type == "voxelxvoxel":
                     axes[i,0].set_xlabel('Voxel')
                     axes[i,0].set_ylabel('Correlation')
-                    axes[i,0].set_ylim(-1, 1)
+                    # axes[i,0].set_ylim(-1, 1)
                     
             except IndexError as e:
                 print(f"Error plotting subject {j} data: {e}")
@@ -319,7 +319,7 @@ def plot_aligned_signals_timewise(signal_list_before, signal_list_after,
                 elif input_type == "voxelxvoxel":
                     axes[i,1].set_xlabel('Voxel')
                     axes[i,1].set_ylabel('Correlation')
-                    axes[i,1].set_ylim(-1, 1)
+                    # axes[i,1].set_ylim(-1, 1)
                     
             except IndexError as e:
                 print(f"Error plotting aligned subject {j} data: {e}")

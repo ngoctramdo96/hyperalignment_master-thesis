@@ -5,8 +5,6 @@ from hyperalign_image_reconstruction import voxel_tracking
 from math import prod
 import h5py
 import os
-import multiprocessing as mp
-from functools import partial
     
 def get_searchlight_indices(center, image_shape, radius=1):
     """
@@ -77,44 +75,6 @@ def map_indices(old_indices, index_mapping):
 # print("Old Indices:", old_indices)
 # print("Mapped New Indices:", new_indices)
 
-def process_searchlight_center(center, data_list, image_shape, radius, brain_mask, hyp_method, ref_subject):
-    """Process a single searchlight center and return results."""
-    # get neighboring voxels
-    local_image_coords = get_searchlight_indices(center, image_shape, radius)
-    # keep only brain coordinates
-    local_image_coords = [coord for coord in local_image_coords if brain_mask[tuple(coord)] == 1]  
-    if not local_image_coords or len(local_image_coords) < 50:  # skip if not enough voxels
-        return None
-            
-    # extract local data
-    local_image_data = []
-    coords = np.array(local_image_coords).T  # Convert to array and transpose
-    for subj_data in data_list:
-        subj_local_image = subj_data[coords[0], coords[1], coords[2], :].T
-        local_image_data.append(subj_local_image)
-
-    # perform local hyperalignment
-    local_results = procrustes_hyperalign(
-        local_image_data,
-        hyp_method=hyp_method,
-        ref_subject=ref_subject
-    )
-    
-    # get indices for transformation matrices
-    transmat_indices = [voxel_tracking(tuple(coord), image_shape, "coord_to_index") 
-                                for coord in local_image_coords] #before masking 
-    index_mapping = create_index_mapping(brain_mask)  # Map before and after masking
-    transmat_indices = map_indices(transmat_indices, index_mapping)  # Apply mapping
-    
-    # Prepare results
-    result = {
-        'transmat_indices': transmat_indices,
-        'local_results': local_results,
-        'center': center
-    }
-    
-    return result
-
 def searchlight_hyperalign(data_list, radius, stride, hyp_method, brain_mask, 
                            ref_subject=None, correct_transmat="zscore", output_dir=None):
     """
@@ -143,6 +103,7 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method, brain_mask,
         
     ### SET UP TRANSFORMATION MATRICES STORAGE ###
     transformation_matrices = [np.eye(n_voxels) for _ in range(n_subjects)]
+    # count_matrices = [np.zeros((n_voxels, n_voxels)) for _ in range(n_subjects)]
     
     ### SET UP PERFORMANCE METRICS STORAGE ###
     initial_local_disparity = []
@@ -161,51 +122,59 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method, brain_mask,
     centers = np.column_stack((x.ravel(), y.ravel(), z.ravel()))[::stride]
     total_centers = len(centers)
     print("Number of centers: ", total_centers)
-    
-    # Create a partial function with fixed arguments
-    process_func = partial(process_searchlight_center,
-                         data_list=data_list,
-                         image_shape=image_shape,
-                         radius=radius,
-                         brain_mask=brain_mask,
-                         hyp_method=hyp_method,
-                         ref_subject=ref_subject)
-    
-    # Get number of available CPU cores
-    num_cores = mp.cpu_count() - 2
-    print(f"Using {num_cores} CPU cores for parallel processing")
-    
-    # Create a pool of workers
-    with mp.Pool(processes=num_cores) as pool:
-        # Process centers in parallel
-        results = list(pool.imap(process_func, centers))
-    
-    # Process results
-    for result in results:
-        if result is None:
-            continue
             
-        transmat_indices = result['transmat_indices']
-        local_results = result['local_results']
+    # hyperalign each searchlight
+    for center_idx, center in enumerate(centers):
         
-        # Update transformation matrices
+        # get neighboring voxels
+        local_image_coords = get_searchlight_indices(center, image_shape, radius)
+        # keep only brain coordinates
+        local_image_coords = [coord for coord in local_image_coords if brain_mask[tuple(coord)] == 1]  
+        if not local_image_coords or len(local_image_coords) < 50:  # skip to the next center index
+            continue  # Skip to the next center loop
+            
+        # extract local data
+        local_image_data = []
+        coords = np.array(local_image_coords).T  # Convert to array and transpose
+        for subj_data in data_list:
+            subj_local_image = subj_data[coords[0], coords[1], coords[2], :].T
+            local_image_data.append(subj_local_image)
+
+        # perform local hyperalignment
+        local_results = procrustes_hyperalign(
+            local_image_data,
+            hyp_method=hyp_method,
+            ref_subject=ref_subject
+        )
+        
+        # update the whole brain transformation matrices by adding the local transformation matrices at the corresponding voxel locations
+        transmat_indices = [voxel_tracking(tuple(coord), image_shape, "coord_to_index") 
+                                    for coord in local_image_coords] #before masking 
+        index_mapping = create_index_mapping(brain_mask)  # Map before and after masking
+        transmat_indices = map_indices(transmat_indices, index_mapping)  # Apply mapping
+            
         for subj in range(n_subjects):
             for i, idx in enumerate(transmat_indices):
                 for j, jdx in enumerate(transmat_indices):
                     transformation_matrices[subj][idx, jdx] += local_results['transformation_matrices'][subj][i, j]
+                    # count_matrices[subj][idx, jdx] += 1
 
-        # Store performance metrics
+        # store performance metrics
         mask = ~np.eye(local_results['initial_disparity_mat'].shape[0], dtype=bool)
         initial_local_disparity.append(local_results['initial_disparity_mat'].mean())
         final_local_disparity.append(local_results['final_disparity_mat'].mean())
 
-        mask = ~np.eye(local_results['initial_feature_isc'].shape[0], dtype=bool)
+        mask = ~np.eye(local_results['initial_feature_isc'].shape[0], dtype=bool)  # False on diagonal, True elsewhere
         initial_local_feature_isc.append(local_results['initial_feature_isc'][mask].mean())
         final_local_feature_isc.append(local_results['final_feature_isc'][mask].mean())
 
         mask = ~np.eye(local_results['initial_tp_isc'].shape[0], dtype=bool)
         initial_local_tp_isc.append(local_results['initial_tp_isc'][mask].mean())
         final_local_tp_isc.append(local_results['final_tp_isc'][mask].mean())
+        
+        # print progress
+        if center_idx % 100 == 0:
+            print(f"Processed {(center_idx + 1)/total_centers*100:.2f}% searchlights")
     
     ### NORMALIZE TRANSFORMATION MATRICES ###
     if correct_transmat == "zscore":
@@ -215,6 +184,7 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method, brain_mask,
     ### SAVE PERFORMANCE METRICS ###
     metrics_file_path = os.path.join(output_dir, f'performance_metrics_{hyp_method}.h5')
     with h5py.File(metrics_file_path, 'w') as f:
+        # Create a dataset to save all performance metrics for all subjects
         f.create_dataset('initial_local_disparity', data=initial_local_disparity)
         f.create_dataset('final_local_disparity', data=final_local_disparity)
         f.create_dataset('initial_local_feature_isc', data=initial_local_feature_isc)
