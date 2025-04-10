@@ -159,7 +159,6 @@ def procrustes_hyperalign(data_list,  hyp_method = "RHA", ref_subject=None):
     if hyp_method == "CHA":
         # normalized_data_list = [create_conn_mat(data) for data in normalized_data_list]
         normalized_data_list = [create_conn_mat_partial_correlation(data) for data in normalized_data_list]
-        normalized_data_list = [zscore(data) for data in normalized_data_list]
     
     # HYPERALIGNMENT TO COMMON MODEL
     if ref_subject is None:
