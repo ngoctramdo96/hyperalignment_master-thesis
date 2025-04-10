@@ -161,8 +161,8 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method, brain_mask,
 
         # store performance metrics
         mask = ~np.eye(local_results['initial_disparity_mat'].shape[0], dtype=bool)
-        initial_local_disparity.append(local_results['initial_disparity_mat'].mean())
-        final_local_disparity.append(local_results['final_disparity_mat'].mean())
+        initial_local_disparity.append(local_results['initial_disparity_mat'][mask].mean())
+        final_local_disparity.append(local_results['final_disparity_mat'][mask].mean())
 
         mask = ~np.eye(local_results['initial_feature_isc'].shape[0], dtype=bool)  # False on diagonal, True elsewhere
         initial_local_feature_isc.append(local_results['initial_feature_isc'][mask].mean())
@@ -212,15 +212,13 @@ def hyperalign_whole_brain(data_list, transmat_list, brain_mask, hyp_method="RHA
         
         if hyp_method == "CHA":
             normalized = create_conn_mat(normalized)
-            normalized = zscore(normalized)
             
         normalized_data.append(normalized)
         
         aligned = normalized @ transmat_list[i]
-        aligned = zscore(aligned, axis=0)
         aligned_data.append(aligned)
     
-    if searchlight:  
+    if searchlight:
         common_model = np.mean(aligned_data, axis=0)
     else:
         common_model = "Please turn to the result of hyperalignment proscrustes for the common model."
