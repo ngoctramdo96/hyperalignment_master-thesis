@@ -20,7 +20,7 @@ from nilearn import datasets
 base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset"
 nsd_numpy_dir = os.path.join(base_path, "nsddata_timeseries_numpy")
 
-output_dir = os.path.join(base_path, "output")
+output_dir = os.path.join(base_path, "output_RHA_task_crossval")
 os.makedirs(output_dir, exist_ok=True)
 os.makedirs(os.path.join(output_dir, "task_derived"), exist_ok=True)
 os.makedirs(os.path.join(output_dir, "resting_derived"), exist_ok=True)
@@ -65,49 +65,130 @@ radius = 3
 ##################
 
 # hyperalign task data using task-derived transmat
+# searchlight_hyperalign(
+#     task,
+#     radius=radius,
+#     stride=stride,
+#     hyp_method="RHA",  
+#     ref_subject=ref_subject,
+#     output_dir=os.path.join(output_dir, "task_derived"),
+#     correct_transmat=correct_transmat,
+#     brain_mask=mni_5mm_template
+# )
+
+# searchlight_hyperalign(
+#     task,
+#     radius=radius,
+#     stride=stride,
+#     hyp_method="CHA",  
+#     ref_subject=ref_subject,
+#     output_dir=os.path.join(output_dir, "task_derived"),
+#     correct_transmat=correct_transmat,
+#     brain_mask=mni_5mm_template
+# )
+
+# searchlight_hyperalign(
+#     resting,
+#     radius=radius,
+#     stride=stride,
+#     hyp_method="CHA",
+#     ref_subject=ref_subject,
+#     output_dir=os.path.join(output_dir, "resting_derived"),
+#     correct_transmat=correct_transmat,
+#     brain_mask=mni_5mm_template
+# )
+
+# searchlight_hyperalign(
+#     resting,
+#     radius=radius,
+#     stride=stride,
+#     hyp_method="RHA",
+#     ref_subject=ref_subject,
+#     output_dir=os.path.join(output_dir, "resting_derived"),
+#     correct_transmat=correct_transmat,
+#     brain_mask=mni_5mm_template
+# )
+
+# #%%
+# TEST CROSS VALIDATION FOR RESTING STATE DATA 
+data_type = "resting"
+hyp_method = "RHA"
+
+if data_type == "resting":
+    train = [data[:, :, :, :150] for data in resting]
+    test = [data[:, :, :, 150:] for data in resting]
+else:
+    train = [data[:, :, :, :150] for data in task]
+    test = [data[:, :, :, 150:] for data in task]
+
+
 searchlight_hyperalign(
-    task,
+    train,
     radius=radius,
     stride=stride,
-    hyp_method="RHA",  
+    hyp_method=hyp_method,
     ref_subject=ref_subject,
-    output_dir=os.path.join(output_dir, "task_derived"),
+    output_dir=os.path.join(output_dir, f"{data_type}_derived"),
     correct_transmat=correct_transmat,
     brain_mask=mni_5mm_template
 )
 
-searchlight_hyperalign(
-    task,
-    radius=radius,
-    stride=stride,
-    hyp_method="CHA",  
-    ref_subject=ref_subject,
-    output_dir=os.path.join(output_dir, "task_derived"),
-    correct_transmat=correct_transmat,
-    brain_mask=mni_5mm_template
-)
+#%%
+# TEST CROSS VALIDATION
 
-searchlight_hyperalign(
-    resting,
-    radius=radius,
-    stride=stride,
-    hyp_method="RHA",
-    ref_subject=ref_subject,
-    output_dir=os.path.join(output_dir, "resting_derived"),
-    correct_transmat=correct_transmat,
-    brain_mask=mni_5mm_template
-)
+#import results
+subj_list = [0, 1]
+ref_subject = 0
 
-searchlight_hyperalign(
-    resting,
-    radius=radius,
-    stride=stride,
-    hyp_method="CHA",
-    ref_subject=ref_subject,
-    output_dir=os.path.join(output_dir, "resting_derived"),
-    correct_transmat=correct_transmat,
-    brain_mask=mni_5mm_template
-)
+transmat = []
+for subj in subj_list:
+    # Load transformation matrix
+    path = os.path.join(output_dir, f"{data_type}_derived", f"transmat_subj{subj+1:02d}_{hyp_method}_refsubj{ref_subject+1:02d}.h5")
+    with h5py.File(path, 'r') as f:
+        transmat.append(f['transmat'][()])
+
+#check results within train data
+train_data = [create_data_matrix(img, brain_mask=mni_5mm_template) for img in train]
+train_data = [zscore(train) for train in train_data]
+isc_feat_bef = cal_isc(train_data, isc_type="feature")[0, 1]
+isc_tp_bef = cal_isc(train_data, isc_type="timepoint")[0, 1]
+
+print("Feature ISC before:", isc_feat_bef)
+print("Timepoint ISC before:", isc_tp_bef)
+
+
+aligned_train_data = [train_data[i] @ transmat[i] for i in subj_list]
+aligned_train_data = [zscore(data) for data in aligned_train_data]
+
+isc_feat_aft = cal_isc(aligned_train_data, isc_type="feature")[0, 1]
+isc_tp_aft = cal_isc(aligned_train_data, isc_type="timepoint")[0, 1]
+
+print("Feature ISC after:", isc_feat_aft)
+print("Timepoint ISC after:", isc_tp_aft)
+
+#check result with test data 
+test_data = [create_data_matrix(img, brain_mask=mni_5mm_template) for img in test]
+test_data = [zscore(test) for test in test_data]
+isc_feat_bef = cal_isc(test_data, isc_type="feature")[0, 1]
+isc_tp_bef = cal_isc(test_data, isc_type="timepoint")[0, 1]
+
+print("Feature ISC before:", isc_feat_bef)
+print("Timepoint ISC before:", isc_tp_bef)
+
+aligned_test_data = [test_data[i] @ transmat[i] for i in subj_list]
+aligned_test_data = [zscore(data) for data  in aligned_test_data]
+isc_feat_aft = cal_isc(aligned_test_data, isc_type="feature")[0, 1]
+isc_tp_aft = cal_isc(aligned_test_data, isc_type="timepoint")[0, 1]
+
+print("Feature ISC after:", isc_feat_aft)
+print("Timepoint ISC after:", isc_tp_aft)
+
+#%%
+# TEST CROSS VALIDATION FOR RESTING STATE DATA - RHA - PLOT
+
+plot_aligned_signals_voxelwise(train_data, aligned_train_data)
+plot_aligned_signals_voxelwise(test_data, aligned_test_data)
+
 
 #%%
 #################### CHECK RESULTS ####################
