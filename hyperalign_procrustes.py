@@ -1,5 +1,4 @@
 import numpy as np
-from scipy.linalg import orthogonal_procrustes
 from hyperalign_perfmetrics import *
 from pingouin import partial_corr
 import pandas as pd
@@ -106,18 +105,86 @@ def create_conn_mat_partial_correlation(data):
 #     return partial_corr
 
 
-def cal_procrustes_transmat(data, reference):
-    """
-    Compute the orthogonal Procrustes transformation
-    """
-    U, _, Vt = np.linalg.svd(data.T @ reference)
+# def cal_procrustes_transmat(data, reference):
+#     """
+#     Compute the orthogonal Procrustes transformation
+#     """
+#     U, _, Vt = np.linalg.svd(data.T @ reference)
+#     return U @ Vt
 
-    # # Ensure a proper rotation (det(R) = +1)
-    # det = np.linalg.det(U @ Vt)
-    # if det < 0:
-    #     U[:, -1] *= -1  # Flip the sign of the last column of U
-    
-    return U @ Vt
+
+def cal_procrustes_transmat_truncated(data, reference, var_thresh=0.8, cond_thresh=1e5):
+    """
+    Compute the orthogonal Procrustes transformation with SVD truncation
+    to retain a target proportion of variance if the matrix is ill-conditioned.
+
+    Parameters:
+    - data:       np.ndarray, shape (voxels, features)
+    - reference:  np.ndarray, shape (voxels, features)
+    - var_thresh: float, desired variance proportion to retain (e.g., 0.8 for 80%)
+    - cond_thresh: float, threshold for ill-conditioning
+
+    Returns:
+    - R:          np.ndarray, transformation matrix (voxels x voxels)
+    """
+    product = data.T @ reference
+    U, S, Vt = np.linalg.svd(product)
+    condition_number = S[0] / (S[-1] + 1e-12)  # Avoid divide by zero
+
+    if condition_number > cond_thresh:
+        # print(f"Ill-conditioned matrix detected (cond={condition_number:.2e}), applying variance-based SVD truncation.")
+        
+        # Calculate cumulative explained variance
+        variance_ratios = S**2 / np.sum(S**2)
+        cumulative_variance = np.cumsum(variance_ratios)
+
+        # Find minimum number of components to reach desired variance
+        k = np.searchsorted(cumulative_variance, var_thresh) + 1
+        # print(f"Keeping top {k} components to retain at least {var_thresh*100:.0f}% variance.")
+
+        # Truncate
+        U_k = U[:, :k]
+        S_k = S[:k]
+        Vt_k = Vt[:k, :]
+        R = U_k @ np.diag(S_k) @ Vt_k
+    else:
+        R = U @ Vt  # Classic orthogonal Procrustes
+
+    return R
+
+
+
+def cal_procrustes_transmat(data, reference, threshold=1e-2, cond_thresh=1e-5):
+    """
+    Compute the orthogonal Procrustes transformation with optional 
+    regularization if the matrix is ill-conditioned.
+
+    Parameters:
+    - data:       np.ndarray, shape (voxels, features)
+    - reference:  np.ndarray, shape (voxels, features)
+    - threshold:  float, minimum allowed singular value (for clipping)
+    - cond_thresh: float, threshold above which we consider the matrix ill-conditioned
+
+    Returns:
+    - R:          np.ndarray, transformation matrix (voxels x voxels)
+    """
+    product = data.T @ reference
+    U, S, Vt = np.linalg.svd(product)
+
+    # regularization with clipping seem to make it worst
+    # condition_number = S[0] / (S[-1] + 1e-12)  # Avoid divide by zero
+
+    # if condition_number > cond_thresh:
+    #     print(f"Ill-conditioned matrix detected (cond={condition_number:.2e}), applying singular value clipping.")
+    #     S = np.clip(S, threshold, None)
+    #     R = U @ np.diag(S) @ Vt
+    # else:
+    #     R = U @ Vt  # Classic orthogonal Procrustes
+
+    R = U @ Vt
+
+    return R
+
 
 def procrustes_hyperalign(data_list,  hyp_method = "RHA", ref_subject=None):
     """
@@ -159,6 +226,7 @@ def procrustes_hyperalign(data_list,  hyp_method = "RHA", ref_subject=None):
     if hyp_method == "CHA":
         normalized_data_list = [create_conn_mat(data) for data in normalized_data_list]
         # normalized_data_list = [create_conn_mat_partial_correlation(data) for data in normalized_data_list]
+
     
     # HYPERALIGNMENT TO COMMON MODEL
     if ref_subject is None:
@@ -167,7 +235,7 @@ def procrustes_hyperalign(data_list,  hyp_method = "RHA", ref_subject=None):
         aligned_data_list = [normalized_data_list[0]] 
         for data in normalized_data_list[1:]:
             reference = np.mean(aligned_data_list, axis=0)
-            R, _ = orthogonal_procrustes(data, reference)
+            R, _ = cal_procrustes_transmat_truncated(data, reference)
             aligned_data_list.append(data @ R)
             
         # SUBSEQUENT ITERATIONS: Refine alignment by aligning each subject to the mean of all previously aligned data
@@ -176,7 +244,7 @@ def procrustes_hyperalign(data_list,  hyp_method = "RHA", ref_subject=None):
             reference = np.mean(aligned_data_list, axis=0)
             aligned_data_list = []
             for data in normalized_data_list:
-                R, _ = orthogonal_procrustes(data, reference)
+                R, _ = cal_procrustes_transmat_truncated(data, reference)
                 aligned_data_list.append(data @ R)
                 
                 #Store transformation matrix if last iteration
@@ -193,8 +261,7 @@ def procrustes_hyperalign(data_list,  hyp_method = "RHA", ref_subject=None):
         transformation_matrices = []
         
         for i, data in enumerate(normalized_data_list):
-            # R, _ = orthogonal_procrustes(data, reference)
-            R = cal_procrustes_transmat(data, reference)
+            R = cal_procrustes_transmat_truncated(data, reference)
             aligned_data_list.append(data @ R)
             transformation_matrices.append(R)
         

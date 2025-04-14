@@ -255,3 +255,53 @@ print("--- Partial Correlation Matrix ---")
 conn_mat = create_conn_mat_partial_correlation(synthetic_data_4D, brain_mask=None)
 print("Shape:", conn_mat.shape)
 print(conn_mat)
+
+
+#%%
+import numpy as np
+
+# Example matrix
+X = np.random.rand(5, 3)
+
+# SVD of X
+U, S, Vt = np.linalg.svd(X)
+
+# Let's print the original singular values
+print("Original singular values:", S)
+
+# Clipping the singular values (only those < 1e-5 will be clipped)
+S_clipped = np.clip(S, 1e-5, None)
+
+# Print the clipped singular values
+print("Clipped singular values:", S_clipped)
+
+# Reconstructing the diagonal matrix with clipped singular values
+Sigma_clipped = np.diag(S_clipped)
+
+# The clipped Sigma matrix now has diagonal elements clipped if they were too small
+print("Clipped Sigma (diagonal only):\n", Sigma_clipped)
+
+
+#%%
+import numpy as np
+
+# Example matrix A (20x10)
+A = np.random.rand(5, 3)
+
+# Perform SVD on A
+U, S, Vt = np.linalg.svd(A)
+
+# Choose the number of components to keep (e.g., k=1)
+k = 2
+
+# Truncate the SVD components
+U_k = U[:, :k]        # First k columns of U (20x1)
+S_k = np.diag(S[:k])   # First k singular values (1x1)
+Vt_k = Vt[:k, :]      # First k rows of Vt (1x10)
+
+# Reconstruct the matrix A_k (rank-k approximation)
+A_k_reconstructed = np.dot(U_k, np.dot(S_k, Vt_k))
+
+print("Original matrix shape:", A.shape)
+print("Reconstructed matrix shape:", A_k_reconstructed.shape)
+
