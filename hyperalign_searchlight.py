@@ -36,7 +36,7 @@ def get_searchlight_indices(center, image_shape, radius=1):
     # Create mask for points within bounds
     within_bounds = np.all((all_points >= min_coords) & (all_points <= max_coords), axis=1)
     all_points = all_points[within_bounds]
-    
+
     return all_points.astype(int)
 
 def create_index_mapping(mask):
@@ -132,6 +132,13 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method, brain_mask,
         local_image_coords = [coord for coord in local_image_coords if brain_mask[tuple(coord)] == 1]  
         if not local_image_coords or len(local_image_coords) < 50:  # skip to the next center index
             continue  # Skip to the next center loop
+
+        # skip if center was removed by masking - TESTING SL one vector 
+        # Find center voxel index in the local searchlight
+        sl_center = next((i for i, coord in enumerate(local_image_coords) if np.array_equal(coord, center)), None)
+        # Skip if center was masked out
+        if sl_center is None:
+            continue
             
         # extract local data
         local_image_data = []
@@ -144,7 +151,8 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method, brain_mask,
         local_results = procrustes_hyperalign(
             local_image_data,
             hyp_method=hyp_method,
-            ref_subject=ref_subject
+            ref_subject=ref_subject,
+            sl_center=sl_center # TESTING SL one vector 
         )
         
         # update the whole brain transformation matrices by adding the local transformation matrices at the corresponding voxel locations
@@ -152,12 +160,15 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method, brain_mask,
                                     for coord in local_image_coords] #before masking 
         index_mapping = create_index_mapping(brain_mask)  # Map before and after masking
         transmat_indices = map_indices(transmat_indices, index_mapping)  # Apply mapping
-            
+        
+        # test for sl 1D
         for subj in range(n_subjects):
             for i, idx in enumerate(transmat_indices):
                 for j, jdx in enumerate(transmat_indices):
                     transformation_matrices[subj][idx, jdx] += local_results['transformation_matrices'][subj][i, j]
                     # count_matrices[subj][idx, jdx] += 1
+
+
 
         # store performance metrics
         mask = ~np.eye(local_results['initial_disparity_mat'].shape[0], dtype=bool)

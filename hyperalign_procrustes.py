@@ -160,14 +160,18 @@ def cal_procrustes_transmat(data, reference, threshold=1e-2, cond_thresh=1e-5):
     regularization if the matrix is ill-conditioned.
 
     Parameters:
-    - data:       np.ndarray, shape (voxels, features)
-    - reference:  np.ndarray, shape (voxels, features)
+    - data
+    - reference
     - threshold:  float, minimum allowed singular value (for clipping)
     - cond_thresh: float, threshold above which we consider the matrix ill-conditioned
 
     Returns:
     - R:          np.ndarray, transformation matrix (voxels x voxels)
     """
+    if len(data.shape) == 1:
+        data = data[np.newaxis, :]
+        reference = reference[np.newaxis, :]
+
     product = data.T @ reference
     U, S, Vt = np.linalg.svd(product)
 
@@ -186,7 +190,7 @@ def cal_procrustes_transmat(data, reference, threshold=1e-2, cond_thresh=1e-5):
     return R
 
 
-def procrustes_hyperalign(data_list,  hyp_method = "RHA", ref_subject=None):
+def procrustes_hyperalign(data_list,  hyp_method = "RHA", ref_subject=None, sl_center=None):
     """
     Performs Procrustes hyperalignment between multiple fMRI data matrices.
     
@@ -224,7 +228,16 @@ def procrustes_hyperalign(data_list,  hyp_method = "RHA", ref_subject=None):
     
     # CREATE CONNECTIVITY MATRICES IF CHA IS USED
     if hyp_method == "CHA":
-        normalized_data_list = [create_conn_mat(data) for data in normalized_data_list]
+        if sl_center == None:
+            normalized_data_list = [create_conn_mat(data) for data in normalized_data_list]
+        else: #- TESTING SL one vector 
+            for subj_idx, data in enumerate(normalized_data_list):
+                # data: timepoints × voxels
+                center_ts = data[:, sl_center]  # time series of center voxel
+                corr_vector = [np.corrcoef(center_ts, data[:, i])[0, 1]
+                               for i in range(data.shape[1])]
+                normalized_data_list[subj_idx] = np.array(corr_vector)
+    
         # normalized_data_list = [create_conn_mat_partial_correlation(data) for data in normalized_data_list]
 
     
@@ -235,7 +248,7 @@ def procrustes_hyperalign(data_list,  hyp_method = "RHA", ref_subject=None):
         aligned_data_list = [normalized_data_list[0]] 
         for data in normalized_data_list[1:]:
             reference = np.mean(aligned_data_list, axis=0)
-            R, _ = cal_procrustes_transmat_truncated(data, reference)
+            R, _ = cal_procrustes_transmat(data, reference)
             aligned_data_list.append(data @ R)
             
         # SUBSEQUENT ITERATIONS: Refine alignment by aligning each subject to the mean of all previously aligned data
@@ -244,7 +257,7 @@ def procrustes_hyperalign(data_list,  hyp_method = "RHA", ref_subject=None):
             reference = np.mean(aligned_data_list, axis=0)
             aligned_data_list = []
             for data in normalized_data_list:
-                R, _ = cal_procrustes_transmat_truncated(data, reference)
+                R, _ = cal_procrustes_transmat(data, reference)
                 aligned_data_list.append(data @ R)
                 
                 #Store transformation matrix if last iteration
@@ -261,7 +274,7 @@ def procrustes_hyperalign(data_list,  hyp_method = "RHA", ref_subject=None):
         transformation_matrices = []
         
         for i, data in enumerate(normalized_data_list):
-            R = cal_procrustes_transmat_truncated(data, reference)
+            R = cal_procrustes_transmat(data, reference)
             aligned_data_list.append(data @ R)
             transformation_matrices.append(R)
         

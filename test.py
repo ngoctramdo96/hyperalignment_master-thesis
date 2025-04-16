@@ -305,3 +305,43 @@ A_k_reconstructed = np.dot(U_k, np.dot(S_k, Vt_k))
 print("Original matrix shape:", A.shape)
 print("Reconstructed matrix shape:", A_k_reconstructed.shape)
 
+#%%
+import numpy as np
+
+# Let's say we have 2 subjects, each with 5 timepoints and 4 voxels
+# normalized_data_list is a list of arrays: [timepoints × voxels]
+normalized_data_list = [
+    np.array([
+        [1, 2, 3, 4],
+        [2, 3, 4, 5],
+        [3, 4, 5, 6],
+        [4, 5, 6, 7],
+        [5, 6, 7, 8],
+    ]),
+    np.array([
+        [8, 7, 6, 5],
+        [7, 6, 5, 4],
+        [6, 5, 4, 3],
+        [5, 4, 3, 2],
+        [4, 3, 2, 1],
+    ])
+]
+
+sl_center = 0  # Let's pick voxel 0 as the center
+
+# Apply your loop
+# for subj_idx, data in enumerate(normalized_data_list):
+subj_idx = 0
+data = normalized_data_list[0]
+print(subj_idx)
+center_ts = data[:, sl_center]  # time series of center voxel
+print(center_ts.shape)
+print(center_ts)
+corr_vector = [np.corrcoef(center_ts, data[:, i])[0, 1] for i in range(data.shape[1])] # correlations with all other voxels
+print(corr_vector)
+normalized_data_list[subj_idx] = corr_vector
+
+# Print the results
+# for i, corr in enumerate(normalized_data_list):
+#     print(f"Subject {i} correlation vector with center voxel:")
+#     print(corr)
