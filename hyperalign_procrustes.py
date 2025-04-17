@@ -119,8 +119,8 @@ def cal_procrustes_transmat_truncated(data, reference, var_thresh=0.8, cond_thre
     to retain a target proportion of variance if the matrix is ill-conditioned.
 
     Parameters:
-    - data:       np.ndarray, shape (voxels, features)
-    - reference:  np.ndarray, shape (voxels, features)
+    - data
+    - reference
     - var_thresh: float, desired variance proportion to retain (e.g., 0.8 for 80%)
     - cond_thresh: float, threshold for ill-conditioning
 
@@ -168,9 +168,6 @@ def cal_procrustes_transmat(data, reference, threshold=1e-2, cond_thresh=1e-5):
     Returns:
     - R:          np.ndarray, transformation matrix (voxels x voxels)
     """
-    if len(data.shape) == 1:
-        data = data[np.newaxis, :]
-        reference = reference[np.newaxis, :]
 
     product = data.T @ reference
     U, S, Vt = np.linalg.svd(product)
@@ -228,16 +225,7 @@ def procrustes_hyperalign(data_list,  hyp_method = "RHA", ref_subject=None, sl_c
     
     # CREATE CONNECTIVITY MATRICES IF CHA IS USED
     if hyp_method == "CHA":
-        if sl_center == None:
-            normalized_data_list = [create_conn_mat(data) for data in normalized_data_list]
-        else: #- TESTING SL one vector 
-            for subj_idx, data in enumerate(normalized_data_list):
-                # data: timepoints × voxels
-                center_ts = data[:, sl_center]  # time series of center voxel
-                corr_vector = [np.corrcoef(center_ts, data[:, i])[0, 1]
-                               for i in range(data.shape[1])]
-                normalized_data_list[subj_idx] = np.array(corr_vector)
-    
+        normalized_data_list = [create_conn_mat(data) for data in normalized_data_list]
         # normalized_data_list = [create_conn_mat_partial_correlation(data) for data in normalized_data_list]
 
     

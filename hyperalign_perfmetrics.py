@@ -15,10 +15,6 @@ def cal_isc(data_list, isc_type="feature"):
     isc_mat : np.array
         A matrix (n_subjects x n_subjects) containing ISC values.
     """
-    # TEST sl-one array vector:
-    if len(data_list[0].shape)==1:
-        data_list = [data[np.newaxis, :] for data in data_list]
-
     n_subjects = len(data_list)
     isc_mat = np.ones((n_subjects, n_subjects))
 
@@ -50,9 +46,6 @@ def cal_disparity_matrix(data_list):
     """
     n_subjects = len(data_list)
     disparity_mat = np.zeros((n_subjects, n_subjects))
-
-    if len(data_list[0].shape)==1:
-        data_list = [data[np.newaxis, :] for data in data_list]
     
     for i in range(n_subjects):
         for j in range(n_subjects):
