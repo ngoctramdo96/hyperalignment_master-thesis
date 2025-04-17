@@ -345,3 +345,314 @@ normalized_data_list[subj_idx] = corr_vector
 # for i, corr in enumerate(normalized_data_list):
 #     print(f"Subject {i} correlation vector with center voxel:")
 #     print(corr)
+
+
+#%%
+# Generate synthetic data with correlated voxels
+import numpy as np
+n_timepoints = 20
+n_voxels = 10
+
+# Generate base random data for first voxel
+base_timeseries = np.random.randn(n_timepoints)
+
+# Initialize array to store all voxel timeseries
+synthetic_data = np.zeros((n_timepoints, n_voxels))
+synthetic_data[:, 0] = base_timeseries
+
+# Generate correlated timeseries for other voxels
+for i in range(1, n_voxels):
+    # Generate random correlation between 0.1 and 0.3 (reduced from 0.3-0.7)
+    target_corr = np.random.uniform(0.001, 0.003)
+    
+    # Generate new random data
+    new_ts = np.random.randn(n_timepoints)
+    
+    # Calculate the required mixing to achieve target correlation
+    current_corr = np.corrcoef(base_timeseries, new_ts)[0,1]
+    # Ensure we don't get NaN from sqrt of negative number
+    corr_diff = max(target_corr - current_corr, 0)
+    required_alpha = np.sqrt(corr_diff/(1 - current_corr + 1e-10))
+    
+    # Mix the signals to achieve desired correlation
+    correlated_ts = (required_alpha * base_timeseries + 
+                    np.sqrt(1 - required_alpha**2) * new_ts)
+    
+    synthetic_data[:, i] = correlated_ts
+
+# Verify correlations
+corr_matrix = np.corrcoef(synthetic_data, rowvar=False)
+print("Correlation matrix of synthetic data:")
+print(corr_matrix)
+
+# Create target data by applying different rotations to different parts
+target_data = np.zeros_like(synthetic_data)
+
+# Split data into segments (e.g., pairs of columns)
+n_segments = n_voxels // 2
+for seg in range(n_segments):
+    # Generate random rotation angle between 0 and 2π for each segment
+    theta = np.random.uniform(0, 2*np.pi)
+    rotation_matrix = np.array([[np.cos(theta), -np.sin(theta)],
+                              [np.sin(theta), np.cos(theta)]])
+    
+    # Extract and reshape segment
+    start_idx = seg * 2
+    segment_data = synthetic_data[:, start_idx:start_idx+2]
+    
+    # Apply rotation to each timepoint in this segment
+    for t in range(n_timepoints):
+        rotated = np.dot(segment_data[t], rotation_matrix)
+        target_data[t, start_idx:start_idx+2] = rotated
+
+# Add noise
+noise_level = 0.3
+noise = np.random.normal(0, noise_level, target_data.shape)
+target_data += noise
+
+# Verify correlations are preserved
+target_corr_matrix = np.corrcoef(target_data, rowvar=False)
+print("\nCorrelation matrix of target data (should be similar to synthetic):")
+print(target_corr_matrix)
+
+# Calculate columnwise correlations between synthetic and target data
+columnwise_corr = [np.corrcoef(synthetic_data[:,i], target_data[:,i])[0,1] 
+                  for i in range(n_voxels)]
+print("\nColumnwise correlations between synthetic and target data:")
+print(columnwise_corr)
+print("\nMean columnwise correlation:", np.mean(columnwise_corr))
+
+
+#%%
+from hyperalign_procrustes import zscore, cal_procrustes_transmat, cal_isc, cal_disparity_matrix, create_conn_mat
+# from hyperalign_searchlight import *
+
+def procrustes_hyperalign(data_list,  hyp_method = "RHA", ref_subject=None):
+    """
+    Performs Procrustes hyperalignment between multiple fMRI data matrices.
+    
+    Args:
+        data_list (list of np.ndarray): List of fMRI data matrices of shape (timepoints, voxels) or 4D (x,y,z,t)
+        normalize_method (str): The method to use for normalization the input data. Either "euclidean" or "zscore" or None
+        hyp_method (str): The method to use for hyperalignment. Either "RHA" for response-based hyperalignment or "CHA" for connectivity-based hyperalignment
+        ref_subject (int): The index of the reference subject, if None, align to common model, index starts from 0
+    Returns:
+        dict containing:
+            aligned_data_list (list of np.ndarray): List of aligned data matrices
+            transformation_matrices (list of np.ndarray): List of orthogonal transformation matrices
+            common_model (np.ndarray): The mean of all aligned data, equal the reference subject's data if ref_subject is not None
+            initial_disparity_mat (np.ndarray): Matrix of initial disparities between all pairs of subjects
+            final_disparity_mat (np.ndarray): Matrix of final disparities between all pairs of subjects
+            initial_feature_isc (np.ndarray): Matrix of initial feature ISCs between all pairs of subjects
+            final_feature_isc (np.ndarray): Matrix of final feature ISCs between all pairs of subjects
+            'initial_tp_isc': Matrix of initial timepoint ISCs between all pairs of subjects
+            'final_tp_isc': Matrix of initial timepoint ISCs between all pairs of subjects
+    """
+    
+    # TRANSFORM 4D NUMPY DATA TO 2D NUMPY ARRAY 
+    if len(data_list[0].shape) == 4:
+        for i in range(len(data_list)):
+            data_list[i] = create_data_matrix(data_list[i])
+    
+    # NORMALIZE THE DATA MATRICES
+    """
+    Without column-wise /feature-wise normalization, voxels with larger signals 
+    (e.g., higher variance) would disproportionately influence the optimization, 
+    leading to an Ri that prioritizes aligning those voxels at the expense of others.
+    """
+    normalized_data_list = [zscore(data) for data in data_list]
+    del data_list 
+    
+    # CREATE CONNECTIVITY MATRICES IF CHA IS USED
+    if hyp_method == "CHA":
+        normalized_data_list = [create_conn_mat(data) for data in normalized_data_list]
+        # normalized_data_list = [create_conn_mat_partial_correlation(data) for data in normalized_data_list]
+    
+    # HYPERALIGNMENT TO COMMON MODEL
+    if ref_subject is None:
+        
+        # FIRST ITERATION: Iteratively align each subject to mean of previously aligned data
+        aligned_data_list = [normalized_data_list[0]] 
+        for data in normalized_data_list[1:]:
+            reference = np.mean(aligned_data_list, axis=0)
+            R, _ = cal_procrustes_transmat(data, reference)
+            aligned_data_list.append(data @ R)
+            
+        # SUBSEQUENT ITERATIONS: Refine alignment by aligning each subject to the mean of all previously aligned data
+        transformation_matrices = []
+        for iter in range(2):
+            reference = np.mean(aligned_data_list, axis=0)
+            aligned_data_list = []
+            for data in normalized_data_list:
+                R, _ = cal_procrustes_transmat(data, reference)
+                aligned_data_list.append(data @ R)
+                
+                #Store transformation matrix if last iteration
+                if iter == 1:  
+                    transformation_matrices.append(R)
+        
+        # COMMON MODEL as the last iteration's reference
+        common_model = reference
+    
+    # HYPERALIGNMENT TO A SPECIFIC SUBJECT: no iteration needed
+    elif ref_subject is not None:
+        reference = normalized_data_list[ref_subject]
+        aligned_data_list = []
+        transformation_matrices = []
+
+        
+        for i, data in enumerate(normalized_data_list):
+            R = cal_procrustes_transmat(data, reference)
+            aligned_data_list.append(data @ R)
+            transformation_matrices.append(R)
+
+        # aligned_data_list[ref_subject]  = normalized_data_list[ref_subject]
+        
+        # COMMON MODEL as the reference subject's data
+        common_model = reference 
+        
+        
+    # CALCULATE PERFORMANCE METRICS
+    initial_feature_isc = cal_isc(normalized_data_list, isc_type="feature")
+    final_feature_isc = cal_isc(aligned_data_list, isc_type="feature")
+    
+    initial_tp_isc = cal_isc(normalized_data_list, isc_type="timepoint")
+    final_tp_isc = cal_isc(aligned_data_list, isc_type="timepoint")
+    
+    initial_disparity_mat = cal_disparity_matrix(normalized_data_list)   
+    final_disparity_mat = cal_disparity_matrix(aligned_data_list)
+    
+    return {
+        'aligned_data_list': aligned_data_list,
+        'transformation_matrices': transformation_matrices,
+        'common_model': common_model,
+        'initial_disparity_mat': initial_disparity_mat,
+        'final_disparity_mat': final_disparity_mat,
+        'initial_feature_isc': initial_feature_isc,
+        'final_feature_isc': final_feature_isc,
+        'initial_tp_isc': initial_tp_isc,
+        'final_tp_isc': final_tp_isc,
+    }
+
+def searchlight_hyperalign(data_list, radius, stride, hyp_method, brain_mask, 
+                           ref_subject=None, correct_transmat="zscore", output_dir=None):
+    """
+    Perform searchlight-based hyperalignment with improved memory management.
+    
+    Args:
+        data_list (list of np.ndarray): List of fMRI data matrices of 4D (x,y,z,t)
+        radius (float): Radius of searchlight sphere in voxel units
+        stride (int): Stride of searchlight sphere in voxel units
+        hyp_method (str): Hyperalignment method ("RHA" or "CHA")
+        ref_subject (int): The index of the reference subject, if None, align to common model, index starts from 0
+        correct_transmat (str): How to normalize the transformation matrices 
+                              ("zscore", "count", or "none")
+        output_dir (str): Directory to save results when using save_mem=True
+        save_mem (bool): Whether to save matrices to disk to save memory
+    Returns:
+        dict: Results containing performance metrics for each searchlight
+    """
+    
+    data_list = [data.astype(np.float32) for data in data_list]
+    
+    ### CALCULATE NUMBER OF VOXELS, SUBJECTS AND IMAGE SHAPE ###
+    n_subjects = len(data_list)
+    n_voxels = data_list[0].shape[1]
+        
+    ### SET UP TRANSFORMATION MATRICES STORAGE ###
+    transformation_matrices = [np.eye(n_voxels) for _ in range(n_subjects)]
+    # count_matrices = [np.zeros((n_voxels, n_voxels)) for _ in range(n_subjects)]
+    
+    ### SET UP PERFORMANCE METRICS STORAGE ###
+    initial_local_disparity = []
+    final_local_disparity = []
+    initial_local_feature_isc = []
+    final_local_feature_isc = []
+    initial_local_tp_isc = []
+    final_local_tp_isc = []
+    
+    ### SEARCHLIGHT ALIGNMENT ###
+            
+    # hyperalign each searchlight
+    for center in np.arange(0, n_voxels, stride):
+        print(center)
+        fr = center - radius
+        to = center + radius
+        if fr <0:
+            fr =0
+        if to > n_voxels:
+            to = n_voxels -1 
+
+        local_image_data = [data_list[0][:, fr:to], data_list[1][:, fr:to]]
+
+        if local_image_data[0].shape[1] == 1:
+            continue
+
+        # perform local hyperalignment
+        local_results = procrustes_hyperalign(
+            local_image_data,
+            hyp_method=hyp_method,
+            ref_subject=ref_subject        
+        )
+        
+        # update the whole brain transformation matrices by adding the local transformation matrices at the corresponding voxel locations
+        for subj in range(n_subjects):
+            for i, idx in enumerate(range(fr, to)):
+                for j, jdx in enumerate(range(fr, to)):
+                    transformation_matrices[subj][idx, jdx] += local_results['transformation_matrices'][subj][i, j]
+                    # count_matrices[subj][idx, jdx] += 1
+
+        # store performance metrics
+        mask = ~np.eye(local_results['initial_disparity_mat'].shape[0], dtype=bool)
+        initial_local_disparity.append(local_results['initial_disparity_mat'][mask].mean())
+        final_local_disparity.append(local_results['final_disparity_mat'][mask].mean())
+
+        mask = ~np.eye(local_results['initial_feature_isc'].shape[0], dtype=bool)  # False on diagonal, True elsewhere
+        initial_local_feature_isc.append(local_results['initial_feature_isc'][mask].mean())
+        final_local_feature_isc.append(local_results['final_feature_isc'][mask].mean())
+
+        mask = ~np.eye(local_results['initial_tp_isc'].shape[0], dtype=bool)
+        initial_local_tp_isc.append(local_results['initial_tp_isc'][mask].mean())
+        final_local_tp_isc.append(local_results['final_tp_isc'][mask].mean())
+        
+    
+    ### NORMALIZE TRANSFORMATION MATRICES ###
+    # if correct_transmat == "zscore":
+    #     for subj in range(n_subjects):
+    #         transformation_matrices[subj] = zscore(transformation_matrices[subj], axis=0)
+
+    return transformation_matrices
+
+results = procrustes_hyperalign([synthetic_data, target_data], hyp_method="CHA", ref_subject=0)
+results_sl = searchlight_hyperalign([synthetic_data, target_data], hyp_method="CHA", ref_subject=0,
+                                    radius=1, stride=15, brain_mask=None, correct_transmat="zscore",
+                                    output_dir=None)
+                                    
+#%%
+results.keys()
+
+# Calculate columnwise correlations between aligned data
+aligned_data = results['aligned_data_list']
+aligned_columnwise_corr = [np.corrcoef(aligned_data[0][:,i], aligned_data[1][:,i])[0,1] 
+                         for i in range(aligned_data[0].shape[1])]
+
+print("\nColumnwise correlations between aligned data:")
+print(aligned_columnwise_corr)
+print("\nMean columnwise correlation after alignment:", np.nanmean(aligned_columnwise_corr))
+
+#%%
+
+# Create connectivity matrices
+synthetic_conn = np.corrcoef(synthetic_data, rowvar=False)
+target_conn = np.corrcoef(target_data, rowvar=False)
+
+# Apply transformation matrix from searchlight results to connectivity matrix
+aligned = target_conn @ results_sl[1]
+
+# Calculate columnwise correlations between synthetic and aligned connectivity matrices
+conn_columnwise_corr = [np.corrcoef(synthetic_conn[:,i], aligned[:,i])[0,1] 
+                       for i in range(synthetic_conn.shape[1])]
+
+print("\nColumnwise correlations between connectivity matrices:")
+print(conn_columnwise_corr)
+print("\nMean columnwise correlation:", np.mean(conn_columnwise_corr))

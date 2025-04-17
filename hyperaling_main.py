@@ -20,7 +20,7 @@ from nilearn import datasets
 base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset"
 nsd_numpy_dir = os.path.join(base_path, "nsddata_timeseries_numpy")
 
-output_dir = os.path.join(base_path, "output_1D_sl")
+output_dir = os.path.join(base_path, "output_no_R_correction")
 os.makedirs(output_dir, exist_ok=True)
 os.makedirs(os.path.join(output_dir, "task_derived"), exist_ok=True)
 os.makedirs(os.path.join(output_dir, "resting_derived"), exist_ok=True)
@@ -56,7 +56,7 @@ mni_5mm_template = datasets.load_mni152_brain_mask(resolution=res).get_fdata()
 
 #%%
 ref_subject = 0
-correct_transmat ="zscore"
+correct_transmat = None
 stride = 1
 radius = 3
 
@@ -86,16 +86,16 @@ radius = 3
 #     brain_mask=mni_5mm_template
 # )
 
-# searchlight_hyperalign(
-#     resting,
-#     radius=radius,
-#     stride=stride,
-#     hyp_method="CHA",
-#     ref_subject=ref_subject,
-#     output_dir=os.path.join(output_dir, "resting_derived"),
-#     correct_transmat=correct_transmat,
-#     brain_mask=mni_5mm_template
-# )
+searchlight_hyperalign(
+    resting,
+    radius=radius,
+    stride=stride,
+    hyp_method="CHA",
+    ref_subject=ref_subject,
+    output_dir=os.path.join(output_dir, "resting_derived"),
+    correct_transmat=correct_transmat,
+    brain_mask=mni_5mm_template
+)
 
 # searchlight_hyperalign(
 #     resting,
@@ -197,9 +197,9 @@ subj_list = [0, 1]
 ref_subject = 0
 
 resting_CHA_transmat = []
-# resting_RHA_transmat = []
-# task_CHA_transmat = []
-# task_RHA_transmat = []
+resting_RHA_transmat = []
+task_CHA_transmat = []
+task_RHA_transmat = []
 
 # Load transformation matrices
 for subj in subj_list:
@@ -250,33 +250,32 @@ with h5py.File(path, 'r') as f:
 
 #%%
 ## local performance - RHA
-# plt.plot(resting_RHA_metrics['final_local_disparity'][:1000], label = "After", color="orange")
-# plt.plot(resting_RHA_metrics['initial_local_disparity'][:1000], label="Before")
-# plt.legend()
-# plt.show()
+plt.plot(resting_RHA_metrics['final_local_disparity'][:1000], label = "After", color="orange")
+plt.plot(resting_RHA_metrics['initial_local_disparity'][:1000], label="Before")
+plt.legend()
+plt.show()
 
-# plt.plot(resting_RHA_metrics['final_local_feature_isc'], label = "After", color="orange")
-# plt.plot(resting_RHA_metrics['initial_local_feature_isc'], label="Before")
-# plt.legend()
-# plt.show()
+plt.plot(resting_RHA_metrics['final_local_feature_isc'], label = "After", color="orange")
+plt.plot(resting_RHA_metrics['initial_local_feature_isc'], label="Before")
+plt.legend()
+plt.show()
 
+plt.plot(resting_RHA_metrics['final_local_tp_isc'], label = "After", color="orange")
+plt.plot(resting_RHA_metrics['initial_local_tp_isc'], label="Before")
+plt.legend()
+plt.show()
 
-# plt.plot(resting_RHA_metrics['final_local_tp_isc'], label = "After", color="orange")
-# plt.plot(resting_RHA_metrics['initial_local_tp_isc'], label="Before")
-# plt.legend()
-# plt.show()
+plt.plot(task_RHA_metrics['initial_local_disparity'][:1000])
+plt.plot(task_RHA_metrics['final_local_disparity'][:1000])
+plt.show()
 
-# plt.plot(task_RHA_metrics['initial_local_disparity'][:1000])
-# plt.plot(task_RHA_metrics['final_local_disparity'][:1000])
-# plt.show()
+plt.plot(task_RHA_metrics['initial_local_feature_isc'])
+plt.plot(task_RHA_metrics['final_local_feature_isc'])
+plt.show()
 
-# plt.plot(task_RHA_metrics['initial_local_feature_isc'])
-# plt.plot(task_RHA_metrics['final_local_feature_isc'])
-# plt.show()
-
-# plt.plot(task_RHA_metrics['initial_local_tp_isc'])
-# plt.plot(task_RHA_metrics['final_local_tp_isc'])
-# plt.show()
+plt.plot(task_RHA_metrics['initial_local_tp_isc'])
+plt.plot(task_RHA_metrics['final_local_tp_isc'])
+plt.show()
 
 #%%
 ## local performance - CHA
@@ -296,17 +295,18 @@ plt.plot(resting_CHA_metrics['initial_local_tp_isc'], label="Before")
 plt.legend()
 plt.show()
 
-# plt.plot(task_CHA_metrics['initial_local_disparity'][:1000])
-# plt.plot(task_CHA_metrics['final_local_disparity'][:1000])
-# plt.show()
+plt.plot(task_CHA_metrics['initial_local_disparity'][:1000])
+plt.plot(task_CHA_metrics['final_local_disparity'][:1000])
+plt.show()
 
-# plt.plot(task_CHA_metrics['initial_local_feature_isc'])
-# plt.plot(task_CHA_metrics['final_local_feature_isc'])
-# plt.show()
+plt.plot(task_CHA_metrics['initial_local_feature_isc'])
+plt.plot(task_CHA_metrics['final_local_feature_isc'])
+plt.show()
 
-# plt.plot(task_CHA_metrics['initial_local_tp_isc'])
-# plt.plot(task_CHA_metrics['final_local_tp_isc'])
-# plt.show()
+plt.plot(task_CHA_metrics['initial_local_tp_isc'])
+plt.plot(task_CHA_metrics['final_local_tp_isc'])
+plt.show()
+
 
 #%%
 # normalized_data_task, aligned_data_task, common_model_task = hyperalign_whole_brain(task,

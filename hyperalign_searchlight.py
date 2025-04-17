@@ -99,7 +99,10 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method, brain_mask,
     ### CALCULATE NUMBER OF VOXELS, SUBJECTS AND IMAGE SHAPE ###
     n_subjects = len(data_list)
     image_shape = data_list[0].shape
-    n_voxels = int(np.sum(brain_mask))
+    if brain_mask is not None:
+        n_voxels = int(np.sum(brain_mask))
+    else:
+        n_voxels = prod(data_list[0].shape[:-1])
         
     ### SET UP TRANSFORMATION MATRICES STORAGE ###
     transformation_matrices = [np.eye(n_voxels) for _ in range(n_subjects)]

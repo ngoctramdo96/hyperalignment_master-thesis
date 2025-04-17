@@ -187,7 +187,7 @@ def cal_procrustes_transmat(data, reference, threshold=1e-2, cond_thresh=1e-5):
     return R
 
 
-def procrustes_hyperalign(data_list,  hyp_method = "RHA", ref_subject=None, sl_center=None):
+def procrustes_hyperalign(data_list,  hyp_method = "RHA", ref_subject=None):
     """
     Performs Procrustes hyperalignment between multiple fMRI data matrices.
     
