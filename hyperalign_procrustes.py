@@ -57,7 +57,9 @@ def create_conn_mat(data):
     conn_mat = np.corrcoef(data, rowvar=False) # correlation between columns/voxels/features
     
     # Handle NaN values resulted by divide by 0 
-    conn_mat = np.nan_to_num(conn_mat, nan=0.0)
+    conn_mat = np.nan_to_num(conn_mat, nan=0.0) # correlation of two voxels with series of 0
+    # Set diagonal elements to 1
+    np.fill_diagonal(conn_mat, 1.0)
             
     return conn_mat
 
@@ -236,7 +238,7 @@ def procrustes_hyperalign(data_list,  hyp_method = "RHA", ref_subject=None):
         aligned_data_list = [normalized_data_list[0]] 
         for data in normalized_data_list[1:]:
             reference = np.mean(aligned_data_list, axis=0)
-            R, _ = cal_procrustes_transmat(data, reference)
+            R = cal_procrustes_transmat(data, reference)
             aligned_data_list.append(data @ R)
             
         # SUBSEQUENT ITERATIONS: Refine alignment by aligning each subject to the mean of all previously aligned data
@@ -245,7 +247,7 @@ def procrustes_hyperalign(data_list,  hyp_method = "RHA", ref_subject=None):
             reference = np.mean(aligned_data_list, axis=0)
             aligned_data_list = []
             for data in normalized_data_list:
-                R, _ = cal_procrustes_transmat(data, reference)
+                R = cal_procrustes_transmat(data, reference)
                 aligned_data_list.append(data @ R)
                 
                 #Store transformation matrix if last iteration

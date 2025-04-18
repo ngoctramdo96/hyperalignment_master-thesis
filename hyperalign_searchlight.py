@@ -198,8 +198,12 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method, brain_mask,
     ### SAVE TRANSFORMATION MATRICES ###
     for subj in range(n_subjects):
         subj_str = subj+1
-        refsubj_str = ref_subject+1
-        subj_file_path = os.path.join(output_dir, f'transmat_subj{subj_str:02d}_{hyp_method}_refsubj{refsubj_str:02d}.h5')
+        if ref_subject is not None:
+            refsubj_str = ref_subject+1
+            refsubj_str = f"{refsubj_str:02d}"
+        else:
+            refsubj_str = "common"
+        subj_file_path = os.path.join(output_dir, f'transmat_subj{subj_str:02d}_{hyp_method}_refsubj{refsubj_str}.h5')
         with h5py.File(subj_file_path, 'w') as f:
             f.create_dataset(f'transmat', data=transformation_matrices[subj])
 

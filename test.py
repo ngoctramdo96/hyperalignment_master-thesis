@@ -362,8 +362,8 @@ synthetic_data[:, 0] = base_timeseries
 
 # Generate correlated timeseries for other voxels
 for i in range(1, n_voxels):
-    # Generate random correlation between 0.1 and 0.3 (reduced from 0.3-0.7)
-    target_corr = np.random.uniform(0.001, 0.003)
+    # Generate random correlation between 0.1 and 0.3
+    target_corr = np.random.uniform(0.1, 0.3)
     
     # Generate new random data
     new_ts = np.random.randn(n_timepoints)
@@ -385,40 +385,39 @@ corr_matrix = np.corrcoef(synthetic_data, rowvar=False)
 print("Correlation matrix of synthetic data:")
 print(corr_matrix)
 
-# Create target data by applying different rotations to different parts
-target_data = np.zeros_like(synthetic_data)
+# Create target data by applying a single random rotation to the entire matrix
+theta = np.random.uniform(0, 2*np.pi)  # Random rotation angle between 0 and 2π
+rotation_matrix = np.array([[np.cos(theta), -np.sin(theta)],
+                          [np.sin(theta), np.cos(theta)]])
 
-# Split data into segments (e.g., pairs of columns)
-n_segments = n_voxels // 2
-for seg in range(n_segments):
-    # Generate random rotation angle between 0 and 2π for each segment
-    theta = np.random.uniform(0, 2*np.pi)
-    rotation_matrix = np.array([[np.cos(theta), -np.sin(theta)],
-                              [np.sin(theta), np.cos(theta)]])
-    
-    # Extract and reshape segment
-    start_idx = seg * 2
-    segment_data = synthetic_data[:, start_idx:start_idx+2]
-    
-    # Apply rotation to each timepoint in this segment
-    for t in range(n_timepoints):
-        rotated = np.dot(segment_data[t], rotation_matrix)
-        target_data[t, start_idx:start_idx+2] = rotated
+# Extend rotation matrix to handle all dimensions
+full_rotation = np.eye(n_voxels)
+for i in range(0, n_voxels-1, 2):
+    full_rotation[i:i+2, i:i+2] = rotation_matrix
 
-# Add noise
-noise_level = 0.3
+# Apply rotation to create target data
+target_data = np.dot(synthetic_data, full_rotation)
+
+# Add small noise to make it more realistic
+noise_level = 100
 noise = np.random.normal(0, noise_level, target_data.shape)
 target_data += noise
 
-# Verify correlations are preserved
+# Verify correlations
 target_corr_matrix = np.corrcoef(target_data, rowvar=False)
-print("\nCorrelation matrix of target data (should be similar to synthetic):")
+print("\nCorrelation matrix of target data (rotated version of synthetic):")
 print(target_corr_matrix)
 
 # Calculate columnwise correlations between synthetic and target data
 columnwise_corr = [np.corrcoef(synthetic_data[:,i], target_data[:,i])[0,1] 
                   for i in range(n_voxels)]
 print("\nColumnwise correlations between synthetic and target data:")
+print(columnwise_corr)
+print("\nMean columnwise correlation:", np.mean(columnwise_corr))
+
+columnwise_corr = [np.corrcoef(corr_matrix[:,i], target_corr_matrix[:,i])[0,1] 
+                  for i in range(n_voxels)]
+print("\nColumnwise correlations between synthetic and target con mat:")
 print(columnwise_corr)
 print("\nMean columnwise correlation:", np.mean(columnwise_corr))
 
@@ -656,3 +655,8 @@ conn_columnwise_corr = [np.corrcoef(synthetic_conn[:,i], aligned[:,i])[0,1]
 print("\nColumnwise correlations between connectivity matrices:")
 print(conn_columnwise_corr)
 print("\nMean columnwise correlation:", np.mean(conn_columnwise_corr))
+
+#%%
+import numpy as np 
+for i in range(4,4):
+    print(i)

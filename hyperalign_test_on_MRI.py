@@ -20,7 +20,8 @@ from nilearn import datasets
 # DEFINE PATHS #
 ################
 
-base_path = "/media/tram/Elements"
+# base_path = "/media/tram/Elements"
+base_path = "C:/Users/Ngoc Tram Do/HESSENBOX/Tram project (Hamidreza Jamalabadi)"
 nsd_MNInorm_dir = os.path.join(base_path, "nsddata_timeseries_MNInormalized")
 nsd_numpy_dir = os.path.join(base_path, "nsddata_timeseries_numpy")
 
@@ -41,8 +42,8 @@ subj0 = 1
 subj1 = 2
 
 # define part of the data to load
-# fr = 0
-# to = 15
+fr = 20
+to = 25
 
 # # load resting data
 # resting0_nib = nib.load(
@@ -61,20 +62,20 @@ subj1 = 2
 # load resting data in numpy format
 resting0 = np.load(
         os.path.join(nsd_numpy_dir, f"subj{subj0:02d}_timeseries_session{sess:02d}_run{run_resting:02d}_MNI{res}mm_masked.npy")
-    )#[fr:to, fr:to, fr:to, :]
+    )[fr:to, fr:to, fr:to, :]
 
 resting1 = np.load(
         os.path.join(nsd_numpy_dir, f"subj{subj1:02d}_timeseries_session{sess:02d}_run{run_resting:02d}_MNI{res}mm_masked.npy")
-    )#[fr:to, fr:to, fr:to, :]
+    )[fr:to, fr:to, fr:to, :]
 
 # load task data in numpy format
 task0 = np.load(
     os.path.join(nsd_numpy_dir, f"subj{subj0:02d}_timeseries_session{sess:02d}_run{run_task:02d}_MNI{res}mm_masked.npy")
-    )#[fr:to, fr:to, fr:to, :]
+    )[fr:to, fr:to, fr:to, :]
 
 task1 = np.load(
         os.path.join(nsd_numpy_dir, f"subj{subj1:02d}_timeseries_session{sess:02d}_run{run_task:02d}_MNI{res}mm_masked.npy")
-    )#[fr:to, fr:to, fr:to, :]
+    )[fr:to, fr:to, fr:to, :]
 
 #%%
 # from math import prod
@@ -115,14 +116,12 @@ task1 = np.load(
 # plt.show()
 
 #%%
-
-normalize_method = "zscore"
 correct_transmat ="zscore"
 
-ref_subject = 0
-mni_5mm_template = datasets.load_mni152_brain_mask(resolution=res).get_fdata()#[fr:to, fr:to, fr:to]
-stride = 500
-radius = 5
+ref_subject = None
+mni_5mm_template = datasets.load_mni152_brain_mask(resolution=res).get_fdata()[fr:to, fr:to, fr:to]
+stride = 1
+radius = 2
 
 #%%
 # HYPERALIGNMENT #
@@ -142,19 +141,17 @@ radius = 5
 #     brain_mask=mni_5mm_template
 # )
 
-# # hyperalign task data using resting-derived transmat
-# searchlight_hyperalign(
-#     [resting0, resting1],
-#     radius=radius,
-#     stride=stride,
-#     hyp_method="CHA",
-#     normalize_method=normalize_method,
-#     ref_subject=ref_subject,
-#     output_dir=os.path.join(test_dir, "resting_derived"),
-#     correct_transmat=correct_transmat,    
-#     rem_nonbrain=True,
-#     brain_mask=mni_5mm_template
-# )
+# hyperalign task data using resting-derived transmat
+searchlight_hyperalign(
+    [resting0, resting1],
+    radius=radius,
+    stride=stride,
+    hyp_method="CHA",
+    ref_subject=ref_subject,
+    output_dir=os.path.join(test_dir, "resting_derived"),
+    correct_transmat=correct_transmat,    
+    brain_mask=mni_5mm_template
+)
 
 #%%
 #################### CHECK RESULTS ####################
@@ -164,72 +161,65 @@ n_subjects = 2
 subj_list = [0, 1]
 ref_subject
 
-resting_derived_transmat = {}
-task_derived_transmat = {}
-
 # resting_derived_countmat = {}
 # task_derived_countmat = {}
 
 # Load transformation matrices and count matrices
+resting_CHA_transmat = []
+# Load transformation matrices
+
+
 for subj in subj_list:
+    if ref_subject is not None:
+        refsubj_str = ref_subject+1
+        refsubj_str = f"{refsubj_str:02d}"
+    else:
+        refsubj_str = "common"
     # Load resting-derived transformation matrix
-    resting_transmat_path = os.path.join(test_dir, "resting_derived", f"transmat_subj{subj+1:02d}_CHA_refsubj{ref_subject+1:02d}.h5")
+    resting_transmat_path = os.path.join(test_dir, "resting_derived", f"transmat_subj{subj+1:02d}_CHA_refsubj{refsubj_str}.h5")
     with h5py.File(resting_transmat_path, 'r') as f:
-        resting_derived_transmat[subj] = f['matrix'][()]
-
-    # Load task-derived transformation matrix
-    task_transmat_path = os.path.join(test_dir, "task_derived", f"transmat_subj{subj+1:02d}_RHA_refsubj{ref_subject+1:02d}.h5")
-    with h5py.File(task_transmat_path, 'r') as f:
-        task_derived_transmat[subj] = f['matrix'][()]
-
-    # # Load resting-derived count matrix
-    # with h5py.File(resting_transmat_path, 'r') as f:
-    #     resting_derived_countmat[subj] = f['count'][()]
-
-    # # Load task-derived count matrix
-    # with h5py.File(task_transmat_path, 'r') as f:
-    #     task_derived_countmat[subj] = f['count'][()]
+        resting_CHA_transmat.append(f['transmat'][()])
 
 
 #%%
 ## check results within each method
-task_derived_transmat_list = [value for key, value in task_derived_transmat.items()]
-normalized_data_task, aligned_data_task, common_model_task = hyperalign_whole_brain([task0, task1], 
-                                                                         task_derived_transmat_list, 
-                                                                         brain_mask=mni_5mm_template,
-                                                                         hyp_method = "RHA")
+# task_derived_transmat_list = [value for key, value in task_derived_transmat.items()]
+# normalized_data_task, aligned_data_task, common_model_task = hyperalign_whole_brain([task0, task1], 
+#                                                                          task_derived_transmat_list, 
+#                                                                          brain_mask=mni_5mm_template,
+#                                                                          hyp_method = "RHA")
 
-resting_derived_transmat_list = [value for key, value in resting_derived_transmat.items()]
+# resting_derived_transmat_list = [value for key, value in resting_derived_transmat.items()]
 normalized_data_rest, aligned_data_rest, common_model_rest = hyperalign_whole_brain([resting0, resting1], 
-                                                                         resting_derived_transmat_list, 
+                                                                         resting_CHA_transmat, 
                                                                          brain_mask=mni_5mm_template,
                                                                          hyp_method = "CHA")
 
 #%%
 
-corr_feature_task_bef = []
-corr_feature_task_aft = []
+# corr_feature_task_bef = []
+# corr_feature_task_aft = []
 
-for i in np.arange(normalized_data_task[0].shape[1]):
-    corr_feature_task_bef.append(np.corrcoef(normalized_data_task[0][:, i], normalized_data_task[1][:, i])[0, 1])
-    corr_feature_task_aft.append(np.corrcoef(aligned_data_task[0][:, i], aligned_data_task[1][:, i])[0, 1])
+# for i in np.arange(normalized_data_task[0].shape[1]):
+#     corr_feature_task_bef.append(np.corrcoef(normalized_data_task[0][:, i], normalized_data_task[1][:, i])[0, 1])
+#     corr_feature_task_aft.append(np.corrcoef(aligned_data_task[0][:, i], aligned_data_task[1][:, i])[0, 1])
 
-corr_tp_task_bef = []
-corr_tp_task_aft = []
+# corr_tp_task_bef = []
+# corr_tp_task_aft = []
 
-for i in np.arange(normalized_data_task[0].shape[0]):
-    corr_tp_task_bef.append(np.corrcoef(normalized_data_task[0][i, :], normalized_data_task[1][i, :])[0, 1])
-    corr_tp_task_aft.append(np.corrcoef(aligned_data_task[0][i, : ], aligned_data_task[1][i, : ])[0, 1])
+# for i in np.arange(normalized_data_task[0].shape[0]):
+#     corr_tp_task_bef.append(np.corrcoef(normalized_data_task[0][i, :], normalized_data_task[1][i, :])[0, 1])
+#     corr_tp_task_aft.append(np.corrcoef(aligned_data_task[0][i, : ], aligned_data_task[1][i, : ])[0, 1])
 
-plt.plot(corr_feature_task_bef, label = "Task Before")
-plt.plot(corr_feature_task_aft, label = "Task After")
-plt.legend()
-plt.show()
+# plt.plot(corr_feature_task_bef, label = "Task Before")
+# plt.plot(corr_feature_task_aft, label = "Task After")
+# plt.legend()
+# plt.show()
 
-plt.plot(corr_tp_task_bef, label = "Task Before")
-plt.plot(corr_tp_task_aft, label = "Task After")
-plt.legend()
-plt.show()
+# plt.plot(corr_tp_task_bef, label = "Task Before")
+# plt.plot(corr_tp_task_aft, label = "Task After")
+# plt.legend()
+# plt.show()
 
 #%%
 # Resting data correlation
@@ -268,20 +258,26 @@ plt.show()
 # mean_corr_tp_rest_bef = np.nanmean(np.abs(corr_tp_rest_bef))
 # mean_corr_tp_rest_aft = np.nanmean(np.abs(corr_tp_rest_aft))
 
-mean_corr_feature_task_bef = np.nanmean(corr_feature_task_bef)
-mean_corr_feature_task_aft = np.nanmean(corr_feature_task_aft)
-mean_corr_tp_task_bef = np.nanmean(corr_tp_task_bef)
-mean_corr_tp_task_aft = np.nanmean(corr_tp_task_aft)
+# mean_corr_feature_task_bef = np.nanmean(corr_feature_task_bef)
+# mean_corr_feature_task_aft = np.nanmean(corr_feature_task_aft)
+# mean_corr_tp_task_bef = np.nanmean(corr_tp_task_bef)
+# mean_corr_tp_task_aft = np.nanmean(corr_tp_task_aft)
 
 mean_corr_feature_rest_bef = np.nanmean(corr_feature_rest_bef)
 mean_corr_feature_rest_aft = np.nanmean(corr_feature_rest_aft)
 mean_corr_tp_rest_bef = np.nanmean(corr_tp_rest_bef)
 mean_corr_tp_rest_aft = np.nanmean(corr_tp_rest_aft)
 
-print("Mean feature correlation between task data before alignment: ", mean_corr_feature_task_bef)
-print("Mean feature correlation between task data after alignment: ", mean_corr_feature_task_aft)
-print("Mean timepoint correlation between task data before alignment: ", mean_corr_tp_task_bef)
-print("Mean timepoint correlation between task data after alignment: ", mean_corr_tp_task_aft)
+
+mean_corr_feature_rest_bef = cal_isc(normalized_data_rest, isc_type="feature")[0,1]
+mean_corr_feature_rest_aft = cal_isc(aligned_data_rest, isc_type="feature")[0,1]
+mean_corr_tp_rest_bef = cal_isc(normalized_data_rest, isc_type="timepoint")[0,1]
+mean_corr_tp_rest_aft = cal_isc(aligned_data_rest, isc_type="timepoint")[0,1]
+
+# print("Mean feature correlation between task data before alignment: ", mean_corr_feature_task_bef)
+# print("Mean feature correlation between task data after alignment: ", mean_corr_feature_task_aft)
+# print("Mean timepoint correlation between task data before alignment: ", mean_corr_tp_task_bef)
+# print("Mean timepoint correlation between task data after alignment: ", mean_corr_tp_task_aft)
 
 print("Mean feature correlation between resting data before alignment: ", mean_corr_feature_rest_bef)
 print("Mean feature correlation between resting data after alignment: ", mean_corr_feature_rest_aft)
@@ -306,16 +302,16 @@ print("Frobenius distance for rest data after: ", disparity_rest_aft)
 
 #%%
 ### PLOT RESULT ###
-plot_aligned_signals_voxelwise(normalized_data_task, aligned_data_task, input_type="timexvoxel")
+# plot_aligned_signals_voxelwise(normalized_data_task, aligned_data_task, input_type="timexvoxel")
 
 
 # IS IT PROBLEMATIC FOR CORRELATION TO SCALE UP TO LARGER THAN 1
-fr = 250
-to = 300
-normalized_data_rest_test = [data[fr:to, fr:to] for data in normalized_data_rest]
-aligned_data_rest_test = [data[fr:to, fr:to] for data in aligned_data_rest]
+# fr = 250
+# to = 27
+# normalized_data_rest_test = [data[fr:to, fr:to] for data in normalized_data_rest]
+# aligned_data_rest_test = [data[fr:to, fr:to] for data in aligned_data_rest]
 
-plot_aligned_signals_voxelwise(normalized_data_rest_test, aligned_data_rest_test, input_type="voxelxvoxel", n_voxels=5)
+plot_aligned_signals_voxelwise(normalized_data_rest, aligned_data_rest, input_type="voxelxvoxel", n_voxels=5)
 
 # #%%
 

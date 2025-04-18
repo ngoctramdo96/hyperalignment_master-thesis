@@ -16,7 +16,7 @@ def cal_isc(data_list, isc_type="feature"):
         A matrix (n_subjects x n_subjects) containing ISC values.
     """
     n_subjects = len(data_list)
-    isc_mat = np.ones((n_subjects, n_subjects))
+    isc_mat = np.eye(n_subjects)
 
     for i in range(n_subjects):
         for j in range(i + 1, n_subjects):  # Skip i==j
