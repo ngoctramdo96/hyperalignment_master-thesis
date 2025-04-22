@@ -5,6 +5,8 @@ from pingouin import partial_corr
 import pandas as pd
 import numpy as np
 from sklearn.covariance import GraphicalLasso
+from nilearn import datasets
+from nilearn.image import load_img
 
 def create_data_matrix(data_4D, brain_mask=None):
     """
@@ -60,6 +62,85 @@ def create_conn_mat(data):
     # Handle NaN values resulted by divide by 0 
     conn_mat = np.nan_to_num(conn_mat, nan=0.0)
             
+    return conn_mat
+
+# FIX ME: need to resample to 5mm 
+cort_atlas = datasets.fetch_atlas_harvard_oxford('cort-maxprob-thr25-2mm')
+subcort_atlas = datasets.fetch_atlas_harvard_oxford('sub-maxprob-thr25-2mm')
+
+def define_targets(cort_atlas=cort_atlas, subcort_atlas=subcort_atlas):
+    """
+    Load and combine Harvard-Oxford cortical and subcortical atlases.
+    
+    Args:
+        cort_atlas: Cortical atlas data
+        subcort_atlas: Subcortical atlas data
+        
+    Returns:
+        tuple: Flattened cortical and subcortical atlas data
+    """
+    # Load and combine both atlases
+    cort_img = load_img(cort_atlas.maps)
+    subcort_img = load_img(subcort_atlas.maps)
+
+    # Get data from both atlases
+    cort_data = cort_img.get_fdata()
+    subcort_data = subcort_img.get_fdata()
+    
+    # Reshape atlases to match data dimensions
+    cort_data_flat = cort_data.flatten()
+    subcort_data_flat = subcort_data.flatten()
+
+    return cort_data_flat, subcort_data_flat
+
+def create_conn_matt_new(data):  # FIX ME: IN DEVELOPING - CONSIDER - how about brain mask??? brain mask shift everything 
+                                # data got from searchlight is different
+                                # fix: subtract not from data for serachlight but whole brain data to create target timeseries 
+    """
+    Create connectivity matrix between Harvard-Oxford atlas regions and voxels.
+    
+    Args:
+        data (np.ndarray): Data matrix of shape (timepoints, voxels)
+        
+    Returns:
+        np.ndarray: Connectivity matrix of shape (n_regions, n_voxels) representing correlations
+                   between Harvard-Oxford atlas regions and voxels
+    """
+    # Get atlas data
+    cort_data, subcort_data = define_targets()
+
+    # Get number of regions
+    n_cort_regions = int(np.max(cort_data))
+    n_subcort_regions = int(np.max(subcort_data))
+    n_regions = n_cort_regions + n_subcort_regions
+    
+    n_voxels = data.shape[1]
+    conn_mat = np.zeros((n_regions, n_voxels))
+
+    # For each cortical region
+    for region in range(1, n_cort_regions + 1):
+        # Get voxels belonging to this region
+        region_mask = (cort_data == region)
+        
+        if np.sum(region_mask) > 0:
+            # Calculate mean time series for this region
+            region_ts = np.mean(data[:, region_mask], axis=1)
+            
+            # Calculate correlation with all voxels
+            conn_mat[region-1] = np.corrcoef(region_ts, data, rowvar=False)[0, 1:]
+
+    # For each subcortical region
+    for region in range(1, n_subcort_regions + 1):
+        # Get voxels belonging to this region
+        region_mask = (subcort_data == region)
+        
+        if np.sum(region_mask) > 0:
+            # Calculate mean time series for this region
+            region_ts = np.mean(data[:, region_mask], axis=1)
+            
+            # Calculate correlation with all voxels
+            conn_mat[n_cort_regions + region-1] = np.corrcoef(region_ts, data, rowvar=False)[0, 1:]
+    
     return conn_mat
 
 def create_conn_mat_partial_correlation(data):
@@ -157,8 +238,8 @@ def procrustes_hyperalign(data_list,  hyp_method = "RHA", ref_subject=None):
     
     # CREATE CONNECTIVITY MATRICES IF CHA IS USED
     if hyp_method == "CHA":
-        # normalized_data_list = [create_conn_mat(data) for data in normalized_data_list]
-        normalized_data_list = [create_conn_mat_partial_correlation(data) for data in normalized_data_list]
+        normalized_data_list = [create_conn_mat(data) for data in normalized_data_list]
+        # normalized_data_list = [create_conn_mat_partial_correlation(data) for data in normalized_data_list]
         normalized_data_list = [zscore(data) for data in normalized_data_list]
     
     # HYPERALIGNMENT TO COMMON MODEL

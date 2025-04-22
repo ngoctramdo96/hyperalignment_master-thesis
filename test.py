@@ -255,3 +255,60 @@ print("--- Partial Correlation Matrix ---")
 conn_mat = create_conn_mat_partial_correlation(synthetic_data_4D, brain_mask=None)
 print("Shape:", conn_mat.shape)
 print(conn_mat)
+
+
+#%%
+
+from nilearn import datasets
+from nilearn.image import load_img
+
+
+# Load Harvard-Oxford cortical and subcortical atlases at 5mm resolution
+cort_atlas = datasets.fetch_atlas_harvard_oxford('cort-maxprob-thr25-2mm')
+subcort_atlas = datasets.fetch_atlas_harvard_oxford('sub-maxprob-thr25-2mm')
+
+# Load and combine both atlases
+cort_img = load_img(cort_atlas.maps)
+subcort_img = load_img(subcort_atlas.maps)
+
+# Get data from both atlases
+cort_data = cort_img.get_fdata()
+subcort_data = subcort_img.get_fdata()
+
+#%%
+# Reshape atlases to match data dimensions
+cort_data_flat = cort_data.flatten()
+subcort_data_flat = subcort_data.flatten()
+
+# Initialize connectivity matrix
+n_cort_regions = len(cort_atlas.labels) - 1  # Subtract 1 to exclude background label
+n_subcort_regions = len(subcort_atlas.labels) - 1  # Subtract 1 to exclude background label
+n_regions = n_cort_regions + n_subcort_regions
+n_voxels = data.shape[1]
+conn_mat = np.zeros((n_regions, n_voxels))
+
+# For each cortical region
+for region in range(1, n_cort_regions + 1):
+    # Get voxels belonging to this region
+    region_mask = (cort_data_flat == region)
+    
+    if np.sum(region_mask) > 0:
+        # Calculate mean time series for this region
+        region_ts = np.mean(data[:, region_mask], axis=1)
+        
+        # Calculate correlation with all voxels
+        conn_mat[region-1] = np.corrcoef(region_ts, data, rowvar=False)[0, 1:]
+
+# For each subcortical region
+for region in range(1, n_subcort_regions + 1):
+    # Get voxels belonging to this region
+    region_mask = (subcort_data_flat == region)
+    
+    if np.sum(region_mask) > 0:
+        # Calculate mean time series for this region
+        region_ts = np.mean(data[:, region_mask], axis=1)
+        
+        # Calculate correlation with all voxels
+        conn_mat[n_cort_regions + region-1] = np.corrcoef(region_ts, data, rowvar=False)[0, 1:]
+
+
