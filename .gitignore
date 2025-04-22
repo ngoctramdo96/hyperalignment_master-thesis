@@ -3832,3 +3832,7 @@ neuroboros_tutorial/neuroboros.github.io
 neuroboros_tutorial/neuroboros.github.io
 neuroboros_tutorial/neuroboros.github.io
 neuroboros_tutorial/neuroboros.github.io
+__pycache__/hyperalign_perfmetrics.cpython-313.pyc
+__pycache__/hyperalign_procrustes.cpython-313.pyc
+__pycache__/hyperalign_searchlight.cpython-313.pyc
+__pycache__/hyperalign_visualization.cpython-313.pyc
