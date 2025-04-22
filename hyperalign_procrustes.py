@@ -60,6 +60,8 @@ def create_conn_mat(data):
     
     # Handle NaN values resulted by divide by 0 
     conn_mat = np.nan_to_num(conn_mat, nan=0.0)
+    # Set diagonal elements to 1
+    np.fill_diagonal(conn_mat, 1.0)
             
     return conn_mat
 
