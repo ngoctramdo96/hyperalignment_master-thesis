@@ -20,8 +20,8 @@ from nilearn import datasets
 # DEFINE PATHS #
 ################
 
-# base_path = "/media/tram/Elements"
-base_path = "C:/Users/Ngoc Tram Do/HESSENBOX/Tram project (Hamidreza Jamalabadi)"
+base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset"
+# base_path = "C:/Users/Ngoc Tram Do/HESSENBOX/Tram project (Hamidreza Jamalabadi)"
 nsd_numpy_dir = os.path.join(base_path, "nsddata_timeseries_numpy")
 
 test_dir = os.path.join(base_path, "test1")
@@ -41,8 +41,8 @@ subj0 = 1
 subj1 = 2
 
 # define part of the data to load
-fr = 20
-to = 70
+fr = 0
+to = 20
 
 # # load resting data
 # resting0_nib = nib.load(
@@ -120,7 +120,7 @@ correct_transmat ="zscore"
 ref_subject = 0
 mni_5mm_template = datasets.load_mni152_brain_mask(resolution=res).get_fdata()[fr:to, fr:to, fr:to]
 stride = 1
-radius = 2
+radius = 3
 
 #%%
 # HYPERALIGNMENT #
@@ -131,7 +131,7 @@ searchlight_hyperalign(
     [task0, task1],
     radius=radius,
     stride=stride,
-    hyp_method="RHA",
+    hyp_method="CHA",
     ref_subject=ref_subject,
     output_dir=os.path.join(test_dir, "task_derived"),
     correct_transmat=correct_transmat,
@@ -139,16 +139,16 @@ searchlight_hyperalign(
 )
 
 # hyperalign task data using resting-derived transmat
-searchlight_hyperalign(
-    [resting0, resting1],
-    radius=radius,
-    stride=stride,
-    hyp_method="CHA",
-    ref_subject=ref_subject,
-    output_dir=os.path.join(test_dir, "resting_derived"),
-    correct_transmat=correct_transmat,    
-    brain_mask=mni_5mm_template
-)
+# searchlight_hyperalign(
+#     [resting0, resting1],
+#     radius=radius,
+#     stride=stride,
+#     hyp_method="CHA",
+#     ref_subject=ref_subject,
+#     output_dir=os.path.join(test_dir, "resting_derived"),
+#     correct_transmat=correct_transmat,    
+#     brain_mask=mni_5mm_template
+# )
 
 #%%
 #################### CHECK RESULTS ####################
@@ -156,14 +156,13 @@ searchlight_hyperalign(
 
 n_subjects = 2
 subj_list = [0, 1]
-ref_subject
 
 # resting_derived_countmat = {}
 # task_derived_countmat = {}
 
 # Load transformation matrices and count matrices
 resting_CHA_transmat = []
-task_RHA_transmat = []
+task_CHA_transmat = []
 # Load transformation matrices
 
 
@@ -179,22 +178,22 @@ for subj in subj_list:
         resting_CHA_transmat.append(f['transmat'][()])
     
     # Load task-derived transformation matrix
-    task_transmat_path = os.path.join(test_dir, "task_derived", f"transmat_subj{subj+1:02d}_RHA_refsubj{refsubj_str}.h5")
-    with h5py.File(resting_transmat_path, 'r') as f:
-        task_RHA_transmat.append(f['transmat'][()])
+    task_transmat_path = os.path.join(test_dir, "task_derived", f"transmat_subj{subj+1:02d}_CHA_refsubj{refsubj_str}.h5")
+    with h5py.File(task_transmat_path, 'r') as f:
+        task_CHA_transmat.append(f['transmat'][()])
 
 
 #%%
 ## check results within each method
 normalized_data_task, aligned_data_task, common_model_task = hyperalign_whole_brain([task0, task1], 
-                                                                         task_RHA_transmat, 
-                                                                         brain_mask=mni_5mm_template,
-                                                                         hyp_method = "RHA")
-
-normalized_data_rest, aligned_data_rest, common_model_rest = hyperalign_whole_brain([resting0, resting1], 
-                                                                         resting_CHA_transmat, 
+                                                                         task_CHA_transmat, 
                                                                          brain_mask=mni_5mm_template,
                                                                          hyp_method = "CHA")
+
+# normalized_data_rest, aligned_data_rest, common_model_rest = hyperalign_whole_brain([resting0, resting1], 
+#                                                                          resting_CHA_transmat, 
+#                                                                          brain_mask=mni_5mm_template,
+#                                                                          hyp_method = "CHA")
 
 #%%
 
@@ -221,6 +220,17 @@ plt.plot(corr_tp_task_bef, label = "Task Before")
 plt.plot(corr_tp_task_aft, label = "Task After")
 plt.legend()
 plt.show()
+
+mean_corr_feature_task_bef = np.nanmean(corr_feature_task_bef)
+mean_corr_feature_task_aft = np.nanmean(corr_feature_task_aft)
+mean_corr_tp_task_bef = np.nanmean(corr_tp_task_bef)
+mean_corr_tp_task_aft = np.nanmean(corr_tp_task_aft)
+
+print("Mean feature correlation between task data before alignment: ", mean_corr_feature_task_bef)
+print("Mean feature correlation between task data after alignment: ", mean_corr_feature_task_aft)
+print("Mean timepoint correlation between task data before alignment: ", mean_corr_tp_task_bef)
+print("Mean timepoint correlation between task data after alignment: ", mean_corr_tp_task_aft)
+
 
 #%%
 # Resting data correlation
@@ -249,26 +259,59 @@ plt.legend()
 plt.show()
 
 #%% 
-
-mean_corr_feature_task_bef = np.nanmean(corr_feature_task_bef)
-mean_corr_feature_task_aft = np.nanmean(corr_feature_task_aft)
-mean_corr_tp_task_bef = np.nanmean(corr_tp_task_bef)
-mean_corr_tp_task_aft = np.nanmean(corr_tp_task_aft)
-
 mean_corr_feature_rest_bef = cal_isc(normalized_data_rest, isc_type="feature")[0,1]
 mean_corr_feature_rest_aft = cal_isc(aligned_data_rest, isc_type="feature")[0,1]
 mean_corr_tp_rest_bef = cal_isc(normalized_data_rest, isc_type="timepoint")[0,1]
 mean_corr_tp_rest_aft = cal_isc(aligned_data_rest, isc_type="timepoint")[0,1]
 
-print("Mean feature correlation between task data before alignment: ", mean_corr_feature_task_bef)
-print("Mean feature correlation between task data after alignment: ", mean_corr_feature_task_aft)
-print("Mean timepoint correlation between task data before alignment: ", mean_corr_tp_task_bef)
-print("Mean timepoint correlation between task data after alignment: ", mean_corr_tp_task_aft)
 
 print("Mean feature correlation between resting data before alignment: ", mean_corr_feature_rest_bef)
 print("Mean feature correlation between resting data after alignment: ", mean_corr_feature_rest_aft)
 print("Mean timepoint correlation between resting data before alignment: ", mean_corr_tp_rest_bef)
 print("Mean timepoint correlation between resting data after alignment: ", mean_corr_tp_rest_aft)
+
+#%%
+# Load perf metrics:
+path = os.path.join(test_dir, "resting_derived", "performance_metrics_CHA.h5")
+resting_CHA_metrics = {}
+with h5py.File(path, 'r') as f:
+    for key in f.keys():
+        resting_CHA_metrics[key] = f[key][()]
+
+path = os.path.join(test_dir, "task_derived", "performance_metrics_CHA.h5")
+task_CHA_metrics = {}
+with h5py.File(path, 'r') as f:
+    for key in f.keys():
+        task_CHA_metrics[key] = f[key][()]
+
+plt.plot(task_CHA_metrics['initial_local_disparity'][:1000])
+plt.plot(task_CHA_metrics['final_local_disparity'][:1000])
+plt.show()
+
+plt.plot(task_CHA_metrics['initial_local_feature_isc'])
+plt.plot(task_CHA_metrics['final_local_feature_isc'])
+plt.show()
+
+plt.plot(task_CHA_metrics['initial_local_tp_isc'])
+plt.plot(task_CHA_metrics['final_local_tp_isc'])
+plt.show()
+
+## local performance - CHA
+# plt.plot(resting_CHA_metrics['final_local_disparity'][:1000], label = "After", color="orange")
+# plt.plot(resting_CHA_metrics['initial_local_disparity'][:1000], label="Before")
+# plt.legend()
+# plt.show()
+
+# plt.plot(resting_CHA_metrics['final_local_feature_isc'], label = "After", color="orange")
+# plt.plot(resting_CHA_metrics['initial_local_feature_isc'], label="Before")
+# plt.legend()
+# plt.show()
+
+
+# plt.plot(resting_CHA_metrics['final_local_tp_isc'], label = "After", color="orange")
+# plt.plot(resting_CHA_metrics['initial_local_tp_isc'], label="Before")
+# plt.legend()
+# plt.show()
 
 #%%
 # Calculate Frobenius distance as disparity for task data
@@ -464,3 +507,37 @@ print("Task data shape:", task0.shape)
 print("Resting data shape:", resting0.shape)
 
 #%%
+# test identical data 
+
+identical_elements = task0 == resting1
+
+# Get indices where elements are identical
+identical_indices = np.where(identical_elements)
+print("Identical indices: ", identical_indices)
+
+# Check if there are any identical elements
+print(f"Number of identical elements: {np.sum(identical_elements)}")
+print(f"Number of non-identical elements: {np.sum(~identical_elements)}")
+
+# # Get values from both matrices where they are identical
+# task_identical_values = task_RHA_transmat[source_subj_num][identical_elements]
+# rest_identical_values = resting_CHA_transmat[source_subj_num][identical_elements]
+
+# Check if those identical values are 0
+print(f"All identical elements are 0: {np.all(task_identical_values == 0)}")
+print(f"Number of non-zero identical elements: {np.sum(task_identical_values != 0)}")
+
+# # Calculate the Frobenius distance as disparity between task_RHA_transmat and resting_CHA_transmat for each subject
+# for subj in range(len(task_RHA_transmat)):
+#     disparity = np.linalg.norm(task_RHA_transmat[subj] - resting_CHA_transmat[subj], 'fro')
+
+#     # Print the Frobenius distance for the subject
+#     print(f"Frobenius distance (disparity) for Subject {subj}: {disparity}")
+
+# # Calculate correlation between task-derived and resting-derived transformation matrices for each subject
+# for subj in range(len(task_RHA_transmat)):
+#     correlation = np.corrcoef(task_RHA_transmat[subj].flatten(), resting_CHA_transmat[subj].flatten())[0, 1]
+    
+#     # Print the correlation for the subject
+#     print(f"Correlation between task and resting transformation matrices for Subject {subj}: {correlation}")
+

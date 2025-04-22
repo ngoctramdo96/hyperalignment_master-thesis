@@ -6,10 +6,12 @@ import os
 
 #%%
 # DEFINE DOWNSAMPLING
-base_path = "D:/nsd_tram/natural-scenes-dataset"
+# base_path = "D:/nsd_tram/natural-scenes-dataset"
+base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset"
+
 mni_normalization_dir = os.path.join(base_path, "nsddata_timeseries_MNInormalized")
 nsd_numpy_dir = os.path.join(base_path, "nsddata_timeseries_numpy")
-nsd_tensor_dir = os.path.join(base_path, "nsddata_timeseries_tensor")
+# nsd_tensor_dir = os.path.join(base_path, "nsddata_timeseries_tensor")
 
 template_dir = os.path.join(base_path, "nsddata", "templates")
 
@@ -39,7 +41,7 @@ interpmethod = "linear"
 # LOAD TEMPLATE, MASK and DETERMINE INPUTS
 
 mni_1mm_template = nib.load(os.path.join(template_dir, "MNI152_T1_1mm.nii.gz"))
-mni_5mm_template = datasets.load_mni152_brain_mask(resolution=res)
+mni_5mm_template = datasets.load_mni152_template(resolution=res)
 mni_mask = datasets.load_mni152_brain_mask(resolution=res)
 
 subjects = [1, 2]
@@ -65,7 +67,7 @@ for subj in subjects:
         masked_img = masking.unmask(masked_data, mni_mask) # change shape back to 4D
         
         # save downsampled data
-        nib.save(masked_img, f'{mni_normalization_dir}/subj{subj:02d}_timeseries_session{sess}_run{run:02d}-{targetspace}-masked.nii.gz')
+        # nib.save(masked_img, f'{mni_normalization_dir}/subj{subj:02d}_timeseries_session{sess}_run{run:02d}-{targetspace}-masked.nii.gz')
 
         # export to array 
         numpy_array = np.asanyarray(masked_img.dataobj)  # Efficient alternative to get_fdata()
@@ -108,25 +110,25 @@ for subj in subjects:
 
 #%%
 # Convert numpy arrays to PyTorch tensors
-import torch
-import glob
+# import torch
+# import glob
 
-# Simple loop to load numpy arrays and convert to PyTorch tensors
-for subj in subjects:  
-    for run in runs:  
-        # Load numpy array
-        numpy_path = os.path.join(nsd_numpy_dir, 
-            f"subj{subj:02d}_timeseries_session{sess:02d}_run{run:02d}_MNI5mm_masked.npy")
-        numpy_array = np.load(numpy_path)
+# # Simple loop to load numpy arrays and convert to PyTorch tensors
+# for subj in subjects:  
+#     for run in runs:  
+#         # Load numpy array
+#         numpy_path = os.path.join(nsd_numpy_dir, 
+#             f"subj{subj:02d}_timeseries_session{sess:02d}_run{run:02d}_MNI5mm_masked.npy")
+#         numpy_array = np.load(numpy_path)
         
-        # Convert to PyTorch tensor
-        torch_tensor = torch.from_numpy(numpy_array)
+#         # Convert to PyTorch tensor
+#         torch_tensor = torch.from_numpy(numpy_array)
         
-        # Save tensor
-        torch_path = os.path.join(nsd_tensor_dir,
-            f"subj{subj:02d}_timeseries_session{sess:02d}_run{run:02d}_MNI5mm_masked.pt")
-        torch.save(torch_tensor, torch_path)
+#         # Save tensor
+#         torch_path = os.path.join(nsd_tensor_dir,
+#             f"subj{subj:02d}_timeseries_session{sess:02d}_run{run:02d}_MNI5mm_masked.pt")
+#         torch.save(torch_tensor, torch_path)
         
-        print(f"Converted subject {subj} session {sess} run {run}")
+#         print(f"Converted subject {subj} session {sess} run {run}")
         
 

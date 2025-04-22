@@ -127,6 +127,7 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method, brain_mask,
     print("Number of centers: ", total_centers)
             
     # hyperalign each searchlight
+    last_printed = 0
     for center_idx, center in enumerate(centers):
         
         # get neighboring voxels
@@ -176,8 +177,10 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method, brain_mask,
         final_local_tp_isc.append(local_results['final_tp_isc'][mask].mean())
         
         # print progress
-        if center_idx % 100 == 0:
-            print(f"Processed {(center_idx + 1)/total_centers*100:.2f}% searchlights")
+        progress = (center_idx + 1) / total_centers * 100
+        if progress - last_printed >= 25:
+            last_printed += 25
+            print(f"Processed {progress:.2f}% searchlights")
     
     ### NORMALIZE TRANSFORMATION MATRICES ###
     if correct_transmat == "zscore":
@@ -219,6 +222,7 @@ def hyperalign_whole_brain(data_list, transmat_list, brain_mask, hyp_method="RHA
         
         if hyp_method == "CHA":
             normalized = create_conn_mat(normalized)
+
             
         normalized_data.append(zscore(normalized))
         
