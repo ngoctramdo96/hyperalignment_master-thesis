@@ -48,121 +48,78 @@ def zscore(data, axis=0):
     data_std = np.where(data_std == 0, 1e-10, data_std)
     return data_centered / data_std
 
-def create_conn_mat(data):
+def create_conn_mat(data, targets=None):
     """
-    data (np.ndarray): Data matrix of shape (timepoints, voxels)
-    Create a connectivity matrix of shape (voxels, voxels) from a data matrix of shape (timepoints, voxels).
+    Calculates a correlation matrix.
+
+    If targets is None, calculates the voxel-to-voxel correlation matrix.
+    If targets is provided, calculates the target-to-voxel correlation matrix.
+
+    Args:
+        data (np.ndarray): Data matrix of shape (timepoints, voxels).
+                           Represents the timeseries for each voxel.
+        targets (np.ndarray, optional): Target matrix of shape (timepoints, num_targets).
+                                        Represents the timeseries for each target.
+                                        Defaults to None.
+
+    Returns:
+        np.ndarray:
+            - If targets is None: A correlation matrix of shape (voxels, voxels).
+            - If targets is provided: A correlation matrix of shape (num_targets, voxels),
+              where conn_mat[i, j] is the correlation between the i-th target
+              and the j-th voxel.
     """
+    # Input validation for data
     if np.any(np.isnan(data)):
-        raise ValueError("Input data contains NaN values. Please clean the data before proceeding.")
-    
-    conn_mat = np.corrcoef(data, rowvar=False) # correlation between columns/voxels/features
-    
-    # Handle NaN values resulted by divide by 0 
-    conn_mat = np.nan_to_num(conn_mat, nan=0.0)
-    # Set diagonal elements to 1
-    np.fill_diagonal(conn_mat, 1.0)
-            
+        raise ValueError("Input 'data' contains NaN values. Please clean the data before proceeding.")
+
+    num_timepoints_data, num_voxels = data.shape
+
+    if targets is None:
+        # --- Voxel-to-Voxel Correlation ---
+        conn_mat = np.corrcoef(data, rowvar=False)
+        # Handle potential NaN values resulting from columns with zero variance
+        conn_mat = np.nan_to_num(conn_mat, nan=0.0)
+        np.fill_diagonal(conn_mat, 1.0)
+
+    else:
+        # --- Target-to-Voxel Correlation ---
+        if targets.ndim == 1:
+            targets = targets.reshape(-1, 1)
+
+        num_timepoints_targets, num_targets = targets.shape
+
+        # Check for matching timepoints dimension
+        if num_timepoints_data != num_timepoints_targets:
+            raise ValueError(f"Data ({num_timepoints_data} timepoints) and targets ({num_timepoints_targets} timepoints) must have the same number of timepoints.")
+
+        # Calculate the full correlation matrix between targets and data columns
+        # Structure of the full correlation matrix:
+        # [[ Target-Target Corr,  Target-Voxel Corr ],
+        #  [ Voxel-Target Corr,   Voxel-Voxel Corr  ]]
+        conn_mat = np.corrcoef(targets, data, rowvar=False)[:num_targets, num_targets:]
+        conn_mat = np.nan_to_num(conn_mat, nan=0.0)
+
     return conn_mat
 
-# FIX ME: need to resample to 5mm 
-cort_atlas = datasets.fetch_atlas_harvard_oxford('cort-maxprob-thr25-2mm')
-subcort_atlas = datasets.fetch_atlas_harvard_oxford('sub-maxprob-thr25-2mm')
+# def create_conn_mat_partial_correlation(data):
+#     """
+#     data (np.ndarray): Data matrix of shape (timepoints, voxels)
+#     """
+#     n_voxels = data.shape[1]
+#     connectivity_matrix = np.eye(n_voxels)
 
-def define_targets(cort_atlas=cort_atlas, subcort_atlas=subcort_atlas):
-    """
-    Load and combine Harvard-Oxford cortical and subcortical atlases.
-    
-    Args:
-        cort_atlas: Cortical atlas data
-        subcort_atlas: Subcortical atlas data
-        
-    Returns:
-        tuple: Flattened cortical and subcortical atlas data
-    """
-    # Load and combine both atlases
-    cort_img = load_img(cort_atlas.maps)
-    subcort_img = load_img(subcort_atlas.maps)
+#     df = pd.DataFrame(data)
 
-    # Get data from both atlases
-    cort_data = cort_img.get_fdata()
-    subcort_data = subcort_img.get_fdata()
-    
-    # Reshape atlases to match data dimensions
-    cort_data_flat = cort_data.flatten()
-    subcort_data_flat = subcort_data.flatten()
+#     # Compute partial correlations pairwise
+#     for i in range(n_voxels):
+#         for j in range(i+1, n_voxels):
+#             covar = list(df.columns.drop([i, j]))  # Control for all other voxels
+#             r = partial_corr(data=df, x=i, y=j, covar=covar)['r'].values[0]
+#             connectivity_matrix[i, j] = r
+#             connectivity_matrix[j, i] = r  # Symmetry
 
-    return cort_data_flat, subcort_data_flat
-
-def create_conn_matt_new(data):  # FIX ME: IN DEVELOPING - CONSIDER - how about brain mask??? brain mask shift everything 
-                                # data got from searchlight is different
-                                # fix: subtract not from data for serachlight but whole brain data to create target timeseries 
-    """
-    Create connectivity matrix between Harvard-Oxford atlas regions and voxels.
-    
-    Args:
-        data (np.ndarray): Data matrix of shape (timepoints, voxels)
-        
-    Returns:
-        np.ndarray: Connectivity matrix of shape (n_regions, n_voxels) representing correlations
-                   between Harvard-Oxford atlas regions and voxels
-    """
-    # Get atlas data
-    cort_data, subcort_data = define_targets()
-
-    # Get number of regions
-    n_cort_regions = int(np.max(cort_data))
-    n_subcort_regions = int(np.max(subcort_data))
-    n_regions = n_cort_regions + n_subcort_regions
-    
-    n_voxels = data.shape[1]
-    conn_mat = np.zeros((n_regions, n_voxels))
-
-    # For each cortical region
-    for region in range(1, n_cort_regions + 1):
-        # Get voxels belonging to this region
-        region_mask = (cort_data == region)
-        
-        if np.sum(region_mask) > 0:
-            # Calculate mean time series for this region
-            region_ts = np.mean(data[:, region_mask], axis=1)
-            
-            # Calculate correlation with all voxels
-            conn_mat[region-1] = np.corrcoef(region_ts, data, rowvar=False)[0, 1:]
-
-    # For each subcortical region
-    for region in range(1, n_subcort_regions + 1):
-        # Get voxels belonging to this region
-        region_mask = (subcort_data == region)
-        
-        if np.sum(region_mask) > 0:
-            # Calculate mean time series for this region
-            region_ts = np.mean(data[:, region_mask], axis=1)
-            
-            # Calculate correlation with all voxels
-            conn_mat[n_cort_regions + region-1] = np.corrcoef(region_ts, data, rowvar=False)[0, 1:]
-    
-    return conn_mat
-
-def create_conn_mat_partial_correlation(data):
-    """
-    data (np.ndarray): Data matrix of shape (timepoints, voxels)
-    """
-    n_voxels = data.shape[1]
-    connectivity_matrix = np.eye(n_voxels)
-
-    df = pd.DataFrame(data)
-
-    # Compute partial correlations pairwise
-    for i in range(n_voxels):
-        for j in range(i+1, n_voxels):
-            covar = list(df.columns.drop([i, j]))  # Control for all other voxels
-            r = partial_corr(data=df, x=i, y=j, covar=covar)['r'].values[0]
-            connectivity_matrix[i, j] = r
-            connectivity_matrix[j, i] = r  # Symmetry
-
-    return connectivity_matrix
-
+#     return connectivity_matrix
 
 # def create_conn_mat_partial_correlation(data, alpha=0.5):
 #     """
@@ -188,101 +145,100 @@ def create_conn_mat_partial_correlation(data):
 #     return partial_corr
 
 
-# def cal_procrustes_transmat(data, reference):
-#     """
-#     Compute the orthogonal Procrustes transformation
-#     """
-#     U, _, Vt = np.linalg.svd(data.T @ reference)
-#     return U @ Vt
-
-
-def cal_procrustes_transmat_truncated(data, reference, var_thresh=0.8, cond_thresh=1e5):
+def cal_procrustes_transmat(data, reference):
     """
-    Compute the orthogonal Procrustes transformation with SVD truncation
-    to retain a target proportion of variance if the matrix is ill-conditioned.
-
-    Parameters:
-    - data
-    - reference
-    - var_thresh: float, desired variance proportion to retain (e.g., 0.8 for 80%)
-    - cond_thresh: float, threshold for ill-conditioning
-
-    Returns:
-    - R:          np.ndarray, transformation matrix (voxels x voxels)
+    Compute the orthogonal Procrustes transformation
     """
-    product = data.T @ reference
-    U, S, Vt = np.linalg.svd(product)
-    condition_number = S[0] / (S[-1] + 1e-12)  # Avoid divide by zero
+    U, _, Vt = np.linalg.svd(data.T @ reference)
+    return U @ Vt
 
-    if condition_number > cond_thresh:
-        # print(f"Ill-conditioned matrix detected (cond={condition_number:.2e}), applying variance-based SVD truncation.")
+
+# def cal_procrustes_transmat_truncated(data, reference, var_thresh=0.8, cond_thresh=1e5):
+#     """
+#     Compute the orthogonal Procrustes transformation with SVD truncation
+#     to retain a target proportion of variance if the matrix is ill-conditioned.
+
+#     Parameters:
+#     - data
+#     - reference
+#     - var_thresh: float, desired variance proportion to retain (e.g., 0.8 for 80%)
+#     - cond_thresh: float, threshold for ill-conditioning
+
+#     Returns:
+#     - R:          np.ndarray, transformation matrix (voxels x voxels)
+#     """
+#     product = data.T @ reference
+#     U, S, Vt = np.linalg.svd(product)
+#     condition_number = S[0] / (S[-1] + 1e-12)  # Avoid divide by zero
+
+#     if condition_number > cond_thresh:
+#         # print(f"Ill-conditioned matrix detected (cond={condition_number:.2e}), applying variance-based SVD truncation.")
         
-        # Calculate cumulative explained variance
-        variance_ratios = S**2 / np.sum(S**2)
-        cumulative_variance = np.cumsum(variance_ratios)
+#         # Calculate cumulative explained variance
+#         variance_ratios = S**2 / np.sum(S**2)
+#         cumulative_variance = np.cumsum(variance_ratios)
 
-        # Find minimum number of components to reach desired variance
-        k = np.searchsorted(cumulative_variance, var_thresh) + 1
-        # print(f"Keeping top {k} components to retain at least {var_thresh*100:.0f}% variance.")
+#         # Find minimum number of components to reach desired variance
+#         k = np.searchsorted(cumulative_variance, var_thresh) + 1
+#         # print(f"Keeping top {k} components to retain at least {var_thresh*100:.0f}% variance.")
 
-        # Truncate
-        U_k = U[:, :k]
-        S_k = S[:k]
-        Vt_k = Vt[:k, :]
-        R = U_k @ np.diag(S_k) @ Vt_k
-    else:
-        R = U @ Vt  # Classic orthogonal Procrustes
+#         # Truncate
+#         U_k = U[:, :k]
+#         S_k = S[:k]
+#         Vt_k = Vt[:k, :]
+#         R = U_k @ np.diag(S_k) @ Vt_k
+#     else:
+#         R = U @ Vt  # Classic orthogonal Procrustes
 
-    return R
-
-
-
-def cal_procrustes_transmat(data, reference, threshold=1e-2, cond_thresh=1e-5):
-    """
-    Compute the orthogonal Procrustes transformation with optional 
-    regularization if the matrix is ill-conditioned.
-
-    Parameters:
-    - data
-    - reference
-    - threshold:  float, minimum allowed singular value (for clipping)
-    - cond_thresh: float, threshold above which we consider the matrix ill-conditioned
-
-    Returns:
-    - R:          np.ndarray, transformation matrix (voxels x voxels)
-    """
-
-    product = data.T @ reference
-    U, S, Vt = np.linalg.svd(product)
-
-    # regularization with clipping seem to make it worst
-    # condition_number = S[0] / (S[-1] + 1e-12)  # Avoid divide by zero
-
-    # if condition_number > cond_thresh:
-    #     print(f"Ill-conditioned matrix detected (cond={condition_number:.2e}), applying singular value clipping.")
-    #     S = np.clip(S, threshold, None)
-    #     R = U @ np.diag(S) @ Vt
-    # else:
-    #     R = U @ Vt  # Classic orthogonal Procrustes
-
-    R = U @ Vt
-
-    return R
+#     return R
 
 
-def procrustes_hyperalign(data_list,  hyp_method = "RHA", ref_subject=None):
+
+# def cal_procrustes_transmat(data, reference, threshold=1e-2, cond_thresh=1e-5):
+#     """
+#     Compute the orthogonal Procrustes transformation with optional 
+#     regularization if the matrix is ill-conditioned.
+
+#     Parameters:
+#     - data
+#     - reference
+#     - threshold:  float, minimum allowed singular value (for clipping)
+#     - cond_thresh: float, threshold above which we consider the matrix ill-conditioned
+
+#     Returns:
+#     - R:          np.ndarray, transformation matrix (voxels x voxels)
+#     """
+
+#     product = data.T @ reference
+#     U, S, Vt = np.linalg.svd(product)
+
+#     # regularization with clipping seem to make it worst
+#     # condition_number = S[0] / (S[-1] + 1e-12)  # Avoid divide by zero
+
+#     # if condition_number > cond_thresh:
+#     #     print(f"Ill-conditioned matrix detected (cond={condition_number:.2e}), applying singular value clipping.")
+#     #     S = np.clip(S, threshold, None)
+#     #     R = U @ np.diag(S) @ Vt
+#     # else:
+#     #     R = U @ Vt  # Classic orthogonal Procrustes
+
+#     R = U @ Vt
+
+#     return R
+
+
+def procrustes_hyperalign(data_list,  hyp_method = "RHA", ref_subject=None, CHA_targets = None):
     """
     Performs Procrustes hyperalignment between multiple fMRI data matrices.
     
     Args:
         data_list (list of np.ndarray): List of fMRI data matrices of shape (timepoints, voxels) or 4D (x,y,z,t)
-        normalize_method (str): The method to use for normalization the input data. Either "euclidean" or "zscore" or None
         hyp_method (str): The method to use for hyperalignment. Either "RHA" for response-based hyperalignment or "CHA" for connectivity-based hyperalignment
         ref_subject (int): The index of the reference subject, if None, align to common model, index starts from 0
     Returns:
         dict containing:
             aligned_data_list (list of np.ndarray): List of aligned data matrices
-            transformation_matrices (list of np.ndarray): List of orthogonal transformation matrices
+            transformation_matrices (list of np.ndarray): List of transformation matrices
             common_model (np.ndarray): The mean of all aligned data, equal the reference subject's data if ref_subject is not None
             initial_disparity_mat (np.ndarray): Matrix of initial disparities between all pairs of subjects
             final_disparity_mat (np.ndarray): Matrix of final disparities between all pairs of subjects
@@ -308,8 +264,12 @@ def procrustes_hyperalign(data_list,  hyp_method = "RHA", ref_subject=None):
     
     # CREATE CONNECTIVITY MATRICES IF CHA IS USED
     if hyp_method == "CHA":
-        normalized_data_list = [create_conn_mat(data) for data in normalized_data_list]
-        # normalized_data_list = [create_conn_mat_partial_correlation(data) for data in normalized_data_list]
+        if CHA_targets is None:
+            normalized_data_list = [create_conn_mat(data) for data in normalized_data_list]
+            # normalized_data_list = [create_conn_mat_partial_correlation(data) for data in normalized_data_list]
+        else:
+            normalized_data_list = [create_conn_mat(data, targets=CHA_targets) for data in normalized_data_list]
+
         normalized_data_list = [zscore(data) for data in normalized_data_list]
     
     # HYPERALIGNMENT TO COMMON MODEL

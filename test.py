@@ -660,3 +660,193 @@ print("\nMean columnwise correlation:", np.mean(conn_columnwise_corr))
 import numpy as np 
 for i in range(4,4):
     print(i)
+
+#%%
+
+def define_targets(data, atlas):
+    """
+    Create target time series by averaging voxels within each region defined in atlas.
+    
+    Args:
+        data (np.ndarray): Data matrix of shape (timepoints, voxels)
+        atlas (np.ndarray): Atlas array of shape (x, y, z) containing integer region labels
+        
+    Returns:
+        np.ndarray: Matrix of shape (timepoints, n_regions) containing averaged time series for each region
+    """
+    # Reshape 3D atlas to 1D array
+    atlas_flat = atlas.reshape(-1)
+    
+    # Get number of unique regions (excluding 0/background)
+    regions = np.unique(atlas_flat)
+    regions = regions[regions != 0]  # Remove 0/background
+    n_regions = len(regions)
+    
+    # Initialize output matrix
+    target_ts = np.zeros((data.shape[0], n_regions))
+    
+    # For each region, calculate mean time series
+    for i, region in enumerate(regions):
+        region_mask = (atlas_flat == region)
+        if np.sum(region_mask) > 0:  # Check if region has any voxels
+            target_ts[:, i] = np.mean(data[:, region_mask], axis=1)
+            
+    return target_ts
+
+#%%
+import numpy as np
+# Create fake data for testing define_targets function
+n_timepoints = 100
+n_voxels = 1000  # Total voxels (10x10x10 cube)
+fake_data = np.random.randn(n_timepoints, n_voxels)  # Random time series data
+
+# Create a simple 3D atlas with 4 regions (10x10x10 cube)
+atlas_shape = (10, 10, 10)
+fake_atlas = np.zeros(atlas_shape)
+
+# Create 4 distinct regions in different corners of the cube
+fake_atlas[0:3, 0:3, 0:3] = 1  # Region 1 in one corner
+fake_atlas[5:10, 0:5, 0:5] = 2  # Region 2 in another corner
+fake_atlas[0:5, 5:10, 5:10] = 3  # Region 3 in another corner
+fake_atlas[5:10, 5:10, 5:10] = 4  # Region 4 in another corner
+
+# Test the function
+target_timeseries = define_targets(fake_data, fake_atlas)
+
+print("Shape of target timeseries:", target_timeseries.shape)
+print("Expected shape: ({} timepoints, {} regions)".format(n_timepoints, 4))
+
+# Verify that each region has distinct time series
+print("\nCorrelation between region time series:")
+corr_matrix = np.corrcoef(target_timeseries.T)
+print(corr_matrix)
+
+
+#%%
+import numpy as np
+
+def create_conn_mat(data, targets=None):
+    """
+    Calculates a correlation matrix.
+
+    If targets is None, calculates the voxel-to-voxel correlation matrix.
+    If targets is provided, calculates the target-to-voxel correlation matrix.
+
+    Args:
+        data (np.ndarray): Data matrix of shape (timepoints, voxels).
+                           Represents the timeseries for each voxel.
+        targets (np.ndarray, optional): Target matrix of shape (timepoints, num_targets).
+                                        Represents the timeseries for each target.
+                                        Defaults to None.
+
+    Returns:
+        np.ndarray:
+            - If targets is None: A correlation matrix of shape (voxels, voxels).
+            - If targets is provided: A correlation matrix of shape (num_targets, voxels),
+              where conn_mat[i, j] is the correlation between the i-th target
+              and the j-th voxel.
+    """
+    # Input validation for data
+    if np.any(np.isnan(data)):
+        raise ValueError("Input 'data' contains NaN values. Please clean the data before proceeding.")
+
+    num_timepoints_data, num_voxels = data.shape
+
+    if targets is None:
+        # --- Voxel-to-Voxel Correlation ---
+        conn_mat = np.corrcoef(data, rowvar=False)
+        # Handle potential NaN values resulting from columns with zero variance
+        conn_mat = np.nan_to_num(conn_mat, nan=0.0)
+        np.fill_diagonal(conn_mat, 1.0)
+
+    else:
+        # --- Target-to-Voxel Correlation ---
+        if targets.ndim == 1:
+            targets = targets.reshape(-1, 1)
+
+        num_timepoints_targets, num_targets = targets.shape
+
+        # Check for matching timepoints dimension
+        if num_timepoints_data != num_timepoints_targets:
+            raise ValueError(f"Data ({num_timepoints_data} timepoints) and targets ({num_timepoints_targets} timepoints) must have the same number of timepoints.")
+
+        # Calculate the full correlation matrix between targets and data columns
+        # Structure of the full correlation matrix:
+        # [[ Target-Target Corr,  Target-Voxel Corr ],
+        #  [ Voxel-Target Corr,   Voxel-Voxel Corr  ]]
+        conn_mat = np.corrcoef(targets, data, rowvar=False)[:num_targets, num_targets:]
+        conn_mat = np.nan_to_num(conn_mat, nan=0.0)
+
+    return conn_mat
+
+# --- Example Usage ---
+# Sample data
+timepoints = 100
+num_voxels = 50
+num_targets = 5
+
+# Generate random data and targets
+np.random.seed(42) # for reproducibility
+data_matrix = np.random.randn(timepoints, num_voxels)
+target_matrix = np.random.randn(timepoints, num_targets)
+
+# Add some correlation structure for demonstration (optional)
+data_matrix[:, 0] = target_matrix[:, 0] * 0.8 + np.random.randn(timepoints) * 0.2
+data_matrix[:, 10] = target_matrix[:, 1] * -0.6 + np.random.randn(timepoints) * 0.4
+
+# --- Case 1: Voxel-to-Voxel correlation ---
+try:
+    voxel_corr_matrix = create_conn_mat(data_matrix, targets=None)
+    print("--- Voxel-to-Voxel Correlation ---")
+    print(f"Data shape: {data_matrix.shape}")
+    print(f"Output correlation matrix shape: {voxel_corr_matrix.shape}") # Should be (voxels, voxels) -> (50, 50)
+    # print("Sample correlations (first 5x5):\n", voxel_corr_matrix[:5, :5])
+    print("-" * 30)
+except ValueError as e:
+    print(f"Error calculating voxel-voxel correlation: {e}")
+
+
+# --- Case 2: Target-to-Voxel correlation ---
+try:
+    target_voxel_corr_matrix = create_conn_mat(data_matrix, targets=target_matrix)
+    print("--- Target-to-Voxel Correlation ---")
+    print(f"Data shape: {data_matrix.shape}")
+    print(f"Targets shape: {target_matrix.shape}")
+    print(f"Output correlation matrix shape: {target_voxel_corr_matrix.shape}") # Should be (num_targets, voxels) -> (5, 50)
+    # print("Sample correlations (first 2 targets, first 5 voxels):\n", target_voxel_corr_matrix[:2, :5])
+    print("-" * 30)
+except ValueError as e:
+    print(f"Error calculating target-voxel correlation: {e}")
+
+# --- Case 3: Single Target ---
+try:
+    single_target = target_matrix[:, 0] # Get the first target as a 1D array
+    print(f"Single target shape (original): {single_target.shape}")
+    single_target_corr_matrix = create_conn_mat(data_matrix, targets=single_target)
+    print("--- Single Target-to-Voxel Correlation ---")
+    print(f"Data shape: {data_matrix.shape}")
+    print(f"Single Target shape (input): {single_target.shape}") # Should be (timepoints,)
+    print(f"Output correlation matrix shape: {single_target_corr_matrix.shape}") # Should be (1, voxels) -> (1, 50)
+    # print("Sample correlations (first 5 voxels):\n", single_target_corr_matrix[0, :5])
+    print("-" * 30)
+except ValueError as e:
+    print(f"Error calculating single target-voxel correlation: {e}")
+
+# --- Case 4: Mismatched timepoints (should raise ValueError) ---
+try:
+    mismatched_targets = np.random.randn(timepoints - 10, num_targets)
+    print("--- Mismatched Timepoints Test ---")
+    create_conn_mat(data_matrix, targets=mismatched_targets)
+except ValueError as e:
+    print(f"Successfully caught expected error: {e}")
+    print("-" * 30)
+
+# --- Case 5: Data with NaNs (should raise ValueError) ---
+try:
+    data_with_nan = data_matrix.copy()
+    data_with_nan[10, 5] = np.nan # Introduce a NaN
+    print("--- Data with NaN Test ---")
+    create_conn_mat(data_with_nan, targets=target_matrix)
+except ValueError as e:
+    print(f"Successfully caught expected error: {e}")
+    print("-" * 30)

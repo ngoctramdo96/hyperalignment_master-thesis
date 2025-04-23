@@ -59,6 +59,35 @@ def map_indices(old_indices, index_mapping):
     """Returns the new index for a given old index, or None if removed."""
     return [index_mapping[old_idx] for old_idx in old_indices]
 
+def define_targets(data, atlas):
+    """
+    Create target time series by averaging voxels within each region defined in atlas.
+    
+    Args:
+        data (np.ndarray): Data matrix of shape (timepoints, voxels)
+        atlas (np.ndarray): Atlas array of shape (x, y, z) containing integer region labels
+        
+    Returns:
+        np.ndarray: Matrix of shape (timepoints, n_regions) containing averaged time series for each region
+    """
+    # Reshape 3D atlas to 1D array
+    atlas_flat = atlas.reshape(-1)
+    
+    # Get number of unique regions (excluding 0/background)
+    regions = np.unique(atlas_flat)
+    regions = regions[regions != 0]  # Remove 0/background
+    n_regions = len(regions)
+    
+    # Initialize output matrix
+    target_ts = np.zeros((data.shape[0], n_regions))
+    
+    # For each region, calculate mean time series
+    for i, region in enumerate(regions):
+        region_mask = (atlas_flat == region)
+        if np.sum(region_mask) > 0:  # Check if region has any voxels
+            target_ts[:, i] = np.mean(data[:, region_mask], axis=1)
+            
+    return target_ts
 
 # # Example usage:
 # mask = [0, 1, 1, 0, 0, 1, 0, 1]  # 0 = Keep, 1 = Remove
@@ -76,7 +105,7 @@ def map_indices(old_indices, index_mapping):
 # print("Mapped New Indices:", new_indices)
 
 def searchlight_hyperalign(data_list, radius, stride, hyp_method, brain_mask, 
-                           ref_subject=None, correct_transmat="zscore", output_dir=None):
+                           ref_subject=None, correct_transmat="zscore", output_dir=None, CHA_targets_creation=False, atlas=None):
     """
     Perform searchlight-based hyperalignment with improved memory management.
     
@@ -125,7 +154,14 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method, brain_mask,
     centers = np.column_stack((x.ravel(), y.ravel(), z.ravel()))[::stride]
     total_centers = len(centers)
     print("Number of centers: ", total_centers)
-            
+
+    # for CHA create targets
+    if CHA_targets_creation:
+        targets = []
+        for data in data_list:
+            target_ts = define_targets(data, atlas)
+            targets.append(zscore(target_ts, axis=0))
+
     # hyperalign each searchlight
     last_printed = 0
     for center_idx, center in enumerate(centers):
@@ -146,9 +182,10 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method, brain_mask,
 
         # perform local hyperalignment
         local_results = procrustes_hyperalign(
-            local_image_data,
+            data_list=local_image_data,
             hyp_method=hyp_method,
-            ref_subject=ref_subject        
+            ref_subject=ref_subject,
+            CHA_targets=targets if CHA_targets_creation else None
         )
         
         # update the whole brain transformation matrices by adding the local transformation matrices at the corresponding voxel locations
