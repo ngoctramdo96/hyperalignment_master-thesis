@@ -1,5 +1,6 @@
 #%%
 import numpy as np
+# from hyperalign_procrustes import *
 from hyperalign_procrustes import *
 from hyperalign_image_reconstruction import voxel_tracking
 from math import prod
@@ -61,32 +62,53 @@ def map_indices(old_indices, index_mapping):
 
 def define_targets(data, atlas):
     """
-    Create target time series by averaging voxels within each region defined in atlas.
-    
+    Create target time series by averaging voxels within each region defined in the atlas
+    for 4D data.
+
     Args:
-        data (np.ndarray): Data matrix of shape (timepoints, voxels)
-        atlas (np.ndarray): Atlas array of shape (x, y, z) containing integer region labels
-        
+        data (np.ndarray): Data matrix of shape (x, y, z, timepoints).
+                           Assumes the last dimension represents time.
+        atlas (np.ndarray): Atlas array of shape (x, y, z) containing integer region labels.
+                            Spatial dimensions must match the first three dimensions of data.
+
     Returns:
-        np.ndarray: Matrix of shape (timepoints, n_regions) containing averaged time series for each region
+        np.ndarray: Matrix of shape (timepoints, n_regions) containing the averaged
+                    time series for each region. Returns None if dimensions mismatch.
     """
-    # Reshape 3D atlas to 1D array
-    atlas_flat = atlas.reshape(-1)
-    
-    # Get number of unique regions (excluding 0/background)
+    # --- Input Validation ---
+    if data.ndim != 4:
+        print(f"Error: Input data must be 4D (x, y, z, timepoints), but got {data.ndim}D.")
+        return None
+    if atlas.ndim != 3:
+        print(f"Error: Input atlas must be 3D (x, y, z), but got {atlas.ndim}D.")
+        return None
+    if data.shape[:3] != atlas.shape:
+        print(f"Error: Spatial dimensions of data {data.shape[:3]} do not match atlas dimensions {atlas.shape}.")
+        return None
+
+    # --- Reshaping ---
+    n_timepoints = data.shape[3]
+    n_voxels = np.prod(data.shape[:3])
+
+    # Reshape data from (x, y, z, timepoints) to (timepoints, voxels)
+    data_reshaped = data.reshape(n_voxels, n_timepoints).T
+    atlas_flat = atlas.reshape(-1) # atlas_flat shape is now (voxels,)
+
+    # --- Region Calculation ---
     regions = np.unique(atlas_flat)
-    regions = regions[regions != 0]  # Remove 0/background
+    regions = regions[regions != 0]  # Remove 0 if present
     n_regions = len(regions)
-    
+
     # Initialize output matrix
-    target_ts = np.zeros((data.shape[0], n_regions))
-    
-    # For each region, calculate mean time series
-    for i, region in enumerate(regions):
-        region_mask = (atlas_flat == region)
-        if np.sum(region_mask) > 0:  # Check if region has any voxels
-            target_ts[:, i] = np.mean(data[:, region_mask], axis=1)
-            
+    target_ts = np.zeros((n_timepoints, n_regions))
+
+    # --- Averaging ---
+    for i, region_label in enumerate(regions):
+        region_mask = (atlas_flat == region_label) # Shape: (voxels,)
+
+        if np.any(region_mask):
+            target_ts[:, i] = np.mean(data_reshaped[:, region_mask], axis=1)
+
     return target_ts
 
 # # Example usage:
@@ -248,21 +270,29 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method, brain_mask,
             f.create_dataset(f'transmat', data=transformation_matrices[subj])
 
 #%%
-def hyperalign_whole_brain(data_list, transmat_list, brain_mask, hyp_method="RHA", searchlight=True):
+def hyperalign_whole_brain(data_list, transmat_list, brain_mask, hyp_method="RHA", searchlight=True, atlas=None):
     
     normalized_data = []
     aligned_data = []
-    
+
     for i, img in enumerate(data_list):
+
         data_mat = create_data_matrix(img, brain_mask)
         normalized = zscore(data_mat, axis=0)
-        
-        if hyp_method == "CHA":
-            normalized = create_conn_mat(normalized)
 
-            
-        normalized_data.append(zscore(normalized))
-        
+        if atlas is None:
+            # Normalize data
+            if hyp_method == "RHA":
+                normalized_data.append(zscore(normalized))
+            elif hyp_method =="CHA":
+                normalized = create_conn_mat(normalized)
+                normalized_data.append(zscore(normalized))
+        else: 
+            targets = define_targets(img, atlas)
+            normalized = create_conn_mat(normalized, targets)
+            normalized_data.append(zscore(normalized))
+
+        # Perform alignment 
         aligned = normalized @ transmat_list[i]
         aligned = zscore(aligned)
         aligned_data.append(aligned)
