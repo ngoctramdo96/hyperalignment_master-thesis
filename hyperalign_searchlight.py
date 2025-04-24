@@ -126,7 +126,7 @@ def define_targets(data, atlas):
 # print("Old Indices:", old_indices)
 # print("Mapped New Indices:", new_indices)
 
-def searchlight_hyperalign(data_list, radius, stride, hyp_method, brain_mask, 
+def searchlight_hyperalign(data_list, radius, stride, hyp_input, brain_mask, hyp_met = "spatial", 
                            ref_subject=None, correct_transmat="zscore", output_dir=None, CHA_targets_creation=False, atlas=None):
     """
     Perform searchlight-based hyperalignment with improved memory management.
@@ -135,7 +135,7 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method, brain_mask,
         data_list (list of np.ndarray): List of fMRI data matrices of 4D (x,y,z,t)
         radius (float): Radius of searchlight sphere in voxel units
         stride (int): Stride of searchlight sphere in voxel units
-        hyp_method (str): Hyperalignment method ("RHA" or "CHA")
+        hyp_input (str): Hyperalignment method ("RHA" or "CHA")
         ref_subject (int): The index of the reference subject, if None, align to common model, index starts from 0
         correct_transmat (str): How to normalize the transformation matrices 
                               ("zscore", "count", or "none")
@@ -150,14 +150,20 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method, brain_mask,
     ### CALCULATE NUMBER OF VOXELS, SUBJECTS AND IMAGE SHAPE ###
     n_subjects = len(data_list)
     image_shape = data_list[0].shape
+    n_timepoints = data_list[0].shape[-1]
     if brain_mask is not None:
         n_voxels = int(np.sum(brain_mask))
     else:
         n_voxels = prod(data_list[0].shape[:-1])
         
     ### SET UP TRANSFORMATION MATRICES STORAGE ###
-    transformation_matrices = [np.eye(n_voxels) for _ in range(n_subjects)]
-    # count_matrices = [np.zeros((n_voxels, n_voxels)) for _ in range(n_subjects)]
+    if hyp_met == "spatial":
+        transformation_matrices = [np.eye(n_voxels) for _ in range(n_subjects)]
+        # count_matrices = [np.zeros((n_voxels, n_voxels)) for _ in range(n_subjects)]
+    elif hyp_met == "temporal":
+        transformation_matrices = [np.eye(n_timepoints) for _ in range(n_subjects)]
+        # count_matrices = [np.zeros((n_voxels, n_voxels)) for _ in range(n_subjects)]
+        
     
     ### SET UP PERFORMANCE METRICS STORAGE ###
     initial_local_disparity = []
@@ -205,7 +211,7 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method, brain_mask,
         # perform local hyperalignment
         local_results = procrustes_hyperalign(
             data_list=local_image_data,
-            hyp_method=hyp_method,
+            hyp_input=hyp_input,
             ref_subject=ref_subject,
             CHA_targets=targets if CHA_targets_creation else None
         )
@@ -215,6 +221,8 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method, brain_mask,
                                     for coord in local_image_coords] #before masking 
         index_mapping = create_index_mapping(brain_mask)  # Map before and after masking
         transmat_indices = map_indices(transmat_indices, index_mapping)  # Apply mapping
+        
+        # FIX ME: how to do this with temporal alignment 
         
         for subj in range(n_subjects):
             for i, idx in enumerate(transmat_indices):
@@ -247,7 +255,7 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method, brain_mask,
             transformation_matrices[subj] = zscore(transformation_matrices[subj], axis=0)
 
     ### SAVE PERFORMANCE METRICS ###
-    metrics_file_path = os.path.join(output_dir, f'performance_metrics_{hyp_method}.h5')
+    metrics_file_path = os.path.join(output_dir, f'performance_metrics_{hyp_input}.h5')
     with h5py.File(metrics_file_path, 'w') as f:
         # Create a dataset to save all performance metrics for all subjects
         f.create_dataset('initial_local_disparity', data=initial_local_disparity)
@@ -265,15 +273,17 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_method, brain_mask,
             refsubj_str = f"{refsubj_str:02d}"
         else:
             refsubj_str = "common"
-        subj_file_path = os.path.join(output_dir, f'transmat_subj{subj_str:02d}_{hyp_method}_refsubj{refsubj_str}.h5')
+        subj_file_path = os.path.join(output_dir, f'transmat_subj{subj_str:02d}_{hyp_input}_refsubj{refsubj_str}.h5')
         with h5py.File(subj_file_path, 'w') as f:
             f.create_dataset(f'transmat', data=transformation_matrices[subj])
 
 #%%
-def hyperalign_whole_brain(data_list, transmat_list, brain_mask, hyp_method="RHA", searchlight=True, atlas=None):
+def hyperalign_whole_brain(data_list, transmat_list, brain_mask, hyp_input="RHA", searchlight=True, atlas=None):
     
     normalized_data = []
     aligned_data = []
+    
+    #FIX ME, add temporal version
 
     for i, img in enumerate(data_list):
 
@@ -282,9 +292,9 @@ def hyperalign_whole_brain(data_list, transmat_list, brain_mask, hyp_method="RHA
 
         if atlas is None:
             # Normalize data
-            if hyp_method == "RHA":
+            if hyp_input == "RHA":
                 normalized_data.append(zscore(normalized))
-            elif hyp_method =="CHA":
+            elif hyp_input =="CHA":
                 normalized = create_conn_mat(normalized)
                 normalized_data.append(zscore(normalized))
         else: 

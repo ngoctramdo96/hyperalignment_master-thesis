@@ -227,13 +227,13 @@ def cal_procrustes_transmat(data, reference):
 #     return R
 
 
-def procrustes_hyperalign(data_list,  hyp_method = "RHA", ref_subject=None, CHA_targets = None):
+def procrustes_hyperalign(data_list,  hyp_input = "RHA", hyp_met="spatial", ref_subject=None, CHA_targets = None):
     """
     Performs Procrustes hyperalignment between multiple fMRI data matrices.
     
     Args:
         data_list (list of np.ndarray): List of fMRI data matrices of shape (timepoints, voxels) or 4D (x,y,z,t)
-        hyp_method (str): The method to use for hyperalignment. Either "RHA" for response-based hyperalignment or "CHA" for connectivity-based hyperalignment
+        hyp_input (str): The method to use for hyperalignment. Either "RHA" for response-based hyperalignment or "CHA" for connectivity-based hyperalignment
         ref_subject (int): The index of the reference subject, if None, align to common model, index starts from 0
     Returns:
         dict containing:
@@ -263,7 +263,7 @@ def procrustes_hyperalign(data_list,  hyp_method = "RHA", ref_subject=None, CHA_
     del data_list 
     
     # CREATE CONNECTIVITY MATRICES IF CHA IS USED
-    if hyp_method == "CHA":
+    if hyp_input == "CHA":
         if CHA_targets is None:
             normalized_data_list = [create_conn_mat(data) for data in normalized_data_list]
             # normalized_data_list = [create_conn_mat_partial_correlation(data) for data in normalized_data_list]
@@ -271,6 +271,10 @@ def procrustes_hyperalign(data_list,  hyp_method = "RHA", ref_subject=None, CHA_
             normalized_data_list = [create_conn_mat(normalized_data_list[i], CHA_targets[i]) for i in range(len(normalized_data_list))]
 
         normalized_data_list = [zscore(data) for data in normalized_data_list]
+        
+    # INVERSE THE MATRIX IF TEMPORAL MODE:
+    if hyp_met == "temporal":
+        normalized_data_list = [data.T for data in normalized_data_list] # voxel@time 
     
     # HYPERALIGNMENT TO COMMON MODEL
     if ref_subject is None:
@@ -311,7 +315,12 @@ def procrustes_hyperalign(data_list,  hyp_method = "RHA", ref_subject=None, CHA_
         
         # COMMON MODEL as the reference subject's data
         common_model = reference 
-        
+    
+    # INVERSE BACK TO TIMExVOXEL FOR CONSISTENCY
+    if hyp_met == "temporal":
+        common_model = common_model.T
+        normalized_data_list = [data.T for data in normalized_data_list] # timexvoxel
+        aligned_data_list = [data.T for data in aligned_data_list] # timexvoxel
         
     # CALCULATE PERFORMANCE METRICS
     initial_feature_isc = cal_isc(normalized_data_list, isc_type="feature")
@@ -325,7 +334,7 @@ def procrustes_hyperalign(data_list,  hyp_method = "RHA", ref_subject=None, CHA_
     
     return {
         'aligned_data_list': aligned_data_list,
-        'transformation_matrices': transformation_matrices,
+        'transformation_matrices': transformation_matrices, #if temporal - TxT
         'common_model': common_model,
         'initial_disparity_mat': initial_disparity_mat,
         'final_disparity_mat': final_disparity_mat,
