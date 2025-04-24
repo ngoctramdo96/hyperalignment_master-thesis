@@ -2,6 +2,10 @@
 # LOAD PACKAGES 
 import os
 import numpy as np
+np.float = float
+np.int = int
+np.bool = bool
+
 import nibabel as nib
 import matplotlib.pyplot as plt
 from nsdcode.nsd_mapdata import NSDmapdata
@@ -20,7 +24,7 @@ nsd_timeseries = nsd_datalocation(base_path=base_path, dir0='timeseries')
 #%%
 # Run map from func1mm to MNI1mm
 subjects = [1,2]
-runs = [1,2]         #1 and 14 are resting state, the others are task 
+runs = [3]         #1 and 14 are resting state, the others are task 
 sess = 21
 
 for subj in subjects:
