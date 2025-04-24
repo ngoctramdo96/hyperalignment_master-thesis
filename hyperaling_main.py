@@ -19,8 +19,9 @@ from nilearn import datasets
 
 base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset"
 nsd_numpy_dir = os.path.join(base_path, "nsddata_timeseries_numpy")
+template_dir = os.path.join(base_path, "nsddata", "templates")
 
-output_dir = os.path.join(base_path, "output")
+output_dir = os.path.join(base_path, "output_sl_atlas")
 os.makedirs(output_dir, exist_ok=True)
 os.makedirs(os.path.join(output_dir, "task_derived"), exist_ok=True)
 os.makedirs(os.path.join(output_dir, "resting_derived"), exist_ok=True)
@@ -51,8 +52,8 @@ for subj in subj_list:
         )
     task.append(data)
 
-mni_5mm_template = datasets.load_mni152_brain_mask(resolution=res).get_fdata()
-
+mni_5mm_mask = datasets.load_mni152_brain_mask(resolution=res).get_fdata()
+atlas = np.load(os.path.join(template_dir,"harvard_oxford_atlas_5mm.npy"))
 
 #%%
 ref_subject = 0
@@ -72,41 +73,45 @@ searchlight_hyperalign(
     ref_subject=ref_subject,
     output_dir=os.path.join(output_dir, "task_derived"),
     correct_transmat=correct_transmat,
-    brain_mask=mni_5mm_template
+    brain_mask=mni_5mm_mask
 )
 
-searchlight_hyperalign(
-    task,
-    radius=radius,
-    stride=stride,
-    hyp_method="CHA",  
-    ref_subject=ref_subject,
-    output_dir=os.path.join(output_dir, "task_derived"),
-    correct_transmat=correct_transmat,
-    brain_mask=mni_5mm_template
-)
+# searchlight_hyperalign(
+#     task,
+#     radius=radius,
+#     stride=stride,
+#     hyp_method="CHA",  
+#     ref_subject=ref_subject,
+#     output_dir=os.path.join(output_dir, "task_derived"),
+#     correct_transmat=correct_transmat,
+#     brain_mask=mni_5mm_mask
+# )
 
-searchlight_hyperalign(
-    resting,
-    radius=radius,
-    stride=stride,
-    hyp_method="CHA",
-    ref_subject=ref_subject,
-    output_dir=os.path.join(output_dir, "resting_derived"),
-    correct_transmat=correct_transmat,
-    brain_mask=mni_5mm_template
-)
+# searchlight_hyperalign(
+#     resting,
+#     radius=radius,
+#     stride=stride,
+#     hyp_method="CHA",
+#     ref_subject=ref_subject,
+#     output_dir=os.path.join(output_dir, "resting_derived"),
+#     correct_transmat=correct_transmat,
+#     brain_mask=mni_5mm_mask,
+#     CHA_targets_creation=True, 
+#     atlas=atlas
+# )
 
-searchlight_hyperalign(
-    resting,
-    radius=radius,
-    stride=stride,
-    hyp_method="RHA",
-    ref_subject=ref_subject,
-    output_dir=os.path.join(output_dir, "resting_derived"),
-    correct_transmat=correct_transmat,
-    brain_mask=mni_5mm_template
-)
+# searchlight_hyperalign(
+#     resting,
+#     radius=radius,
+#     stride=stride,
+#     hyp_method="RHA",
+#     ref_subject=ref_subject,
+#     output_dir=os.path.join(output_dir, "resting_derived"),
+#     correct_transmat=correct_transmat,
+#     brain_mask=mni_5mm_mask, 
+#     CHA_targets_creation=True,
+#     atlas=atlas
+# )
 
 # #%%
 # # TEST CROSS VALIDATION FOR RESTING STATE DATA 
@@ -129,7 +134,7 @@ searchlight_hyperalign(
 #     ref_subject=ref_subject,
 #     output_dir=os.path.join(output_dir, f"{data_type}_derived"),
 #     correct_transmat=correct_transmat,
-#     brain_mask=mni_5mm_template
+#     brain_mask=mni_5mm_mask
 # )
 
 #%%
@@ -147,7 +152,7 @@ searchlight_hyperalign(
 #         transmat.append(f['transmat'][()])
 
 # #check results within train data
-# train_data = [create_data_matrix(img, brain_mask=mni_5mm_template) for img in train]
+# train_data = [create_data_matrix(img, brain_mask=mni_5mm_mask) for img in train]
 # train_data = [zscore(train) for train in train_data]
 # isc_feat_bef = cal_isc(train_data, isc_type="feature")[0, 1]
 # isc_tp_bef = cal_isc(train_data, isc_type="timepoint")[0, 1]
@@ -166,7 +171,7 @@ searchlight_hyperalign(
 # print("Timepoint ISC after:", isc_tp_aft)
 
 # #check result with test data 
-# test_data = [create_data_matrix(img, brain_mask=mni_5mm_template) for img in test]
+# test_data = [create_data_matrix(img, brain_mask=mni_5mm_mask) for img in test]
 # test_data = [zscore(test) for test in test_data]
 # isc_feat_bef = cal_isc(test_data, isc_type="feature")[0, 1]
 # isc_tp_bef = cal_isc(test_data, isc_type="timepoint")[0, 1]
@@ -197,8 +202,8 @@ subj_list = [0, 1]
 ref_subject = 0
 
 resting_CHA_transmat = []
-resting_RHA_transmat = []
-task_CHA_transmat = []
+# resting_RHA_transmat = []
+# task_CHA_transmat = []
 task_RHA_transmat = []
 
 # Load transformation matrices
@@ -208,9 +213,9 @@ for subj in subj_list:
     with h5py.File(resting_transmat_path, 'r') as f:
         resting_CHA_transmat.append(f['transmat'][()])
 
-    resting_transmat_path = os.path.join(output_dir, "resting_derived", f"transmat_subj{subj+1:02d}_RHA_refsubj{ref_subject+1:02d}.h5")
-    with h5py.File(resting_transmat_path, 'r') as f:
-        resting_RHA_transmat.append(f['transmat'][()])
+    # resting_transmat_path = os.path.join(output_dir, "resting_derived", f"transmat_subj{subj+1:02d}_RHA_refsubj{ref_subject+1:02d}.h5")
+    # with h5py.File(resting_transmat_path, 'r') as f:
+    #     resting_RHA_transmat.append(f['transmat'][()])
         
 
     # Load task-derived transformation matrix
@@ -218,9 +223,9 @@ for subj in subj_list:
     with h5py.File(task_transmat_path, 'r') as f:
         task_RHA_transmat.append(f['transmat'][()])
 
-    task_transmat_path = os.path.join(output_dir, "task_derived", f"transmat_subj{subj+1:02d}_CHA_refsubj{ref_subject+1:02d}.h5")
-    with h5py.File(task_transmat_path, 'r') as f:
-        task_CHA_transmat.append(f['transmat'][()])
+    # task_transmat_path = os.path.join(output_dir, "task_derived", f"transmat_subj{subj+1:02d}_CHA_refsubj{ref_subject+1:02d}.h5")
+    # with h5py.File(task_transmat_path, 'r') as f:
+    #     task_CHA_transmat.append(f['transmat'][()])
 
 # Load perf metrics:
 path = os.path.join(output_dir, "resting_derived", "performance_metrics_CHA.h5")
@@ -235,35 +240,35 @@ with h5py.File(path, 'r') as f:
     for key in f.keys():
         task_RHA_metrics[key] = f[key][()]
 
-path = os.path.join(output_dir, "resting_derived", "performance_metrics_RHA.h5")
-resting_RHA_metrics = {}
-with h5py.File(path, 'r') as f:
-    for key in f.keys():
-        resting_RHA_metrics[key] = f[key][()]
+# path = os.path.join(output_dir, "resting_derived", "performance_metrics_RHA.h5")
+# resting_RHA_metrics = {}
+# with h5py.File(path, 'r') as f:
+#     for key in f.keys():
+#         resting_RHA_metrics[key] = f[key][()]
 
-path = os.path.join(output_dir, "task_derived", "performance_metrics_CHA.h5")
-task_CHA_metrics = {}
-with h5py.File(path, 'r') as f:
-    for key in f.keys():
-        task_CHA_metrics[key] = f[key][()]
+# path = os.path.join(output_dir, "task_derived", "performance_metrics_CHA.h5")
+# task_CHA_metrics = {}
+# with h5py.File(path, 'r') as f:
+#     for key in f.keys():
+#         task_CHA_metrics[key] = f[key][()]
 
 
 #%%
 ## local performance - RHA
-plt.plot(resting_RHA_metrics['final_local_disparity'][:1000], label = "After", color="orange")
-plt.plot(resting_RHA_metrics['initial_local_disparity'][:1000], label="Before")
-plt.legend()
-plt.show()
+# plt.plot(resting_RHA_metrics['final_local_disparity'][:1000], label = "After", color="orange")
+# plt.plot(resting_RHA_metrics['initial_local_disparity'][:1000], label="Before")
+# plt.legend()
+# plt.show()
 
-plt.plot(resting_RHA_metrics['final_local_feature_isc'], label = "After", color="orange")
-plt.plot(resting_RHA_metrics['initial_local_feature_isc'], label="Before")
-plt.legend()
-plt.show()
+# plt.plot(resting_RHA_metrics['final_local_feature_isc'], label = "After", color="orange")
+# plt.plot(resting_RHA_metrics['initial_local_feature_isc'], label="Before")
+# plt.legend()
+# plt.show()
 
-plt.plot(resting_RHA_metrics['final_local_tp_isc'], label = "After", color="orange")
-plt.plot(resting_RHA_metrics['initial_local_tp_isc'], label="Before")
-plt.legend()
-plt.show()
+# plt.plot(resting_RHA_metrics['final_local_tp_isc'], label = "After", color="orange")
+# plt.plot(resting_RHA_metrics['initial_local_tp_isc'], label="Before")
+# plt.legend()
+# plt.show()
 
 plt.plot(task_RHA_metrics['initial_local_disparity'][:1000])
 plt.plot(task_RHA_metrics['final_local_disparity'][:1000])
@@ -295,28 +300,29 @@ plt.plot(resting_CHA_metrics['initial_local_tp_isc'], label="Before")
 plt.legend()
 plt.show()
 
-plt.plot(task_CHA_metrics['initial_local_disparity'][:1000])
-plt.plot(task_CHA_metrics['final_local_disparity'][:1000])
-plt.show()
+# plt.plot(task_CHA_metrics['initial_local_disparity'][:1000])
+# plt.plot(task_CHA_metrics['final_local_disparity'][:1000])
+# plt.show()
 
-plt.plot(task_CHA_metrics['initial_local_feature_isc'])
-plt.plot(task_CHA_metrics['final_local_feature_isc'])
-plt.show()
+# plt.plot(task_CHA_metrics['initial_local_feature_isc'])
+# plt.plot(task_CHA_metrics['final_local_feature_isc'])
+# plt.show()
 
-plt.plot(task_CHA_metrics['initial_local_tp_isc'])
-plt.plot(task_CHA_metrics['final_local_tp_isc'])
-plt.show()
+# plt.plot(task_CHA_metrics['initial_local_tp_isc'])
+# plt.plot(task_CHA_metrics['final_local_tp_isc'])
+# plt.show()
 
 
 #%%
 normalized_data_task, aligned_data_task, common_model_task = hyperalign_whole_brain(task,
                                                                          task_RHA_transmat, 
-                                                                         brain_mask=mni_5mm_template,
+                                                                         brain_mask=mni_5mm_mask,
                                                                          hyp_method = "RHA")
 
 normalized_data_rest, aligned_data_rest, common_model_rest = hyperalign_whole_brain(resting, 
                                                                          resting_CHA_transmat, 
-                                                                         brain_mask=mni_5mm_template,
+                                                                         brain_mask=mni_5mm_mask,
+                                                                         atlas=atlas,
                                                                          hyp_method = "CHA")
 
 #%%
@@ -416,8 +422,8 @@ print("Mean timepoint correlation between resting data after alignment: ", np.me
 
 fr = 250
 to = 300
-normalized_data_rest_test = [data[fr:to, fr:to] for data in normalized_data_rest]
-aligned_data_rest_test = [data[fr:to, fr:to] for data in aligned_data_rest]
+normalized_data_rest_test = [data[:, fr:to] for data in normalized_data_rest]
+aligned_data_rest_test = [data[:, fr:to] for data in aligned_data_rest]
 
 plot_aligned_signals_timewise(normalized_data_rest_test, aligned_data_rest_test, input_type="voxelxvoxel")
 
@@ -441,9 +447,9 @@ plot_aligned_signals_timewise(normalized_data_rest_test, aligned_data_rest_test,
 
 # test subject 1 
 source_subj_num = 1 
-# _, aligned_data_resting_derived, _ = hyperalign_whole_brain([task[source_subj_num]], [resting_derived_transmat[source_subj_num]], brain_mask=mni_5mm_template, hyp_method="CHA")
-_, aligned_data_resting_derived, _ = hyperalign_whole_brain([task[source_subj_num]], [resting_CHA_transmat[source_subj_num]], brain_mask=mni_5mm_template, hyp_method="RHA")
+_, aligned_data_resting_derived, _ = hyperalign_whole_brain([task[source_subj_num]], [resting_CHA_transmat[source_subj_num]], brain_mask=mni_5mm_mask, hyp_method="RHA")
 
+# aligned_data_resting_derived[0] *=-1
 aligned_data_task_derived = aligned_data_task[source_subj_num]
 # aligned_data_task_derived = create_conn_mat(aligned_data_task_derived)
 
@@ -499,11 +505,61 @@ plt.tight_layout()
 plt.show()
 
 # Mean correlation across all voxels
-mean_corr = np.mean(all_correlations)
+mean_corr = np.mean(np.absolute(all_correlations))
 print(f"Mean correlation across ALL voxels: {mean_corr:.3f}")
 
 plt.plot(all_correlations, "bo", markersize=0.5)
 
+positive = np.where(np.array(all_correlations)>0)[0]
+negative = np.where(np.array(all_correlations)<0)[0]
+all_correlations = np.array(all_correlations)
+
+
+
+#%%
+# all_correlations = np.array(np.absolute(all_correlations))
+
+
+# Calculate mean and median
+mean_corr = np.mean(all_correlations)
+median_corr = np.median(all_correlations)
+
+# Define the bin edges from -1 to 1 with a width of 0.1
+# bins = np.arange(-1, 1.1, 0.1)
+bins = np.arange(-1, 1.1, 0.1)
+
+
+# Create the histogram
+plt.hist(all_correlations, bins=bins, edgecolor='black', alpha=0.7)
+
+# Add mean and median lines
+plt.axvline(mean_corr, color='red', linestyle='dashed', linewidth=1.5, label=f'Mean: {mean_corr:.2f}')
+plt.axvline(median_corr, color='blue', linestyle='dashed', linewidth=1.5, label=f'Median: {median_corr:.2f}')
+
+# Add labels, title, legend
+plt.xlabel('Voxelwise Correlation between task data derived \n by task_transmat and rest_transmat')
+plt.ylabel('Frequency')
+plt.title('Histogram of Correlation Coefficients')
+plt.legend()
+
+# Show the grid and plot
+plt.grid(True)
+plt.show()
+
+#%%
+# Example thresholds (you can change these)
+lower_threshold = -0.3
+upper_threshold = 0.3
+
+# Count values below lower_threshold or above upper_threshold
+extreme_count = np.sum((all_correlations < lower_threshold) | (all_correlations > upper_threshold))
+
+print(f'Number of correlations < {lower_threshold} or > {upper_threshold}: {extreme_count}')
+
+
+#%%
+part = negative[:100]
+plt.plot(range(len(part)), part, "bo", markersize=0.3)
 
  #%%
 # PLOT ALIGHNED SIGNALS - TIMEWISE#
@@ -559,10 +615,10 @@ plt.tight_layout()
 plt.show()
 
 # Mean correlation across all voxels
-mean_corr = np.mean(all_correlations)
-print(f"Mean correlation across ALL voxels: {mean_corr:.3f}")
+mean_corr = np.mean(np.absolute(all_correlations))
+print(f"Mean correlation across timepoints: {mean_corr:.3f}")
 
-plt.plot(all_correlations, "bo", markersize=0.2)
+plt.plot(all_correlations, "bo", markersize=0.4)
 #%%
 
 #%%

@@ -8,11 +8,11 @@ import os
 
 # --- Define paths ---
 # base_path = "D:/nsd_tram/natural-scenes-dataset"
-# base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset"
-# template_dir = os.path.join(base_path, "nsddata", "templates")
-base_path = "C:/Users/Ngoc Tram Do/HESSENBOX/Tram project (Hamidreza Jamalabadi)"
-template_dir = os.path.join(base_path, "test_atlas")
-os.makedirs(template_dir, exist_ok=True)
+base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset"
+template_dir = os.path.join(base_path, "nsddata", "templates")
+# base_path = "C:/Users/Ngoc Tram Do/HESSENBOX/Tram project (Hamidreza Jamalabadi)"
+# template_dir = os.path.join(base_path, "test_atlas")
+# os.makedirs(template_dir, exist_ok=True)
 
 
 # --- Load cortical and subcortical maxprob atlases ---
