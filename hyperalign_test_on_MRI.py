@@ -63,20 +63,20 @@ to = 20
 # load resting data in numpy format
 resting0 = np.load(
         os.path.join(nsd_numpy_dir, f"subj{subj0:02d}_timeseries_session{sess:02d}_run{run_resting:02d}_MNI{res}mm_masked.npy")
-    )[fr:to, fr:to, fr:to, :]
+    )#[fr:to, fr:to, fr:to, :]
 
 resting1 = np.load(
         os.path.join(nsd_numpy_dir, f"subj{subj1:02d}_timeseries_session{sess:02d}_run{run_resting:02d}_MNI{res}mm_masked.npy")
-    )[fr:to, fr:to, fr:to, :]
+    )#[fr:to, fr:to, fr:to, :]
 
 # load task data in numpy format
 task0 = np.load(
     os.path.join(nsd_numpy_dir, f"subj{subj0:02d}_timeseries_session{sess:02d}_run{run_task:02d}_MNI{res}mm_masked.npy")
-    )[fr:to, fr:to, fr:to, :]
+    )#[fr:to, fr:to, fr:to, :]
 
 task1 = np.load(
         os.path.join(nsd_numpy_dir, f"subj{subj1:02d}_timeseries_session{sess:02d}_run{run_task:02d}_MNI{res}mm_masked.npy")
-    )[fr:to, fr:to, fr:to, :]
+    )#[fr:to, fr:to, fr:to, :]
 
 #%%
 # from math import prod

@@ -283,8 +283,6 @@ def hyperalign_whole_brain(data_list, transmat_list, brain_mask, hyp_input="RHA"
     normalized_data = []
     aligned_data = []
     
-    #FIX ME, add temporal version
-
     for i, img in enumerate(data_list):
 
         data_mat = create_data_matrix(img, brain_mask)

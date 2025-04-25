@@ -1,6 +1,6 @@
 import numpy as np
 from hyperalign_perfmetrics import *
-from pingouin import partial_corr
+# from pingouin import partial_corr
 import pandas as pd
 import numpy as np
 from sklearn.covariance import GraphicalLasso
@@ -271,10 +271,6 @@ def procrustes_hyperalign(data_list,  hyp_input = "RHA", hyp_met="spatial", ref_
             normalized_data_list = [create_conn_mat(normalized_data_list[i], CHA_targets[i]) for i in range(len(normalized_data_list))]
 
         normalized_data_list = [zscore(data) for data in normalized_data_list]
-        
-    # INVERSE THE MATRIX IF TEMPORAL MODE:
-    if hyp_met == "temporal":
-        normalized_data_list = [data.T for data in normalized_data_list] # voxel@time 
     
     # HYPERALIGNMENT TO COMMON MODEL
     if ref_subject is None:
