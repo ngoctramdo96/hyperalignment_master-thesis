@@ -201,6 +201,8 @@ def procrustes_hyperalign(data_list,
                           max_iter=kwargs.get('cha_max_iter', 1000),
                           tol=kwargs.get('cha_tol', 1e-4))
                       for d in normalized]
+        
+        # normalized = [create_conn_mat(d) for d in normalized]
 
     # Align
     if ref_subject is None:
@@ -1198,7 +1200,7 @@ normalized_data_rest, aligned_data_rest, common_model_rest = hyperalign_whole_br
                                                                          resting_CHA_transmat, 
                                                                          brain_mask=mni_5mm_mask,
                                                                          hyp_method = "CHA", 
-                                                                         atlas=atlas)
+                                                                         atlas=None)
 
 #%%
 
