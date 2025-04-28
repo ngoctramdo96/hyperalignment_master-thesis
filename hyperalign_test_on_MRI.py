@@ -21,12 +21,12 @@ from nilearn import datasets
 ################
 
 # base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset"
-base_path = "C:/Users/Ngoc Tram Do/HESSENBOX/Shakiba_Hyperalignment"
-nsd_numpy_dir = base_path
-template_dir = os.path.join("C:/Users/Ngoc Tram Do/HESSENBOX/Tram project (Hamidreza Jamalabadi)", "test_atlas")
+base_path = r"D:\nsd_tram\natural-scenes-dataset"
+nsd_numpy_dir = os.path.join(base_path, "nsddata_timeseries_numpy")
+template_dir = os.path.join(base_path, "nsddata", "templates" )
 # nsd_numpy_dir = os.path.join(base_path, "nsddata_timeseries_numpy")
 
-test_dir = os.path.join(base_path, "test_output")
+test_dir = os.path.join(base_path, "test_output12")
 os.makedirs(test_dir, exist_ok=True)
 os.makedirs(os.path.join(test_dir, "task_derived"), exist_ok=True)
 os.makedirs(os.path.join(test_dir, "resting_derived"), exist_ok=True)
@@ -43,8 +43,8 @@ subj0 = 1
 subj1 = 2
 
 # define part of the data to load
-fr = 0
-to = 20
+fr = 20
+to = 25
 
 # # load resting data
 # resting0_nib = nib.load(
@@ -63,20 +63,20 @@ to = 20
 # load resting data in numpy format
 resting0 = np.load(
         os.path.join(nsd_numpy_dir, f"subj{subj0:02d}_timeseries_session{sess:02d}_run{run_resting:02d}_MNI{res}mm_masked.npy")
-    )#[fr:to, fr:to, fr:to, :]
+    )[fr:to, fr:to, fr:to, :]
 
 resting1 = np.load(
         os.path.join(nsd_numpy_dir, f"subj{subj1:02d}_timeseries_session{sess:02d}_run{run_resting:02d}_MNI{res}mm_masked.npy")
-    )#[fr:to, fr:to, fr:to, :]
+    )[fr:to, fr:to, fr:to, :]
 
 # load task data in numpy format
 task0 = np.load(
     os.path.join(nsd_numpy_dir, f"subj{subj0:02d}_timeseries_session{sess:02d}_run{run_task:02d}_MNI{res}mm_masked.npy")
-    )#[fr:to, fr:to, fr:to, :]
+    )[fr:to, fr:to, fr:to, :]
 
 task1 = np.load(
         os.path.join(nsd_numpy_dir, f"subj{subj1:02d}_timeseries_session{sess:02d}_run{run_task:02d}_MNI{res}mm_masked.npy")
-    )#[fr:to, fr:to, fr:to, :]
+    )[fr:to, fr:to, fr:to, :]
 
 #%%
 # from math import prod
@@ -129,30 +129,30 @@ atlas = np.load(os.path.join(template_dir,"harvard_oxford_atlas_5mm.npy"))[fr:to
 ##################
 
 # hyperalign task data using task-derived transmat
+searchlight_hyperalign(
+    [task0, task1],
+    radius=radius,
+    stride=stride,
+    hyp_input="CHA",
+    ref_subject=ref_subject,
+    output_dir=os.path.join(test_dir, "task_derived"),
+    correct_transmat=correct_transmat,
+    brain_mask=mni_5mm_mask
+)
+
+# hyperalign task data using resting-derived transmat
 # searchlight_hyperalign(
-#     [task0, task1],
+#     [resting0, resting1],
 #     radius=radius,
 #     stride=stride,
 #     hyp_method="CHA",
 #     ref_subject=ref_subject,
-#     output_dir=os.path.join(test_dir, "task_derived"),
-#     correct_transmat=correct_transmat,
-#     brain_mask=mni_5mm_mask
+#     output_dir=os.path.join(test_dir, "resting_derived"),
+#     correct_transmat=correct_transmat,    
+#     brain_mask=mni_5mm_mask, 
+#     CHA_targets_creation=True, 
+#     atlas=atlas
 # )
-
-# hyperalign task data using resting-derived transmat
-searchlight_hyperalign(
-    [resting0, resting1],
-    radius=radius,
-    stride=stride,
-    hyp_method="CHA",
-    ref_subject=ref_subject,
-    output_dir=os.path.join(test_dir, "resting_derived"),
-    correct_transmat=correct_transmat,    
-    brain_mask=mni_5mm_mask, 
-    CHA_targets_creation=True, 
-    atlas=atlas
-)
 
 #%%
 #################### CHECK RESULTS ####################
@@ -166,7 +166,7 @@ subj_list = [0, 1]
 
 # Load transformation matrices and count matrices
 resting_CHA_transmat = []
-# task_CHA_transmat = []
+task_RHA_transmat = []
 # Load transformation matrices
 
 
@@ -177,14 +177,14 @@ for subj in subj_list:
     else:
         refsubj_str = "common"
     # Load resting-derived transformation matrix
-    resting_transmat_path = os.path.join(test_dir, "resting_derived", f"transmat_subj{subj+1:02d}_CHA_refsubj{refsubj_str}.h5")
-    with h5py.File(resting_transmat_path, 'r') as f:
-        resting_CHA_transmat.append(f['transmat'][()])
+    # resting_transmat_path = os.path.join(test_dir, "resting_derived", f"transmat_subj{subj+1:02d}_CHA_refsubj{refsubj_str}.h5")
+    # with h5py.File(resting_transmat_path, 'r') as f:
+    #     resting_CHA_transmat.append(f['transmat'][()])
     
     # Load task-derived transformation matrix
-    # task_transmat_path = os.path.join(test_dir, "task_derived", f"transmat_subj{subj+1:02d}_CHA_refsubj{refsubj_str}.h5")
-    # with h5py.File(task_transmat_path, 'r') as f:
-    #     task_CHA_transmat.append(f['transmat'][()])
+    task_transmat_path = os.path.join(test_dir, "task_derived", f"transmat_subj{subj+1:02d}_CHA_refsubj{refsubj_str}.h5")
+    with h5py.File(task_transmat_path, 'r') as f:
+        task_RHA_transmat.append(f['transmat'][()])
 
 
 #%%
@@ -277,11 +277,11 @@ print("Mean timepoint correlation between resting data after alignment: ", mean_
 
 #%%
 # Load perf metrics:
-path = os.path.join(test_dir, "resting_derived", "performance_metrics_CHA.h5")
-resting_CHA_metrics = {}
-with h5py.File(path, 'r') as f:
-    for key in f.keys():
-        resting_CHA_metrics[key] = f[key][()]
+# path = os.path.join(test_dir, "resting_derived", "performance_metrics_CHA.h5")
+# resting_CHA_metrics = {}
+# with h5py.File(path, 'r') as f:
+#     for key in f.keys():
+#         resting_CHA_metrics[key] = f[key][()]
 
 # path = os.path.join(test_dir, "task_derived", "performance_metrics_CHA.h5")
 # task_CHA_metrics = {}

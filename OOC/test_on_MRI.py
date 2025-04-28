@@ -69,3 +69,11 @@ results = aligner.sl_align(hyp_mode="spatial", preprocess_mode="RHA", output_dir
 
 #%%
 # NEED TO TEST ALL METHOD COMBI AND CHECK PERFORMANCE 
+import matplotlib.pyplot as plt 
+plt.plot(results['aligned_data_list'][0][:100, 30])
+plt.plot(results['aligned_data_list'][1][:100, 30])
+
+#%%
+# something is off with the result when comparing with the non-OCC - check again 
+plt.plot(results['initial_local_isc'])
+plt.plot(results['final_local_isc'])
