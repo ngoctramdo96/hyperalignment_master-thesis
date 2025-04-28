@@ -25,7 +25,7 @@ def reshape_data(data_list, output_shape="tpxvoxel"):
     TypeError
         If `data_list` is neither a list nor an object with a `data_list` attribute.
     ValueError
-        If `output_shape` is invalid or if any data item is not a 4D NumPy array.
+        If `output_shape` is invalid, any data item is not a 4D NumPy array, or contains NaNs.
     """
     if hasattr(data_list, 'data_list'):
         data_iter = data_list.data_list
@@ -45,6 +45,8 @@ def reshape_data(data_list, output_shape="tpxvoxel"):
     for data in data_iter:
         if not isinstance(data, np.ndarray) or data.ndim != 4:
             raise ValueError("Each data item must be a 4D NumPy array")
+        if np.any(np.isnan(data)):
+            raise ValueError("Input data contains NaN values")
         
         # Reshape to (voxels, timepoints) or (timepoints, voxels)
         reshaped = data.reshape(-1, data.shape[3])  # Shape (x*y*z, t)
@@ -54,7 +56,7 @@ def reshape_data(data_list, output_shape="tpxvoxel"):
 
     return data_reshaped_list
 
-def brain_mask(data_list, brain_mask, input_shape="tpxvoxel"):
+def brain_masking(data_list, brain_mask, input_shape="tpxvoxel"):
     """
     Apply a brain mask to 2D fMRI data to exclude non-brain voxels.
 
@@ -82,7 +84,8 @@ def brain_mask(data_list, brain_mask, input_shape="tpxvoxel"):
     TypeError
         If `data_list` is neither a list nor an object with a `data_list` attribute.
     ValueError
-        If `input_shape` is invalid, `brain_mask` is not 3D or 1D, or dimensions are incompatible.
+        If `input_shape` is invalid, `brain_mask` is not 3D or 1D, dimensions are incompatible,
+        or brain mask has no non-zero values.
     """
     if hasattr(data_list, 'data_list'):
         data_iter = data_list.data_list
@@ -433,8 +436,8 @@ def define_targets(data_list, atlas):
     TypeError
         If `data_list` is neither a list nor an object with a `data_list` attribute.
     ValueError
-        If `data_list` is empty, any data array is not 4D, atlas is not 3D, or spatial
-        dimensions do not match.
+        If `data_list` is empty, any data array is not 4D, atlas is not 3D, spatial
+        dimensions do not match, or no valid regions are found in the atlas.
     """
     # Handle data_list input
     if hasattr(data_list, 'data_list'):
@@ -473,6 +476,9 @@ def define_targets(data_list, atlas):
         # Region Calculation
         regions = np.unique(atlas_flat)
         regions = regions[regions != 0]  # Remove 0 if present
+        if len(regions) == 0:
+            raise ValueError("No valid regions found in the atlas (all zeros or no regions)")
+        
         n_regions = len(regions)
 
         # Initialize output matrix
@@ -487,3 +493,106 @@ def define_targets(data_list, atlas):
         target_ts_list.append(target_ts)
 
     return target_ts_list
+
+
+def get_searchlight_indices(center, image_shape, radius, brain_mask=None):
+    """
+    Get indices of points in a cube centered around the given point
+    
+    Args:
+        center (np.ndarray): Coordinates of searchlight center (x,y,z)
+        image_shape (tuple): Shape of the brain volume (x, y, z, timepoints)
+        radius (int): Radius in voxel units (radius=1 means 1 step to all directions from the center, results in a 3x3x3 cube)
+        brain_mask (ndarray, optional): 3D binary mask to restrict indices to brain voxels.
+
+    Returns:
+        np.ndarray: Array of coordinates for valid points in the cube
+    """
+    # Validate center and radius
+    center = np.asarray(center)
+    if center.shape != (3,) or not np.all(np.isfinite(center)):
+        raise ValueError("center must be a 3-element array of finite values")
+    if not isinstance(radius, int) or radius < 0:
+        raise ValueError("radius must be a non-negative integer")
+    
+    # Define volume bounds from image shape as to exclude points outside the brain volume
+    min_coords = np.array([0, 0, 0])
+    max_coords = np.array([s-1 for s in image_shape[:-1]])
+    
+    # Generate ranges for each dimension
+    x_range = np.arange(center[0] - radius, center[0] + radius + 1)
+    y_range = np.arange(center[1] - radius, center[1] + radius + 1)
+    z_range = np.arange(center[2] - radius, center[2] + radius + 1)
+    
+    # Create meshgrid of all points
+    x, y, z = np.meshgrid(x_range, y_range, z_range, indexing="ij")
+    
+    # Stack coordinates into a single array
+    all_points = np.column_stack((x.ravel(), y.ravel(), z.ravel()))
+    
+    # Create mask for points within bounds
+    within_bounds = np.all((all_points >= min_coords) & (all_points <= max_coords), axis=1)
+    all_points = all_points[within_bounds]
+    
+    # Apply brain mask if provided and ensure NumPy array output
+    if brain_mask is not None:
+        brain_mask = np.asarray(brain_mask)
+        if brain_mask.shape != image_shape[:-1]:
+            raise ValueError("brain_mask shape must match spatial dimensions of image_shape")
+        valid_points = [coord for coord in all_points if brain_mask[tuple(coord)] != 0]
+        all_points = np.array(valid_points, dtype=int) if valid_points else np.empty((0, 3), dtype=int)
+    else:
+        all_points = all_points.astype(int)
+
+    return all_points
+
+def voxel_tracking(input_data, image_shape, brain_mask=None):
+    """
+    Convert voxel indices/coordinates and map indices based on brain mask.
+    
+    Args:
+        input_data (int, tuple, or list): Voxel index, coordinate, or list of old indices.
+        image_shape (tuple): Shape of the brain volume (x, y, z).
+        brain_mask (array-like, optional): Binary mask for index mapping.
+        
+    Returns:
+        int, tuple, or list: Converted voxel index/coordinate or mapped indices.
+    """
+    x_dim, y_dim, z_dim = image_shape[:3]
+    
+    # Validate brain_mask shape if provided
+    if brain_mask is not None:
+        brain_mask = np.asarray(brain_mask)
+        if brain_mask.ndim == 3 and brain_mask.shape != image_shape[:3]:
+            raise ValueError("brain_mask shape must match image_shape")
+        elif brain_mask.ndim == 1 and brain_mask.size != x_dim * y_dim * z_dim:
+            raise ValueError("Flattened brain_mask size must match image_shape volume")
+
+    # Handle voxel tracking
+    if isinstance(input_data, (int, tuple)):
+        if isinstance(input_data, int):  # index_to_coord
+            z = input_data % z_dim
+            y = (input_data // z_dim) % y_dim
+            x = input_data // (y_dim * z_dim)
+            return [x, y, z]
+        else:  # coord_to_index
+            x, y, z = input_data
+            return x * (y_dim * z_dim) + y * z_dim + z
+    
+    # Handle index mapping
+    if brain_mask is None:
+        return input_data  # Return input unchanged if no mask
+    
+    # Create index mapping
+    if len(brain_mask.shape) != 1:
+        brain_mask = brain_mask.flatten()
+        
+    index_mapping = {}
+    new_index = 0
+    for old_index, flag in enumerate(brain_mask):
+        index_mapping[old_index] = new_index if flag == 1 else None
+        if flag == 1:
+            new_index += 1
+            
+    # Map indices
+    return [index_mapping[old_idx] for old_idx in input_data]
