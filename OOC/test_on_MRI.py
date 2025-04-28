@@ -36,8 +36,8 @@ subj0 = 1
 subj1 = 2
 
 # define part of the data to load
-fr = 0
-to = 20
+fr = 20
+to = 25
 # load resting data in numpy format
 resting0 = np.load(
         os.path.join(nsd_numpy_dir, f"subj{subj0:02d}_timeseries_session{sess:02d}_run{run_resting:02d}_MNI{res}mm_masked.npy")
@@ -63,8 +63,9 @@ rest_list = [resting0, resting1]
 task_list = [task0, task1]
 
 #%% 
-aligner_rest = SL_HyperAlign(rest_list, reference=0, radius=3, stride=1, brain_mask=brain_mask)
-aligner_rest.preprocess_inputs_CHA(normalize_method="zscore", atlas=atlas)
-aligner_rest.sl_align(hyp_met="parcellation", preprocess_mode="CHA", output_dir=test_dir, correct_transmat="zscore", cal_perf_metric=True)
+aligner = SL_HyperAlign(task_list, reference=0, radius=3, stride=1, brain_mask=brain_mask)
+aligner.preprocess_inputs_RHA(normalize_method="zscore", hyp_mode="spatial")
+results = aligner.sl_align(hyp_mode="spatial", preprocess_mode="RHA", output_dir=test_dir, correct_transmat="zscore", cal_perf_metric=True)
 
 #%%
+# NEED TO TEST ALL METHOD COMBI AND CHECK PERFORMANCE 

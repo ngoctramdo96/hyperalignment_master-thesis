@@ -546,53 +546,46 @@ def get_searchlight_indices(center, image_shape, radius, brain_mask=None):
 
     return all_points
 
-def voxel_tracking(input_data, image_shape, brain_mask=None):
+def voxel_tracking(input, image_shape, conversion_type):
     """
-    Convert voxel indices/coordinates and map indices based on brain mask.
+    Convert between voxel indices and coordinates to track voxel location in anatomical space.
     
     Args:
-        input_data (int, tuple, or list): Voxel index, coordinate, or list of old indices.
+        input (int or tuple): Voxel index or coordinate.
         image_shape (tuple): Shape of the brain volume (x, y, z).
-        brain_mask (array-like, optional): Binary mask for index mapping.
+        conversion_type (str): Type of conversion ("index_to_coord" or "coord_to_index").
         
     Returns:
-        int, tuple, or list: Converted voxel index/coordinate or mapped indices.
+        int or tuple: Converted voxel index or coordinate.
     """
     x_dim, y_dim, z_dim = image_shape[:3]
     
-    # Validate brain_mask shape if provided
-    if brain_mask is not None:
-        brain_mask = np.asarray(brain_mask)
-        if brain_mask.ndim == 3 and brain_mask.shape != image_shape[:3]:
-            raise ValueError("brain_mask shape must match image_shape")
-        elif brain_mask.ndim == 1 and brain_mask.size != x_dim * y_dim * z_dim:
-            raise ValueError("Flattened brain_mask size must match image_shape volume")
-
-    # Handle voxel tracking
-    if isinstance(input_data, (int, tuple)):
-        if isinstance(input_data, int):  # index_to_coord
-            z = input_data % z_dim
-            y = (input_data // z_dim) % y_dim
-            x = input_data // (y_dim * z_dim)
-            return [x, y, z]
-        else:  # coord_to_index
-            x, y, z = input_data
-            return x * (y_dim * z_dim) + y * z_dim + z
+    if conversion_type == "index_to_coord":
+        z = input % z_dim
+        y = (input // z_dim) % y_dim
+        x = input // (y_dim * z_dim)
+        return [x, y, z]
     
-    # Handle index mapping
-    if brain_mask is None:
-        return input_data  # Return input unchanged if no mask
+    else:  # coord_to_index
+        x, y, z = input
+        return x * (y_dim * z_dim) + y * z_dim + z
     
-    # Create index mapping
-    if len(brain_mask.shape) != 1:
-        brain_mask = brain_mask.flatten()
+def create_index_mapping(mask):
+    """Precomputes a mapping of old indices to new indices based on the mask."""
+    if len(mask.shape) != 1:
+        mask = mask.flatten()
         
     index_mapping = {}
-    new_index = 0
-    for old_index, flag in enumerate(brain_mask):
-        index_mapping[old_index] = new_index if flag == 1 else None
-        if flag == 1:
+    new_index = 0  # Tracks new index positions
+    
+    for old_index, flag in enumerate(mask):
+        if flag == 1:  # If the element is kept
+            index_mapping[old_index] = new_index
             new_index += 1
-            
-    # Map indices
-    return [index_mapping[old_idx] for old_idx in input_data]
+        else:
+            index_mapping[old_index] = None 
+    return index_mapping
+
+def map_indices(old_indices, index_mapping):
+    """Returns the new index for a given old index, or None if removed."""
+    return [index_mapping[old_idx] for old_idx in old_indices]
