@@ -42,7 +42,7 @@ class HyperAlign:
     n_voxels : int
         Number of voxels (total or masked, depending on brain_mask).
     """
-    def __init__(self, data_list, reference, alignment_method="Procrustes", hyp_mode="spatial", brain_mask=None):
+    def __init__(self, data_list, reference, alignment_method="Procrustes", hyp_mode="spatial", brain_mask=None, image_shape=None):
         """
         Initialize the HyperAlign class.
 
@@ -86,12 +86,22 @@ class HyperAlign:
         if not data_iter:
             raise ValueError("data_list cannot be empty")
         
+        dims = set()
+        shapes = []
+
         for data in data_iter:
-            if not isinstance(data, np.ndarray) or data.ndim != 4:
-                raise ValueError("Each data item in data_list must be a 4D NumPy array")
-        shapes = [data.shape for data in data_iter]
+            if not isinstance(data, np.ndarray):
+                raise ValueError("Each data item in data_list must be a NumPy array")
+            if data.ndim not in (2, 4):
+                raise ValueError("Each data item must be either 2D or 4D")
+            dims.add(data.ndim)
+            shapes.append(data.shape)
+
+        if len(dims) > 1:
+            raise ValueError("All arrays must have the same number of dimensions (either all 2D or all 4D)")
+
         if len(set(shapes)) > 1:
-            raise ValueError("All arrays in data_list must have the same shape")
+            raise ValueError("All arrays must have the same shape")
 
         if not isinstance(alignment_method, str):
             raise ValueError("alignment_method must be a string")
@@ -107,8 +117,7 @@ class HyperAlign:
             brain_mask = np.asarray(brain_mask)
             if brain_mask.ndim not in (1, 3):
                 raise ValueError("brain_mask must be a 1D or 3D array")
-            if brain_mask.ndim == 3 and brain_mask.shape != data_iter[0].shape[:3]:
-                raise ValueError("brain_mask shape must match spatial dimensions of data")
+
         
         valid_modes = {"spatial", "temporal", "voxel_correlation", "parcellation"}
         if hyp_mode not in valid_modes:
@@ -119,7 +128,10 @@ class HyperAlign:
         self.reference = reference
         self.brain_mask = brain_mask
         self.hyp_mode = hyp_mode
-        self.image_shape = data_iter[0].shape
+        if image_shape is None:
+            self.image_shape = data_iter[0].shape
+        else:
+            self.image_shape = image_shape
         self.n_subject = len(data_iter)
         self.n_timepoints = data_iter[0].shape[-1]
         
@@ -128,7 +140,7 @@ class HyperAlign:
         else:
             self.n_voxels = prod(data_iter[0].shape[:-1])
 
-    def preprocess_inputs_RHA(self, hyp_mode = None, normalize_method="zscore"):
+    def preprocess_inputs_RHA(self, hyp_mode = None, normalize_method="zscore", skip_brain_mask = False):
         """
         Preprocess fMRI data for regular hyperalignment (RHA), returning timeseries.
 
@@ -169,11 +181,16 @@ class HyperAlign:
         output_shape = "tpxvoxel" if hyp_mode == "spatial" else "voxelxtp"
 
         # Step 1: Reshape data
-        data_reshaped = reshape_data(self.data_list, output_shape=output_shape)
+        if self.data_list[0].ndim == 4:
+            # Step 1: Reshape data only if 4D
+            data_reshaped = reshape_data(self.data_list, output_shape=output_shape)
+        else:
+            # Use data as-is if 2D
+            data_reshaped = self.data_list
 
-        # Step 2: Apply brain mask if provided
+        # Step 2: Apply brain mask
         data_processed = data_reshaped
-        if self.brain_mask is not None:
+        if (self.brain_mask is not None) and (skip_brain_mask==0):
             data_processed = brain_masking(data_reshaped, self.brain_mask, input_shape=output_shape)
 
         # Step 3: Normalize data
@@ -404,7 +421,7 @@ class SL_HyperAlign(HyperAlign):
     radius : int
         Radius of the searchlight cube in voxel units.
     """
-    def __init__(self, data_list, reference, stride, radius, alignment_method="Procrustes", hyp_mode="spatial", brain_mask=None):
+    def __init__(self, data_list, reference, stride, radius, alignment_method="Procrustes", hyp_mode="spatial", brain_mask=None, image_shape=None):
         """
         Initialize the SL_HyperAlign class.
 
@@ -437,7 +454,7 @@ class SL_HyperAlign(HyperAlign):
         ValueError
             If `stride` or `radius` is invalid, or if parent class initialization fails.
         """
-        super().__init__(data_list, reference, alignment_method, hyp_mode, brain_mask)
+        super().__init__(data_list, reference, alignment_method, hyp_mode, brain_mask, image_shape)
         if not isinstance(stride, int) or stride <= 0:
             raise ValueError("stride must be a positive integer")
         if not isinstance(radius, int) or radius < 0:
@@ -576,17 +593,27 @@ class SL_HyperAlign(HyperAlign):
                 last_printed += 25
                 print(f"Processed {progress:.2f}% searchlights")
         
-        # NORMALIZE TRANSFORMATION MATRICES AND SAVE
+        # NORMALIZE TRANSFORMATION MATRICES 
         if correct_transmat in ["zscore", "euclidean"]:
             for subj in range(self.n_subject):
                 transformation_matrices = normalize(transformation_matrices, method=correct_transmat, axis=0)
-                
+        
+        # SAVE TRANSFORMATION MATRICES AND ALIGNED DATA
+        aligned_data_list = []
         for subj in range(self.n_subject):
             subj_str = subj + 1
             refsubj_str = "common" if self.reference == "common" else str(self.reference + 1).zfill(2)
-            subj_file_path = os.path.join(output_dir, f'transmat_subj{subj_str:02d}_{self.hyp_mode}_{preprocess_mode}_refsubj{refsubj_str}.h5')
-            with h5py.File(subj_file_path, 'w') as f:
+            
+            transmat_path = os.path.join(output_dir, f'transmat_subj{subj_str:02d}_{self.hyp_mode}_{preprocess_mode}_refsubj{refsubj_str}.h5')
+            with h5py.File(transmat_path, 'w') as f:
                 f.create_dataset('transmat', data=transformation_matrices[subj])
+                
+            aligned_data = self.preprocessed_data_list[subj] @ transformation_matrices[subj]
+            aligned_data_list.append(aligned_data)
+            
+            aligned_path = os.path.join(output_dir, f'aligned_subj{subj_str:02d}_{self.hyp_mode}_{preprocess_mode}_refsubj{refsubj_str}.h5')
+            with h5py.File(aligned_path, 'w') as f:
+                f.create_dataset('aligned_data', data=aligned_data)
 
         # SAVE PERFORMANCE METRICS
         if cal_perf_metric:
@@ -596,15 +623,6 @@ class SL_HyperAlign(HyperAlign):
                 f.create_dataset('final_local_disparity', data=final_local_disparity)
                 f.create_dataset('initial_local_isc', data=initial_local_isc)
                 f.create_dataset('final_local_isc', data=final_local_isc)
-                
-        # ALIGN AND SAVE ALIGNED DATA
-        aligned_data_list = []
-        for subj in range(self.n_subject):
-            aligned_data = self.preprocessed_data_list[subj] @ transformation_matrices[subj]
-            aligned_data_list.append(aligned_data)
-            subj_file_path = os.path.join(output_dir, f'aligned_subj{subj_str:02d}_{self.hyp_mode}_{preprocess_mode}_refsubj{refsubj_str}.h5')
-            with h5py.File(subj_file_path, 'w') as f:
-                f.create_dataset('aligned', data=aligned_data)
 
         # SAVE COMMON MODEL
         common_model = np.mean(aligned_data_list, axis=0)
