@@ -24,6 +24,13 @@ class HyperAlign:
         index for a specific subject's data.
     brain_mask : ndarray, optional
         A 3D or 1D NumPy array where non-zero values indicate brain voxels.
+    hyp_mode : str, optional
+        Alignment input format:
+        - 'spatial': Reshape to (timepoints, voxels) for spatial alignment.
+        - 'temporal': Reshape to (voxels, timepoints) for temporal alignment.
+        - 'parcellation': Reshape to (timepoints, voxels) then calculate connectivity matrix between targets and voxels 
+        - "voxel_correlation': Reshape to (timepoints, voxels) then calculate connectivity matrix between voxels
+        Default is 'spatial'.
     preprocessed_data_list : list, optional
         A list of preprocessed 2D NumPy arrays, set by preprocessing methods.
     image_shape : tuple
@@ -35,7 +42,7 @@ class HyperAlign:
     n_voxels : int
         Number of voxels (total or masked, depending on brain_mask).
     """
-    def __init__(self, data_list, reference, alignment_method="Procrustes", brain_mask=None):
+    def __init__(self, data_list, reference, alignment_method="Procrustes", hyp_mode="spatial", brain_mask=None):
         """
         Initialize the HyperAlign class.
 
@@ -51,6 +58,13 @@ class HyperAlign:
             The hyperalignment method to use (e.g., 'Procrustes'). Default is 'Procrustes'.
         brain_mask : ndarray, optional
             A 3D or 1D NumPy array where non-zero values indicate brain voxels. Default is None.
+        hyp_mode : str, optional
+            Alignment input format:
+            - 'spatial': Reshape to (timepoints, voxels) for spatial alignment.
+            - 'temporal': Reshape to (voxels, timepoints) for temporal alignment.
+            - 'parcellation': Reshape to (timepoints, voxels) then calculate connectivity matrix between targets and voxels 
+            - "voxel_correlation': Reshape to (timepoints, voxels) then calculate connectivity matrix between voxels
+            Default is 'spatial'.
 
         Raises
         ------
@@ -61,7 +75,7 @@ class HyperAlign:
             If `alignment_method` is not a string, `reference` is invalid, `data_list` contains
             non-4D arrays, or arrays have inconsistent shapes.
         """
-        # VALIDATION data_list 
+        # VALIDATION INPUTS
         if hasattr(data_list, 'data_list'):
             data_iter = data_list.data_list
         else:
@@ -72,7 +86,6 @@ class HyperAlign:
         if not data_iter:
             raise ValueError("data_list cannot be empty")
         
-        # VALIDATION data_list elements
         for data in data_iter:
             if not isinstance(data, np.ndarray) or data.ndim != 4:
                 raise ValueError("Each data item in data_list must be a 4D NumPy array")
@@ -83,7 +96,6 @@ class HyperAlign:
         if not isinstance(alignment_method, str):
             raise ValueError("alignment_method must be a string")
         
-        # VALIDATION reference
         if not (isinstance(reference, str) and reference == "common") and not (
             isinstance(reference, int) and reference >= 0
         ):
@@ -91,18 +103,22 @@ class HyperAlign:
         if isinstance(reference, int) and reference >= len(data_iter):
             raise ValueError("reference index out of range for data_list")
 
-        # VALIDATION brain_mask if provided
         if brain_mask is not None:
             brain_mask = np.asarray(brain_mask)
             if brain_mask.ndim not in (1, 3):
                 raise ValueError("brain_mask must be a 1D or 3D array")
             if brain_mask.ndim == 3 and brain_mask.shape != data_iter[0].shape[:3]:
                 raise ValueError("brain_mask shape must match spatial dimensions of data")
+        
+        valid_modes = {"spatial", "temporal", "voxel_correlation", "parcellation"}
+        if hyp_mode not in valid_modes:
+            raise ValueError(f"hyp_mode must be one of {valid_modes}")
 
         self.data_list = data_list
         self.alignment_method = alignment_method
         self.reference = reference
         self.brain_mask = brain_mask
+        self.hyp_mode = hyp_mode
         self.image_shape = data_iter[0].shape
         self.n_subject = len(data_iter)
         self.n_timepoints = data_iter[0].shape[-1]
@@ -112,17 +128,12 @@ class HyperAlign:
         else:
             self.n_voxels = prod(data_iter[0].shape[:-1])
 
-    def preprocess_inputs_RHA(self, hyp_mode="spatial", normalize_method="zscore"):
+    def preprocess_inputs_RHA(self, hyp_mode = None, normalize_method="zscore"):
         """
         Preprocess fMRI data for regular hyperalignment (RHA), returning timeseries.
 
         Parameters
         ----------
-        hyp_mode : str, optional
-            The timeseries format:
-            - 'spatial': Reshape to (timepoints, voxels) for spatial alignment.
-            - 'temporal': Reshape to (voxels, timepoints) for temporal alignment.
-            Default is 'spatial'.
         normalize_method : str, optional
             The normalization method, either 'zscore' or 'euclidean'. Default is 'zscore'.
 
@@ -140,14 +151,20 @@ class HyperAlign:
         TypeError
             If inputs are of incorrect type or format.
         """
-        valid_modes = {"spatial", "temporal"}
-        if hyp_mode not in valid_modes:
-            raise ValueError(f"hyp_mode must be one of {valid_modes}")
-
+        # VALIDATE Inputs
+        if hyp_mode is None: # if not none, used within CHA, no need to check
+            valid_modes = {"spatial", "temporal"}
+            if self.hyp_mode not in valid_modes:
+                raise ValueError(f"hyp_mode must be one of {valid_modes} for RHA")
+        
         valid_methods = {"zscore", "euclidean"}
         if normalize_method not in valid_methods:
             raise ValueError(f"normalize_method must be one of {valid_methods}")
-
+        
+        # allow external input to be able to use it within CHA method
+        if hyp_mode == None:
+            hyp_mode = self.hyp_mode
+            
         # Determine output shape
         output_shape = "tpxvoxel" if hyp_mode == "spatial" else "voxelxtp"
 
@@ -204,6 +221,10 @@ class HyperAlign:
             are of incorrect type or format.
         """
         # VALIDATION normalize methods
+        valid_modes = {"parcellation", "voxel_correlation"}
+        if self.hyp_mode not in valid_modes:
+            raise ValueError(f"hyp_mode must be one of {valid_modes} for CHA")
+        
         valid_methods = {"zscore", "euclidean"}
         if normalize_method not in valid_methods:
             raise ValueError(f"normalize_method must be one of {valid_methods}")
@@ -217,19 +238,23 @@ class HyperAlign:
 
         # Reshape, apply brain mask if given and normalize
         data_normalized = self.preprocess_inputs_RHA(
-            hyp_mode="spatial",
+            hyp_mode="spatial", # to create timexvoxel format
             normalize_method=normalize_method
-        )
+        ) 
 
         # Compute connectivity matrices
-        if atlas is None:
-            preprocessed_data_list = calculate_connectivity_matrix(data_normalized, targets=None)
-        else:
-            targets_list = define_targets(self.data_list, atlas)
-            if not targets_list:
+        if (self.hyp_mode == "parcellation") and (atlas is None):
+            raise ValueError(f"Please provide atlas for parcellation method (alignment input is connectivity matrix with shape targetxvoxel)")
+        elif (self.hyp_mode == "voxel_correlation") and (atlas is not None):
+            print("Input for alignment is the connectivity matrices of voxel correlation. Atlas will not be used.")
+        elif (self.hyp_mode == "voxel_correlation") and (atlas is None):
+            preprocessed_data_list = calculate_connectivity_matrix(data_normalized, target_list=None)
+        elif (self.hyp_mode == "parcellation") and (atlas is not None):
+            target_list = define_targets(data_normalized, atlas, self.brain_mask)
+            if not target_list:
                 raise ValueError("No valid target time series generated from atlas")
-            # Use the first target matrix (assumes compatibility across datasets)
-            preprocessed_data_list = calculate_connectivity_matrix(data_normalized, targets=targets_list[0])
+
+            preprocessed_data_list = calculate_connectivity_matrix(data_normalized, target_list)
 
         # Normalize connectivity matrix 
         self.preprocessed_data_list = normalize(preprocessed_data_list, method=normalize_method, axis=0)
@@ -365,6 +390,13 @@ class SL_HyperAlign(HyperAlign):
         index for a specific subject's data.
     brain_mask : ndarray, optional
         A 3D or 1D NumPy array where non-zero values indicate brain voxels.
+    hyp_mode : str, optional
+        Alignment input format:
+        - 'spatial': Reshape to (timepoints, voxels) for spatial alignment.
+        - 'temporal': Reshape to (voxels, timepoints) for temporal alignment.
+        - 'parcellation': Reshape to (timepoints, voxels) then calculate connectivity matrix between targets and voxels 
+        - "voxel_correlation': Reshape to (timepoints, voxels) then calculate connectivity matrix between voxels
+        Default is 'spatial'.
     preprocessed_data_list : list, optional
         A list of preprocessed 2D NumPy arrays, set by preprocessing methods.
     stride : int
@@ -372,7 +404,7 @@ class SL_HyperAlign(HyperAlign):
     radius : int
         Radius of the searchlight cube in voxel units.
     """
-    def __init__(self, data_list, reference, stride, radius, alignment_method="Procrustes", brain_mask=None):
+    def __init__(self, data_list, reference, stride, radius, alignment_method="Procrustes", hyp_mode="spatial", brain_mask=None):
         """
         Initialize the SL_HyperAlign class.
 
@@ -392,13 +424,20 @@ class SL_HyperAlign(HyperAlign):
             The hyperalignment method to use (e.g., 'Procrustes'). Default is 'Procrustes'.
         brain_mask : ndarray, optional
             A 3D or 1D NumPy array where non-zero values indicate brain voxels. Default is None.
+        hyp_mode : str, optional
+        Alignment input format:
+        - 'spatial': Reshape to (timepoints, voxels) for spatial alignment.
+        - 'temporal': Reshape to (voxels, timepoints) for temporal alignment.
+        - 'parcellation': Reshape to (timepoints, voxels) then calculate connectivity matrix between targets and voxels 
+        - "voxel_correlation': Reshape to (timepoints, voxels) then calculate connectivity matrix between voxels
+        Default is 'spatial'.
 
         Raises
         ------
         ValueError
             If `stride` or `radius` is invalid, or if parent class initialization fails.
         """
-        super().__init__(data_list, reference, alignment_method, brain_mask)
+        super().__init__(data_list, reference, alignment_method, hyp_mode, brain_mask)
         if not isinstance(stride, int) or stride <= 0:
             raise ValueError("stride must be a positive integer")
         if not isinstance(radius, int) or radius < 0:
@@ -406,7 +445,7 @@ class SL_HyperAlign(HyperAlign):
         self.stride = stride 
         self.radius = radius
     
-    def sl_align(self, hyp_mode, preprocess_mode, output_dir, correct_transmat="zscore", cal_perf_metric=True):
+    def sl_align(self, preprocess_mode, output_dir, correct_transmat="zscore", cal_perf_metric=True):
         """
         Perform searchlight-based hyperalignment on preprocessed fMRI data.
 
@@ -415,8 +454,6 @@ class SL_HyperAlign(HyperAlign):
 
         Parameters
         ----------
-        hyp_mode : str
-            Hyperalignment method: 'spatial', 'temporal', 'parcellation', or 'voxel_correlation'.
         preprocess_mode : str
             Preprocessing mode: 'RHA' for regular hyperalignment or 'CHA' for connectivity-based.
         output_dir : str
@@ -443,15 +480,12 @@ class SL_HyperAlign(HyperAlign):
         Raises
         ------
         ValueError
-            If `hyp_mode`, `preprocess_mode`, or `correct_transmat` is invalid, or if
+            If `preprocess_mode`, or `correct_transmat` is invalid, or if
             preprocessing has not been performed.
         OSError
             If `output_dir` cannot be created or accessed.
         """
         # Input validation
-        valid_hyp_mode = {"spatial", "temporal", "parcellation", "voxel_correlation"}
-        if hyp_mode not in valid_hyp_mode:
-            raise ValueError(f"hyp_mode must be one of {valid_hyp_mode}")
         valid_preprocess_mode = {"RHA", "CHA"}
         if preprocess_mode not in valid_preprocess_mode:
             raise ValueError(f"preprocess_mode must be one of {valid_preprocess_mode}")
@@ -467,9 +501,9 @@ class SL_HyperAlign(HyperAlign):
         os.makedirs(output_dir, exist_ok=True)
 
         # SET UP TRANSFORMATION MATRICES STORAGE
-        if hyp_mode in ["spatial", "parcellation", "voxel_correlation"]:
+        if self.hyp_mode in ["spatial", "parcellation", "voxel_correlation"]:
             transformation_matrices = [np.eye(self.n_voxels) for _ in range(self.n_subject)]
-        elif hyp_mode == "temporal":
+        elif self.hyp_mode == "temporal":
             transformation_matrices = [np.eye(self.n_timepoints) for _ in range(self.n_subject)]
         
         # SET UP PERFORMANCE METRICS STORAGE
@@ -491,7 +525,7 @@ class SL_HyperAlign(HyperAlign):
         last_printed = 0
         for center_idx, center in enumerate(centers):
             # Get neighboring voxels and keep only brain coordinates
-            local_image_coords = get_searchlight_indices(center, self.image_shape, self.radius, self.brain_mask)
+            local_image_coords = get_searchlight_indices(center, self.image_shape, self.radius)
             local_image_indices = [voxel_tracking(tuple(coord), self.image_shape, "coord_to_index") 
                                     for coord in local_image_coords] #before masking 
             index_mapping = create_index_mapping(self.brain_mask)  # Map before and after masking
@@ -502,14 +536,14 @@ class SL_HyperAlign(HyperAlign):
             
             # Extract local data
             if preprocess_mode == "RHA":
-                if hyp_mode == "spatial":
+                if self.hyp_mode == "spatial":
                     local_image_data = [data[:, local_image_indices] for data in self.preprocessed_data_list]
-                elif hyp_mode == "temporal":
+                elif self.hyp_mode == "temporal":
                     local_image_data = [data[local_image_indices, :] for data in self.preprocessed_data_list]
             elif preprocess_mode == "CHA":
-                if hyp_mode == "parcellation":
+                if self.hyp_mode == "parcellation":
                     local_image_data = [data[:, local_image_indices] for data in self.preprocessed_data_list]
-                elif hyp_mode == "voxel_correlation":
+                elif self.hyp_mode == "voxel_correlation":
                     local_image_data = [data[np.ix_(local_image_indices, local_image_indices)]
                                        for data in self.preprocessed_data_list]
 
@@ -517,12 +551,12 @@ class SL_HyperAlign(HyperAlign):
             local_results = self.align(data_list=local_image_data, cal_perf_metric=cal_perf_metric)
             
             # Update transformation matrices
-            if hyp_mode in ["spatial", "parcellation", "voxel_correlation"]:
+            if self.hyp_mode in ["spatial", "parcellation", "voxel_correlation"]:
                 for subj in range(self.n_subject):
                     for i, idx in enumerate(local_image_indices):
                         for j, jdx in enumerate(local_image_indices):
                             transformation_matrices[subj][idx, jdx] += local_results['transformation_matrices'][subj][i, j]
-            elif hyp_mode == "temporal":
+            elif self.hyp_mode == "temporal":
                 for subj in range(self.n_subject):
                     transformation_matrices[subj] += local_results['transformation_matrices'][subj]
             
@@ -548,13 +582,13 @@ class SL_HyperAlign(HyperAlign):
         for subj in range(self.n_subject):
             subj_str = subj + 1
             refsubj_str = "common" if self.reference == "common" else str(self.reference + 1).zfill(2)
-            subj_file_path = os.path.join(output_dir, f'transmat_subj{subj_str:02d}_{hyp_mode}_{preprocess_mode}_refsubj{refsubj_str}.h5')
+            subj_file_path = os.path.join(output_dir, f'transmat_subj{subj_str:02d}_{self.hyp_mode}_{preprocess_mode}_refsubj{refsubj_str}.h5')
             with h5py.File(subj_file_path, 'w') as f:
                 f.create_dataset('transmat', data=transformation_matrices[subj])
 
         # SAVE PERFORMANCE METRICS
         if cal_perf_metric:
-            metrics_file_path = os.path.join(output_dir, f'performance_metrics_{hyp_mode}_{preprocess_mode}.h5')
+            metrics_file_path = os.path.join(output_dir, f'performance_metrics_{self.hyp_mode}_{preprocess_mode}.h5')
             with h5py.File(metrics_file_path, 'w') as f:
                 f.create_dataset('initial_local_disparity', data=initial_local_disparity)
                 f.create_dataset('final_local_disparity', data=final_local_disparity)
@@ -566,13 +600,13 @@ class SL_HyperAlign(HyperAlign):
         for subj in range(self.n_subject):
             aligned_data = self.preprocessed_data_list[subj] @ transformation_matrices[subj]
             aligned_data_list.append(aligned_data)
-            subj_file_path = os.path.join(output_dir, f'aligned_subj{subj_str:02d}_{hyp_mode}_{preprocess_mode}_refsubj{refsubj_str}.h5')
+            subj_file_path = os.path.join(output_dir, f'aligned_subj{subj_str:02d}_{self.hyp_mode}_{preprocess_mode}_refsubj{refsubj_str}.h5')
             with h5py.File(subj_file_path, 'w') as f:
                 f.create_dataset('aligned', data=aligned_data)
 
         # SAVE COMMON MODEL
         common_model = np.mean(aligned_data_list, axis=0)
-        common_model_file_path = os.path.join(output_dir, f'commonmodel_{hyp_mode}_{preprocess_mode}.h5')
+        common_model_file_path = os.path.join(output_dir, f'commonmodel_{self.hyp_mode}_{preprocess_mode}.h5')
         with h5py.File(common_model_file_path, 'w') as f:
             f.create_dataset('common_model', data=common_model)
 

@@ -197,7 +197,7 @@ def normalize(data_list, method='zscore', axis=0):
 
     return normalized_data_list
 
-def calculate_connectivity_matrix(data_list, targets=None):
+def calculate_connectivity_matrix(data_list, target_list=None):
     """
     Calculate correlation matrices for each dataset in data_list.
 
@@ -224,6 +224,7 @@ def calculate_connectivity_matrix(data_list, targets=None):
     ValueError
         If data is not 2D, contains NaNs, targets is not 1D or 2D, or timepoints mismatch.
     """
+    # VALIDATE INPUTS
     if hasattr(data_list, 'data_list'):
         data_iter = data_list.data_list
     else:
@@ -234,27 +235,28 @@ def calculate_connectivity_matrix(data_list, targets=None):
     if not data_iter:
         raise ValueError("data_list cannot be empty")
 
-    # Validate targets if provided
-    if targets is not None:
-        targets = np.asarray(targets)
-        if targets.ndim == 1:
-            targets = targets.reshape(-1, 1)
-        if targets.ndim != 2:
-            raise ValueError("targets must be a 1D or 2D array")
-        num_timepoints_targets, num_targets = targets.shape
+    if target_list is not None:
+        for target in target_list:
+            target = np.asarray(target)
+            if target.ndim == 1:
+                target = target.reshape(-1, 1)
+            if target.ndim != 2:
+                raise ValueError("targets must be a 1D or 2D array")
+
+        num_timepoints_targets, num_targets = target_list[0].shape
 
     conn_mats = []
-    for data in data_iter:
-        if not isinstance(data, np.ndarray) or data.ndim != 2:
+    for subj in range(len(data_iter)):
+        if not isinstance(data_iter[subj], np.ndarray) or data_iter[subj].ndim != 2:
             raise ValueError("Each data item must be a 2D NumPy array")
-        if np.any(np.isnan(data)):
+        if np.any(np.isnan(data_iter[subj])):
             raise ValueError("Input data contains NaN values")
 
-        num_timepoints_data, num_voxels = data.shape
+        num_timepoints_data, num_voxels = data_iter[subj].shape
 
-        if targets is None:
+        if target_list is None:
             # Voxel-to-Voxel Correlation
-            conn_mat = np.corrcoef(data, rowvar=False)
+            conn_mat = np.corrcoef(data_iter[subj], rowvar=False)
             conn_mat = np.nan_to_num(conn_mat, nan=0.0)
             np.fill_diagonal(conn_mat, 1.0)
         else:
@@ -264,7 +266,7 @@ def calculate_connectivity_matrix(data_list, targets=None):
                     f"Data ({num_timepoints_data} timepoints) and targets "
                     f"({num_timepoints_targets} timepoints) must have the same number of timepoints"
                 )
-            conn_mat = np.corrcoef(targets, data, rowvar=False)[:num_targets, num_targets:]
+            conn_mat = np.corrcoef(target_list[subj], data_iter[subj], rowvar=False)[:num_targets, num_targets:]
             conn_mat = np.nan_to_num(conn_mat, nan=0.0)
 
         conn_mats.append(conn_mat)
@@ -410,36 +412,35 @@ def calculate_disparity_matrix(data_list):
     return disparity_mat
 
 
-def define_targets(data_list, atlas):
+def define_targets(data_list, atlas, brain_mask):
     """
-    Create target time series by averaging voxels within each region defined in the atlas
-    for each 4D dataset in data_list.
+    Compute target time series by averaging over voxels within regions defined in an atlas,
+    using a brain mask to restrict the analysis.
 
     Parameters
     ----------
     data_list : list or object
-        A list of 4D NumPy arrays or an object with a `data_list` attribute containing
-        such arrays. Each array has shape (x, y, z, timepoints), where timepoints is the
-        last dimension.
+        A list of 2D NumPy arrays (shape: timepoints x voxels), or an object with a
+        `data_list` attribute containing such arrays.
     atlas : ndarray
-        Atlas array of shape (x, y, z) containing integer region labels. Spatial dimensions
-        must match the first three dimensions of each data array in data_list.
+        Atlas array (1D or 3D) with integer region labels. If 3D, it will be flattened.
+    brain_mask : ndarray
+        Binary mask array (1D or 3D) indicating valid brain voxels. If 3D, it will be flattened.
 
     Returns
     -------
-    list
-        A list of 2D NumPy arrays, each of shape (timepoints, n_regions), containing the
-        averaged time series for each region in the corresponding dataset.
+    list of ndarray
+        A list of 2D arrays of shape (timepoints, n_regions), with mean time series
+        per region for each dataset.
 
     Raises
     ------
     TypeError
-        If `data_list` is neither a list nor an object with a `data_list` attribute.
+        If `data_list` is not a list or doesn't have a `data_list` attribute.
     ValueError
-        If `data_list` is empty, any data array is not 4D, atlas is not 3D, spatial
-        dimensions do not match, or no valid regions are found in the atlas.
+        If any data item is not 2D, if shapes mismatch, or no valid regions exist.
     """
-    # Handle data_list input
+    # Handle input: get list of 2D arrays
     if hasattr(data_list, 'data_list'):
         data_iter = data_list.data_list
     else:
@@ -450,52 +451,54 @@ def define_targets(data_list, atlas):
     if not data_iter:
         raise ValueError("data_list cannot be empty")
 
-    # Validate atlas
+    # Flatten atlas and brain_mask if 3D
     atlas = np.asarray(atlas)
-    if atlas.ndim != 3:
-        raise ValueError(f"atlas must be a 3D array, got {atlas.ndim}D")
+    brain_mask = np.asarray(brain_mask)
+
+    if atlas.ndim == 3:
+        atlas = atlas.flatten()
+    if brain_mask.ndim == 3:
+        brain_mask = brain_mask.flatten()
+
+    if atlas.shape != brain_mask.shape:
+        raise ValueError(f"atlas and brain_mask must have the same shape, got {atlas.shape} and {brain_mask.shape}")
+
+    # Apply mask to atlas
+    atlas_masked = atlas[brain_mask == 1]
+
+    # Get list of regions (excluding background/zero)
+    regions = np.unique(atlas_masked)
+    regions = regions[regions != 0]
+    if len(regions) == 0:
+        raise ValueError("No valid regions found in the atlas after masking.")
 
     target_ts_list = []
     for data in data_iter:
-        # Validate data
-        if not isinstance(data, np.ndarray) or data.ndim != 4:
-            raise ValueError(f"Each data item must be a 4D NumPy array, got {data.ndim}D")
-        if data.shape[:3] != atlas.shape:
-            raise ValueError(
-                f"Spatial dimensions of data {data.shape[:3]} do not match atlas dimensions {atlas.shape}"
-            )
+        if not isinstance(data, np.ndarray) or data.ndim != 2:
+            raise ValueError("Each data item must be a 2D NumPy array (timepoints x voxels)")
 
-        # Reshaping
-        n_timepoints = data.shape[3]
-        n_voxels = np.prod(data.shape[:3])
+        timepoints, n_voxels = data.shape
+        if n_voxels != brain_mask.size:
+            raise ValueError(f"Data voxel dimension {n_voxels} does not match mask size {brain_mask.size}")
 
-        # Reshape data from (x, y, z, timepoints) to (timepoints, voxels)
-        data_reshaped = data.reshape(n_voxels, n_timepoints).T
-        atlas_flat = atlas.reshape(-1)  # Shape: (voxels,)
+        data_masked = data[:, brain_mask == 1]
 
-        # Region Calculation
-        regions = np.unique(atlas_flat)
-        regions = regions[regions != 0]  # Remove 0 if present
-        if len(regions) == 0:
-            raise ValueError("No valid regions found in the atlas (all zeros or no regions)")
-        
         n_regions = len(regions)
+        target_ts = np.zeros((timepoints, n_regions))
 
-        # Initialize output matrix
-        target_ts = np.zeros((n_timepoints, n_regions))
-
-        # Averaging
         for i, region_label in enumerate(regions):
-            region_mask = (atlas_flat == region_label)  # Shape: (voxels,)
-            if np.any(region_mask):
-                target_ts[:, i] = np.mean(data_reshaped[:, region_mask], axis=1)
+            region_voxel_indices = (atlas_masked == region_label)
+            if not np.any(region_voxel_indices):
+                continue  # Skip empty regions
+            region_data = data_masked[:, region_voxel_indices]
+            target_ts[:, i] = np.mean(region_data, axis=1)
 
         target_ts_list.append(target_ts)
 
     return target_ts_list
 
 
-def get_searchlight_indices(center, image_shape, radius, brain_mask=None):
+def get_searchlight_indices(center, image_shape, radius):
     """
     Get indices of points in a cube centered around the given point
     
@@ -533,18 +536,8 @@ def get_searchlight_indices(center, image_shape, radius, brain_mask=None):
     # Create mask for points within bounds
     within_bounds = np.all((all_points >= min_coords) & (all_points <= max_coords), axis=1)
     all_points = all_points[within_bounds]
-    
-    # Apply brain mask if provided and ensure NumPy array output
-    if brain_mask is not None:
-        brain_mask = np.asarray(brain_mask)
-        if brain_mask.shape != image_shape[:-1]:
-            raise ValueError("brain_mask shape must match spatial dimensions of image_shape")
-        valid_points = [coord for coord in all_points if brain_mask[tuple(coord)] != 0]
-        all_points = np.array(valid_points, dtype=int) if valid_points else np.empty((0, 3), dtype=int)
-    else:
-        all_points = all_points.astype(int)
 
-    return all_points
+    return all_points.astype(int)
 
 def voxel_tracking(input, image_shape, conversion_type):
     """

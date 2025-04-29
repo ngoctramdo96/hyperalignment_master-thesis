@@ -126,7 +126,7 @@ def define_targets(data, atlas):
 # print("Old Indices:", old_indices)
 # print("Mapped New Indices:", new_indices)
 
-def searchlight_hyperalign(data_list, radius, stride, hyp_input, brain_mask, hyp_met = "spatial", 
+def searchlight_hyperalign(data_list, radius, stride, hyp_input, brain_mask, 
                            ref_subject=None, correct_transmat="zscore", output_dir=None, CHA_targets_creation=False, atlas=None):
     """
     Perform searchlight-based hyperalignment with improved memory management.
@@ -157,13 +157,9 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_input, brain_mask, hyp
         n_voxels = prod(data_list[0].shape[:-1])
         
     ### SET UP TRANSFORMATION MATRICES STORAGE ###
-    if hyp_met == "spatial":
-        transformation_matrices = [np.eye(n_voxels) for _ in range(n_subjects)]
-        # count_matrices = [np.zeros((n_voxels, n_voxels)) for _ in range(n_subjects)]
-    elif hyp_met == "temporal":
-        transformation_matrices = [np.eye(n_timepoints) for _ in range(n_subjects)]
-        # count_matrices = [np.zeros((n_voxels, n_voxels)) for _ in range(n_subjects)]
-        
+    transformation_matrices = [np.eye(n_voxels) for _ in range(n_subjects)]
+    # count_matrices = [np.zeros((n_voxels, n_voxels)) for _ in range(n_subjects)]
+
     
     ### SET UP PERFORMANCE METRICS STORAGE ###
     initial_local_disparity = []
@@ -184,7 +180,7 @@ def searchlight_hyperalign(data_list, radius, stride, hyp_input, brain_mask, hyp
     print("Number of centers: ", total_centers)
 
     # for CHA create targets
-    if CHA_targets_creation:
+    if CHA_targets_creation: # Note: average then normalize is not optimal, changed in OCC
         targets = []
         for data in data_list:
             target_ts = define_targets(data, atlas)
