@@ -527,10 +527,12 @@ class SL_HyperAlign(HyperAlign):
             # Get neighboring voxels and keep only brain coordinates
             local_image_coords = get_searchlight_indices(center, self.image_shape, self.radius)
             local_image_indices = [voxel_tracking(tuple(coord), self.image_shape, "coord_to_index") 
-                                    for coord in local_image_coords] #before masking 
+                                    for coord in local_image_coords] #before masking
             index_mapping = create_index_mapping(self.brain_mask)  # Map before and after masking
             local_image_indices = map_indices(local_image_indices, index_mapping)  # Apply mapping
             
+            # Remove None values only after applying the mask
+            local_image_indices = [idx for idx in local_image_indices if idx is not None]
             if len(local_image_indices) < 50:
                 continue
             

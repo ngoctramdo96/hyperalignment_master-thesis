@@ -37,46 +37,95 @@ subj0 = 1
 subj1 = 2
 
 # define part of the data to load
-fr = 20
-to = 25
+# fr = 20
+# to = 25
+
+cross_val_cut = 150 
+
 # load resting data in numpy format
 resting0 = np.load(
         os.path.join(nsd_numpy_dir, f"subj{subj0:02d}_timeseries_session{sess:02d}_run{run_resting:02d}_MNI{res}mm_masked.npy")
-    )[fr:to, fr:to, fr:to, :]
+    )#[fr:to, fr:to, fr:to, :]
 
 resting1 = np.load(
         os.path.join(nsd_numpy_dir, f"subj{subj1:02d}_timeseries_session{sess:02d}_run{run_resting:02d}_MNI{res}mm_masked.npy")
-    )[fr:to, fr:to, fr:to, :]
+    )#[fr:to, fr:to, fr:to, :]
 
 # load task data in numpy format
 task0 = np.load(
     os.path.join(nsd_numpy_dir, f"subj{subj0:02d}_timeseries_session{sess:02d}_run{run_task:02d}_MNI{res}mm_masked.npy")
-    )[fr:to, fr:to, fr:to, :]
+    )#[fr:to, fr:to, fr:to, :]
 
 task1 = np.load(
         os.path.join(nsd_numpy_dir, f"subj{subj1:02d}_timeseries_session{sess:02d}_run{run_task:02d}_MNI{res}mm_masked.npy")
-    )[fr:to, fr:to, fr:to, :]
+    )#[fr:to, fr:to, fr:to, :]
 
-brain_mask = datasets.load_mni152_brain_mask(resolution=res).get_fdata()[fr:to, fr:to, fr:to]
-atlas = np.load(os.path.join(template_dir,"harvard_oxford_atlas_5mm.npy"))[fr:to, fr:to, fr:to]
+brain_mask = datasets.load_mni152_brain_mask(resolution=res).get_fdata()#[fr:to, fr:to, fr:to]
+atlas = np.load(os.path.join(template_dir,"harvard_oxford_atlas_5mm.npy"))#[fr:to, fr:to, fr:to]
 
-rest_list = [resting0, resting1]
+rest_list_train = [resting0[:cross_val_cut], resting1[:cross_val_cut]]
+rest_list_test = [resting0[cross_val_cut:], resting1[cross_val_cut:]]
 task_list = [task0, task1]
 
 #%% 
-aligner = SL_HyperAlign(rest_list, reference=0, radius=3, stride=1, hyp_mode="voxel_correlation", brain_mask=brain_mask)
-aligner.preprocess_inputs_CHA(normalize_method="zscore", atlas=None)
-results = aligner.sl_align(preprocess_mode="CHA", output_dir=test_dir, correct_transmat="zscore", cal_perf_metric=True)
+### TEMPORAL ALIGNMENT FOR RESTING DATA ###
+
+reference = 0
+hyp_mode="temporal"
+preprocess_mode="RHA"
+
+aligner = SL_HyperAlign(rest_list_train, reference=reference, radius=3, stride=1, hyp_mode=hyp_mode, brain_mask=brain_mask)
+aligner.preprocess_inputs_RHA(normalize_method="zscore")
+results = aligner.sl_align(preprocess_mode=preprocess_mode, output_dir=test_dir, correct_transmat="zscore", cal_perf_metric=True)
+
 
 #%%
-# NEED TO TEST ALL METHOD COMBI AND CHECK PERFORMANCE 
-import matplotlib.pyplot as plt 
-plt.plot(results['aligned_data_list'][0][:, 30])
-plt.plot(results['aligned_data_list'][1][:, 30])
+##### CHECK WITHIN TRAINING DATA #####
 
-#%%
-
+## ISC 
+import matplotlib.pyplot as plt
 plt.plot(results['initial_local_isc'])
 plt.plot(results['final_local_isc'])
 
+print("Mean ISC before", np.mean(results['initial_local_isc']))
+print("Mean ISC after", np.mean(results['final_local_isc']))
+
+# Signal 
+voxel_to_draw=20
+fig, ax = plt.subplots(1, 2, figsize=(12, 6))
+
+# First subplot (first two plots)
+ax[0].plot(aligner.preprocessed_data_list[0][voxel_to_draw, :])
+ax[0].plot(aligner.preprocessed_data_list[1][voxel_to_draw, :])
+ax[0].set_title("Preprocessed Data")
+
+# Second subplot (last two plots)
+ax[1].plot(results['aligned_data'][0][voxel_to_draw, :])
+ax[1].plot(results['aligned_data'][1][voxel_to_draw, :])
+ax[1].set_title("Aligned Data")
+
+# Show the plot
+plt.tight_layout()
+plt.show()
+
 #%%
+
+###### CROSS-VALIDATION ####
+# Load transformation matrices from training data 
+transmat = []
+
+for subj in range(len(transmat)):
+    subj_str = str(subj_str+1)
+    if reference is not None:
+        refsubj_str = reference+1
+        refsubj_str = f"{refsubj_str:02d}"
+    else:
+        refsubj_str = "common"
+        
+    transmat_path = os.path.join(test_dir, "task_derived", 'transmat_subj{subj_str:02d}_{hyp_mode}_{preprocess_mode}_refsubj{refsubj_str}.h5')
+    with h5py.File(transmat_path, 'r') as f:
+        transmat.append(f['transmat'][()])
+
+# preprare test data
+test_data = SL_HyperAlign(rest_list_test, reference=reference, radius=3, stride=1, hyp_mode=hyp_mode, brain_mask=brain_mask).preprocess_inputs_RHA(normalize_method="zscore")
+aligned_data_test = [test_data[subj] @ transmat[subj] for subj in range(len(transmat))]
