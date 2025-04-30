@@ -286,5 +286,53 @@ print("Mean ISC before", np.mean(isc_before))
 print("Mean ISC after", np.mean(isc_after))
 
 #%%
-### SPATIAL ALIGNMENT FOR TASK DATA ###
+### TEST APPLYING THOSE TWO TRANSMAT ON TASK DATA ###
 
+preprocessed_task_data = HyperAlign(task_list_train, reference=0, brain_mask=brain_mask, hyp_mode="temporal").preprocess_inputs_RHA()
+
+temporal_aligned = [preprocessed_task_data[subj] @ transmat_temporal[subj] for subj in range(2)]
+spatial_aligned = [temporal_aligned[subj].T @ transmat_spatial[subj] for subj in range(2)]
+
+#%%
+data_bef = [data.T for data in preprocessed_task_data]
+data_aft = spatial_aligned
+
+n_rows = data_bef[0].shape[0]
+isc_before = [np.corrcoef(data_bef[0][i, :], data_bef[1][i, :])[0,1]
+              for i in range(num_rows)]
+
+isc_after= [np.corrcoef(data_aft[0][i, :], data_aft[1][i, :])[0,1]
+              for i in range(num_rows)]
+
+plt.figure(figsize=(10, 6))
+plt.scatter(isc_before, isc_after, label='Before vs After', color='purple', marker='o', s=1)
+plt.plot([min(isc_before), max(isc_before)], [min(isc_before), max(isc_before)], color='red', linestyle='--')
+plt.title('ISC Before vs ISC After Alignment')
+plt.xlabel('ISC Before')
+plt.ylabel('ISC After')
+
+plt.legend()
+plt.show()
+
+print("Mean ISC before", np.mean(isc_before))
+print("Mean ISC after", np.mean(isc_after))
+
+n_cols = data_bef[0].shape[1]
+isc_before = [np.corrcoef(data_bef[0][:, i], data_bef[1][:, i])[0,1]
+              for i in range(num_cols)]
+
+isc_after= [np.corrcoef(data_aft[0][:, i], data_aft[1][:, i])[0,1]
+              for i in range(num_cols)]
+
+plt.figure(figsize=(10, 6))
+plt.scatter(isc_before, isc_after, label='Before vs After', color='purple', marker='o', s=1)
+plt.plot([min(isc_before), max(isc_before)], [min(isc_before), max(isc_before)], color='red', linestyle='--')
+plt.title('ISC Before vs ISC After Alignment')
+plt.xlabel('ISC Before')
+plt.ylabel('ISC After')
+
+plt.legend()
+plt.show()
+
+print("Mean ISC before", np.mean(isc_before))
+print("Mean ISC after", np.mean(isc_after))

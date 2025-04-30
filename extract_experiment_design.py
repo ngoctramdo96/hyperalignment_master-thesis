@@ -116,3 +116,70 @@ print("Common images in session 21:", common_images)
 
 #%%
 
+trial_map = {}
+idx = 0
+for session in range(40):
+    for run in range(12):
+        for trial in range(75):
+            if stimpattern[session, run, trial] == 1:
+                trial_map[idx] = (session + 1, run + 1, trial)
+                idx += 1
+                
+# Full 30000 image sequence
+img_seq_sub1 = subjectim[0, masterordering]
+img_seq_sub2 = subjectim[1, masterordering]
+
+# Filter for shared images shown exactly 3 times to both
+from collections import Counter
+count1 = Counter(img_seq_sub1)
+count2 = Counter(img_seq_sub2)
+valid_imgs = [img for img in sharedix.flatten() if count1[img] == 3 and count2[img] == 3]
+
+# For each subject, store trial indices where each image appears
+def collect_trials(seq, valid_imgs):
+    d = {img: [] for img in valid_imgs}
+    for i, img in enumerate(seq):
+        if img in d:
+            d[img].append(i)
+    return d
+
+trials = collect_trials(img_seq_sub1, valid_imgs)
+
+import os
+base_path = r"D:\nsd_tram\natural-scenes-dataset"
+nsd_numpy_dir = os.path.join(base_path, "nsddata_timeseries_numpy")
+
+datasets = []
+
+for rep in range(3):
+    subj1_vols = []
+    subj2_vols = []
+
+    for img in valid_imgs:
+        
+        trial_glob = trials[img][rep]
+        sess1, run1, trial_in_run = trial_map[trial_glob]
+
+        # Map to (session, run, trial)
+        sess, run, trial = trial_map[trial_glob]
+        
+        # for testing 
+        if sess != 21 or run not in [1, 2]:
+            continue
+
+        # Load file for subject 1
+        file1 = os.path.join(nsd_numpy_dir, f"subj01_timeseries_session{sess}_run{run:02d}_MNI5mm_masked.npy")
+        file2 = os.path.join(nsd_numpy_dir, f"subj02_timeseries_session{sess}_run{run:02d}_MNI5mm_masked.npy") 
+
+        vol1 = np.load(file1)[..., trial_in_run]  # shape: (x,y,z)
+        vol2 = np.load(file2)[..., trial_in_run]
+
+        subj1_vols.append(vol1)
+        subj2_vols.append(vol2)
+
+    # Stack across stimulus (axis = -1): (x, y, z, 1000)
+    data1 = np.stack(subj1_vols, axis=-1)
+    data2 = np.stack(subj2_vols, axis=-1)
+
+    datasets.append((data1, data2))
+
