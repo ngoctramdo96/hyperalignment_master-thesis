@@ -923,29 +923,3 @@ stim_order_f = 'Users/Tram/Desktop/hyperalignment_rfmri/nsd_expdesign.mat'
 stim_order = loadmat(stim_order_f)
 
 #%%
-from scipy.io import loadmat
-
-file_path = r'C:\Users\Tram\Desktop\hyperalignment_rfmri\nsd_expdesign.mat'
-mat_data = loadmat(file_path)
-
-# To see the keys in the file
-print(mat_data.keys())
-
-from scipy.io import loadmat
-
-file_path = r'C:\Users\Tram\Desktop\hyperalignment_rfmri\nsd_expdesign.mat'
-mat_data = loadmat(file_path)
-
-# Filter out the meta keys that scipy adds
-for key in mat_data:
-    if not key.startswith('__'):
-        print(f"Key: {key}")
-        print(f"Value:\n{mat_data[key]}\n")
-
-#%%
-sub = 1
-stim_order = mat_data
-num_trials = 37*750
-for idx in range(num_trials):
-    ''' nsdId as in design csv files'''
-    nsdId = stim_order['subjectim'][sub-1, stim_order['masterordering'][idx] - 1] - 1

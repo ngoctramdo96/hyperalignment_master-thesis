@@ -140,7 +140,7 @@ class HyperAlign:
         else:
             self.n_voxels = prod(data_iter[0].shape[:-1])
 
-    def preprocess_inputs_RHA(self, hyp_mode = None, normalize_method="zscore", skip_brain_mask = False):
+    def preprocess_inputs_RHA(self, hyp_mode = None, normalize_method="zscore"):
         """
         Preprocess fMRI data for regular hyperalignment (RHA), returning timeseries.
 
@@ -186,11 +186,15 @@ class HyperAlign:
             data_reshaped = reshape_data(self.data_list, output_shape=output_shape)
         else:
             # Use data as-is if 2D
+            if hyp_mode == "spatial":
+                print("Please make sure the input data has shape time x voxel")
+            elif hyp_mode == "temporal":
+                print("Please make sure the input data has shape voxel x time")
             data_reshaped = self.data_list
 
         # Step 2: Apply brain mask
         data_processed = data_reshaped
-        if (self.brain_mask is not None) and (skip_brain_mask==0):
+        if self.brain_mask is not None:
             data_processed = brain_masking(data_reshaped, self.brain_mask, input_shape=output_shape)
 
         # Step 3: Normalize data
@@ -410,9 +414,9 @@ class SL_HyperAlign(HyperAlign):
     hyp_mode : str, optional
         Alignment input format:
         - 'spatial': Reshape to (timepoints, voxels) for spatial alignment.
-        - 'temporal': Reshape to (voxels, timepoints) for temporal alignment.
         - 'parcellation': Reshape to (timepoints, voxels) then calculate connectivity matrix between targets and voxels 
         - "voxel_correlation': Reshape to (timepoints, voxels) then calculate connectivity matrix between voxels
+        - 'temporal': Reshape to (voxels, timepoints) for temporal alignment.
         Default is 'spatial'.
     preprocessed_data_list : list, optional
         A list of preprocessed 2D NumPy arrays, set by preprocessing methods.
@@ -510,7 +514,10 @@ class SL_HyperAlign(HyperAlign):
         if correct_transmat not in valid_correct_transmat:
             raise ValueError(f"correct_transmat must be one of {valid_correct_transmat}")
         if not hasattr(self, 'preprocessed_data_list') or not self.preprocessed_data_list:
-            raise ValueError("Data must be preprocessed before alignment")
+            print("No preprocessed data found in the attribute, use the data_list input directly")
+            preprocessed_data_list = self.data_list
+        else:
+            preprocessed_data_list = self.preprocessed_data_list
         if not isinstance(output_dir, str):
             raise ValueError("output_dir must be a string")
         
@@ -522,7 +529,7 @@ class SL_HyperAlign(HyperAlign):
             transformation_matrices = [np.eye(self.n_voxels) for _ in range(self.n_subject)]
         elif self.hyp_mode == "temporal":
             transformation_matrices = [np.eye(self.n_timepoints) for _ in range(self.n_subject)]
-        
+                   
         # SET UP PERFORMANCE METRICS STORAGE
         initial_local_disparity = []
         final_local_disparity = []
@@ -556,15 +563,13 @@ class SL_HyperAlign(HyperAlign):
             # Extract local data
             if preprocess_mode == "RHA":
                 if self.hyp_mode == "spatial":
-                    local_image_data = [data[:, local_image_indices] for data in self.preprocessed_data_list]
-                elif self.hyp_mode == "temporal":
-                    local_image_data = [data[local_image_indices, :] for data in self.preprocessed_data_list]
+                    local_image_data = [data[:, local_image_indices] for data in preprocessed_data_list]
             elif preprocess_mode == "CHA":
                 if self.hyp_mode == "parcellation":
-                    local_image_data = [data[:, local_image_indices] for data in self.preprocessed_data_list]
+                    local_image_data = [data[:, local_image_indices] for data in preprocessed_data_list]
                 elif self.hyp_mode == "voxel_correlation":
                     local_image_data = [data[np.ix_(local_image_indices, local_image_indices)]
-                                       for data in self.preprocessed_data_list]
+                                       for data in preprocessed_data_list]
 
             # Perform local hyperalignment
             local_results = self.align(data_list=local_image_data, cal_perf_metric=cal_perf_metric)
@@ -578,7 +583,7 @@ class SL_HyperAlign(HyperAlign):
             elif self.hyp_mode == "temporal":
                 for subj in range(self.n_subject):
                     transformation_matrices[subj] += local_results['transformation_matrices'][subj]
-            
+                
             # Store performance metrics
             if cal_perf_metric: 
                 mask = ~np.eye(local_results['initial_disparity_mat'].shape[0], dtype=bool)
@@ -608,7 +613,7 @@ class SL_HyperAlign(HyperAlign):
             with h5py.File(transmat_path, 'w') as f:
                 f.create_dataset('transmat', data=transformation_matrices[subj])
                 
-            aligned_data = self.preprocessed_data_list[subj] @ transformation_matrices[subj]
+            aligned_data = preprocessed_data_list[subj] @ transformation_matrices[subj]
             aligned_data_list.append(aligned_data)
             
             aligned_path = os.path.join(output_dir, f'aligned_subj{subj_str:02d}_{self.hyp_mode}_{preprocess_mode}_refsubj{refsubj_str}.h5')

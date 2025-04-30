@@ -8,6 +8,7 @@ import os
 from HyperAlign import * 
 from hyperalign_utils import *
 from nilearn import datasets
+import matplotlib.pyplot as plt
 
 
 #%%
@@ -40,7 +41,7 @@ subj1 = 2
 # fr = 20
 # to = 25
 
-cross_val_cut = 150 
+cross_val_cut = 150
 
 # load resting data in numpy format
 resting0 = np.load(
@@ -65,34 +66,29 @@ atlas = np.load(os.path.join(template_dir,"harvard_oxford_atlas_5mm.npy"))#[fr:t
 
 rest_list_train = [resting0[:, :, :, :cross_val_cut], resting1[:, :, :, :cross_val_cut]]
 rest_list_test = [resting0[:, :, :, cross_val_cut:300], resting1[:, :, :, cross_val_cut:300]]
-task_list = [task0, task1]
+
+task_list_train = [task0[:, :, :, :cross_val_cut], task1[:, :, :, :cross_val_cut]]
+task_list_rest = [task0[:, :, :, cross_val_cut:300], task1[:, :, :, cross_val_cut:300]]
 
 #%% 
 ### TEMPORAL ALIGNMENT FOR RESTING DATA ###
 reference = 0
 preprocess_mode="RHA"
 
-# temporal alignment
-aligner = SL_HyperAlign(rest_list_train, reference=reference, radius=3, stride=1, hyp_mode="temporal", brain_mask=brain_mask)
-aligner.preprocess_inputs_RHA(normalize_method="zscore")
-results = aligner.sl_align(preprocess_mode=preprocess_mode, output_dir=test_dir, correct_transmat="zscore", cal_perf_metric=True)
+aligner_temporal = HyperAlign(rest_list_train, reference=reference, hyp_mode="temporal", brain_mask=brain_mask)
+aligner_temporal.preprocess_inputs_RHA(normalize_method="zscore")
+results_temporal = aligner_temporal.align(cal_perf_metric=True)
 
 #%%
-#spatial alignment - FIX ME_ LOAD RESULT OF temporal and run this cell and debug 
-aligner_spatial = SL_HyperAlign(results['aligned_data_list'], reference=reference, radius=3, stride=1, hyp_mode="spatial", brain_mask=brain_mask, image_shape=task_list[0].shape)
-aligner_spatial.preprocess_inputs_RHA(normalize_method="zscore", skip_brain_mask=True)
-results_spatial = aligner_spatial.sl_align(preprocess_mode=preprocess_mode, output_dir=test_dir, correct_transmat="zscore", cal_perf_metric=True)
-
-# FIX ME: CURRENTLY RUNNING THIS CELL 
+### SPATIAL ALIGNMENT FOR RESTING DATA ###
+# preprocessed_data_list = [data.T for data in results_temporal['aligned_data_list']] # change to shape timexvoxel 
+# aligner_spatial = SL_HyperAlign(data_list=preprocessed_data_list, reference=reference, radius=3, stride=1, hyp_mode="spatial", brain_mask=brain_mask, image_shape=task_list[0].shape)
+# results_spatial = aligner_spatial.sl_align(preprocess_mode=preprocess_mode, output_dir=test_dir, correct_transmat="zscore", cal_perf_metric=True)
 
 #%%
 ##### CHECK WITHIN TRAINING DATA TEMPORAL#####
-data_bef = aligner.preprocessed_data_list
-data_aft = results['aligned_data_list']
-## ISC - LOCAL 
-import matplotlib.pyplot as plt
-plt.plot(results_spatial['initial_local_isc'])
-plt.plot(results_spatial['final_local_isc'])
+data_bef = aligner_temporal.preprocessed_data_list
+data_aft = results_temporal['aligned_data_list']
 
 # ISC before and after alignment
 isc_before = [np.corrcoef(data_bef[0][i, :], data_bef[1][i, :])[0,1]
@@ -110,6 +106,9 @@ plt.ylabel('ISC After')
 
 plt.legend()
 plt.show()
+
+print("Mean ISC before: ", np.mean(isc_before))
+print("Mean ISC after: ", np.mean(isc_after))
 
 # Signal 
 voxel_to_draw=np.random.randint(0, data_bef[0].shape[0], 3)
@@ -130,86 +129,26 @@ for v in voxel_to_draw:
     # Show the plot
     plt.tight_layout()
     plt.show()
-
     
 #%%
-##### CHECK WITHIN TRAINING DATA DOUBLE ALIGNMENT#####
+###### CROSS-VALIDATION WITHIN TEMPORAL 
+preprocessed_test_data = HyperAlign(rest_list_test, reference=reference, hyp_mode="temporal", brain_mask=brain_mask).preprocess_inputs_RHA(normalize_method="zscore")
+transmat = results_temporal['transformation_matrices']
 
-data_bef = aligner_spatial.preprocessed_data_list
-data_aft = results_spatial['aligned_data_list']
-## ISC - LOCAL 
-import matplotlib.pyplot as plt
-plt.plot(results_spatial['initial_local_isc'])
-plt.plot(results_spatial['final_local_isc'])
-
-# ISC before and after alignment
-isc_before = [np.corrcoef(data_bef[0][i, :], data_bef[1][i, :])[0,1]
-              for i in range(data_bef[0].shape[0])]
-
-isc_after= [np.corrcoef(data_aft[0][i, :], data_aft[1][i, :])[0,1]
-              for i in range(data_aft[0].shape[0])]
-
-plt.figure(figsize=(10, 6))
-plt.scatter(isc_before, isc_after, label='Before vs After', color='purple', marker='o', s=1)
-plt.plot([min(isc_before), max(isc_before)], [min(isc_before), max(isc_before)], color='red', linestyle='--')
-plt.title('ISC Before vs ISC After Alignment')
-plt.xlabel('ISC Before')
-plt.ylabel('ISC After')
-
-plt.legend()
-plt.show()
-
-# Signal 
-voxel_to_draw=np.random.randint(0, data_bef[0].shape[0], 3)
-
-for v in voxel_to_draw:
-    fig, ax = plt.subplots(1, 2, figsize=(12, 6))
-
-    # First subplot (first two plots)
-    ax[0].plot(data_bef[0][v, :])
-    ax[0].plot(data_bef[1][v, :])
-    ax[0].set_title("Preprocessed Data")
-
-    # Second subplot (last two plots)
-    ax[1].plot(data_aft[0][v, :])
-    ax[1].plot(data_aft[1][v, :])
-    ax[1].set_title("Aligned Data")
-
-    # Show the plot
-    plt.tight_layout()
-    plt.show()
-
-#%%
-###### CROSS-VALIDATION #### - FIX ME: STILL NEED TO ADAPT 
-# Load transformation matrices from training data 
-transmat = []
-
-for subj in range(2):
-    subj_str = subj+1
-    subj_str = f"{subj_str:02d}"
-    if reference is not None:
-        refsubj_str = reference+1
-        refsubj_str = f"{refsubj_str:02d}"
-    else:
-        refsubj_str = "common"
-        
-    transmat_path = os.path.join(test_dir, f'transmat_subj{subj_str}_{hyp_mode}_{preprocess_mode}_refsubj{refsubj_str}.h5')
-    print(transmat_path)
-    with h5py.File(transmat_path, 'r') as f:
-        transmat.append(f['transmat'][()])
-
-# preprare test data
-aligner_test = SL_HyperAlign(rest_list_test, reference=reference, radius=3, stride=1, hyp_mode=hyp_mode, brain_mask=brain_mask)
-test_data = aligner_test.preprocess_inputs_RHA(normalize_method="zscore")
-aligned_data_list_test = [test_data[subj] @ transmat[subj] for subj in range(len(transmat))]
+aligned_data_list_test = [preprocessed_test_data[subj] @ transmat[subj] for subj in range(len(transmat))]
 
 ############
 # ISC before and after alignment
-isc_before = [np.corrcoef(test_data[0][i, :], test_data[1][i, :])[0,1]
-              for i in range(aligner.preprocessed_data_list[0].shape[0])]
 
-isc_after= [np.corrcoef(aligned_data_list_test[0][i, :], aligned_data_list_test[1][i, :])[0,1]
-              for i in range(aligner.preprocessed_data_list[0].shape[0])]
+data_bef = preprocessed_test_data
+data_aft = aligned_data_list_test
+
+num_rows = preprocessed_test_data[0].shape[0]
+isc_before = [np.corrcoef(data_bef[0][i, :], data_bef[1][i, :])[0,1]
+              for i in range(num_rows)]
+
+isc_after= [np.corrcoef(data_aft[0][i, :], data_aft[1][i, :])[0,1]
+              for i in range(num_rows)]
 
 plt.figure(figsize=(10, 6))
 plt.scatter(isc_before, isc_after, label='Before vs After', color='purple', marker='o', s=1)
@@ -220,3 +159,132 @@ plt.ylabel('ISC After')
 
 plt.legend()
 plt.show()
+
+print("Mean ISC before", np.mean(isc_before))
+print("Mean ISC after", np.mean(isc_after))
+    
+#%%
+##### CHECK WITHIN TRAINING DATA DOUBLE ALIGNMENT#####
+data_bef = preprocessed_data_list
+data_aft = results_spatial['aligned_data_list']
+
+## ISC - LOCAL 
+import matplotlib.pyplot as plt
+plt.plot(results_spatial['initial_local_isc'])
+plt.plot(results_spatial['final_local_isc'])
+
+# ISC before and after alignment
+isc_before = [np.corrcoef(data_bef[0][i, :], data_bef[1][i, :])[0,1]
+              for i in range(data_bef[0].shape[0])]
+
+isc_after= [np.corrcoef(data_aft[0][i, :], data_aft[1][i, :])[0,1]
+              for i in range(data_aft[0].shape[0])]
+
+plt.figure(figsize=(10, 6))
+plt.scatter(isc_before, isc_after, label='Before vs After', color='purple', marker='o', s=1)
+plt.plot([0, 1], [0, 1], color='red', linestyle='--')
+plt.title('ISC Before vs ISC After Alignment')
+plt.xlabel('ISC Before')
+plt.ylabel('ISC After')
+
+plt.legend()
+plt.show()
+
+# Signal 
+voxel_to_draw=np.random.randint(0, data_bef[0].shape[0], 3)
+
+for v in voxel_to_draw:
+    fig, ax = plt.subplots(1, 2, figsize=(12, 6))
+
+    # First subplot (first two plots)
+    ax[0].plot(data_bef[0][v, :])
+    ax[0].plot(data_bef[1][v, :])
+    ax[0].set_title("Preprocessed Data")
+
+    # Second subplot (last two plots)
+    ax[1].plot(data_aft[0][v, :])
+    ax[1].plot(data_aft[1][v, :])
+    ax[1].set_title("Aligned Data")
+
+    # Show the plot
+    plt.tight_layout()
+    plt.show()
+
+#%%
+##### CHECK WITH TEST DATA DOUBLE ALIGNMENT#####
+transmat_spatial = []
+# Open the HDF5 files for two subjects
+for subj in range(2):
+    subj_str = subj + 1  # Fix the subtraction of 1. You want '01', '02', etc.
+    subj_file = os.path.join(test_dir, f"transmat_subj{subj_str:02d}_spatial_RHA_refsubj01.h5")
+    
+    with h5py.File(subj_file, 'r') as f:
+        # Assuming 'transmat' is the dataset name in the HDF5 file
+        transmat_spatial.append(f['transmat'][:])  # Load the data fully into memory
+
+n_subject = 2 
+preprocessed_test_data = HyperAlign(rest_list_test,                 # output shape voxelxtime
+                                    reference=reference, 
+                                    hyp_mode="temporal", 
+                                    brain_mask=brain_mask).preprocess_inputs_RHA(normalize_method="zscore")
+
+# temporal alignment 
+transmat_temporal = results_temporal['transformation_matrices']
+temporal_aligned_data_list = [preprocessed_test_data[subj] @ transmat_temporal[subj] for subj in range(n_subject)]
+                                # output shape voxel x time 
+# spatial_alignment
+preprocessed_test_data = [data.T for data in temporal_aligned_data_list] # change to timexvoxel
+double_aligned_data_list = [preprocessed_test_data[subj] @ transmat_spatial[subj] for subj in range(n_subject)]
+                            # outout timexvoxel 
+                            
+#%%
+
+############
+# ISC before and after alignment
+num_rows = preprocessed_test_data[0].shape[0] 
+data_bef = preprocessed_test_data # shape voxelxtime 
+data_aft = double_aligned_data_list # shape voxelxtime 
+
+isc_before = [np.corrcoef(data_bef[0][i, :], data_bef[1][i, :])[0,1]
+              for i in range(num_rows)]
+
+isc_after= [np.corrcoef(data_aft[0][i, :], data_aft[1][i, :])[0,1]
+              for i in range(num_rows)]
+
+plt.figure(figsize=(10, 6))
+plt.scatter(isc_before, isc_after, label='Before vs After', color='purple', marker='o', s=1)
+plt.plot([min(isc_before), max(isc_before)], [min(isc_before), max(isc_before)], color='red', linestyle='--')
+plt.title('ISC Before vs ISC After Alignment')
+plt.xlabel('ISC Before')
+plt.ylabel('ISC After')
+
+plt.legend()
+plt.show()
+
+print("Mean ISC before", np.mean(isc_before))
+print("Mean ISC after", np.mean(isc_after))
+
+#%%
+num_cols = preprocessed_test_data[0].shape[1] 
+isc_before = [np.corrcoef(data_bef[0][:, i], data_bef[1][:, i])[0,1]
+              for i in range(num_cols)]
+
+isc_after= [np.corrcoef(data_aft[0][:, i], data_aft[1][:, i])[0,1]
+              for i in range(num_cols)]
+
+plt.figure(figsize=(10, 6))
+plt.scatter(isc_before, isc_after, label='Before vs After', color='purple', marker='o', s=1)
+plt.plot([min(isc_before), max(isc_before)], [min(isc_before), max(isc_before)], color='red', linestyle='--')
+plt.title('ISC Before vs ISC After Alignment')
+plt.xlabel('ISC Before')
+plt.ylabel('ISC After')
+
+plt.legend()
+plt.show()
+
+print("Mean ISC before", np.mean(isc_before))
+print("Mean ISC after", np.mean(isc_after))
+
+#%%
+### SPATIAL ALIGNMENT FOR TASK DATA ###
+
