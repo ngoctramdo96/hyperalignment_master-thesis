@@ -90,29 +90,51 @@ for subj in [0, 1]:
         
 #%%
 
-session = 21
-session_index = session - 1
+from collections import Counter
 
-# Get the mask of trials with stimulus in session 21 (shape: 12 runs × 75 trials)
-session_mask = stimpattern[session_index]  # shape (12, 75)
-session_mask_flat = session_mask.flatten()  # shape (900,)
-stim_trial_indices = np.where(session_mask_flat == 1)[0]  # 0-based indices within session
+all_common_images = []
+unique_common_images_set = set()
+image_counts = Counter()
 
-# Compute global trial indices for this session
-session_start_idx = session_index * 12 * 75
-global_trial_indices = session_start_idx + stim_trial_indices
+for session in range(1, 22):  # Sessions 1 to 21
+    session_index = session - 1
 
-# Extract image IDs shown to each subject in this session
-subject_images = []
-for subj in [0, 1]:
-    sequence = subjectim[subj, masterordering]  # subject’s 30000 trial image sequence
-    session_images = sequence[global_trial_indices]
-    subject_images.append(session_images)
+    # Get the mask of trials with stimulus in the current session (shape: 12 runs × 75 trials)
+    session_mask = stimpattern[session_index]  # shape (12, 75)
+    session_mask_flat = session_mask.flatten()  # shape (900,)
+    stim_trial_indices = np.where(session_mask_flat == 1)[0]
 
-# Find and print common images in session 21
-common_images = np.intersect1d(subject_images[0], subject_images[1])
-print("Number of common images in session 21:", len(common_images))
-print("Common images in session 21:", common_images)
+    # Compute global trial indices for this session
+    session_start_idx = session_index * 12 * 75
+    global_trial_indices = session_start_idx + stim_trial_indices
+
+    # Extract image IDs shown to each subject in this session
+    subject_images = []
+    for subj in [0, 1]:
+        sequence = subjectim[subj, masterordering]  # subject’s 30000 trial image sequence
+        session_images = sequence[global_trial_indices]
+        subject_images.append(session_images)
+
+    # Find and store common images in this session
+    common_images = np.intersect1d(subject_images[0], subject_images[1])
+    all_common_images.append((session, common_images))
+    unique_common_images_set.update(common_images)
+
+    # Update the count of each common image
+    image_counts.update(common_images)
+
+# Final result: unique common images across all sessions
+unique_common_images = np.array(sorted(unique_common_images_set))
+
+# Count how many images repeat 1, 2, 3, ... times
+repeat_counts = Counter(image_counts.values())
+
+# Display how many images repeat exactly 1, 2, 3, etc. times
+print("\nRepetition summary (how many images repeat X times):")
+for count, num_images in sorted(repeat_counts.items()):
+    print(f"{num_images} image(s) repeat exactly {count} time(s)")
+
+
 
 #%%
 
