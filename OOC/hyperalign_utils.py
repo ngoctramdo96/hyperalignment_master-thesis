@@ -478,10 +478,6 @@ def define_targets(data_list, atlas, brain_mask):
             raise ValueError("Each data item must be a 2D NumPy array (timepoints x voxels)")
 
         timepoints, n_voxels = data.shape
-        if n_voxels != brain_mask.size:
-            raise ValueError(f"Data voxel dimension {n_voxels} does not match mask size {brain_mask.size}")
-
-        data_masked = data[:, brain_mask == 1]
 
         n_regions = len(regions)
         target_ts = np.zeros((timepoints, n_regions))
@@ -490,13 +486,12 @@ def define_targets(data_list, atlas, brain_mask):
             region_voxel_indices = (atlas_masked == region_label)
             if not np.any(region_voxel_indices):
                 continue  # Skip empty regions
-            region_data = data_masked[:, region_voxel_indices]
+            region_data = data[:, region_voxel_indices]
             target_ts[:, i] = np.mean(region_data, axis=1)
 
         target_ts_list.append(target_ts)
 
     return target_ts_list
-
 
 def get_searchlight_indices(center, image_shape, radius):
     """

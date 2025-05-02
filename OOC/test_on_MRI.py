@@ -16,13 +16,14 @@ import matplotlib.pyplot as plt
 ################
 
 # base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset"
-# base_path = "C:/Users/Ngoc Tram Do/HESSENBOX/Shakiba_Hyperalignment"
-base_path = r"D:\nsd_tram\natural-scenes-dataset"
-nsd_numpy_dir = os.path.join(base_path, "nsddata_timeseries_numpy")
-template_dir = os.path.join(base_path, "nsddata", "templates" )
+base_path = "C:/Users/Ngoc Tram Do/HESSENBOX/Shakiba_Hyperalignment"
+# base_path = r"D:\nsd_tram\natural-scenes-dataset"
+nsd_numpy_dir = base_path
+# template_dir = os.path.join(base_path, "nsddata", "templates" )
 # nsd_numpy_dir = os.path.join(base_path, "nsddata_timeseries_numpy")
+template_dir = os.getcwd()
 
-test_dir = os.path.join(base_path, "test_output_OCC")
+test_dir = os.path.join(base_path, "test_output_OCC_connmat_new")
 os.makedirs(os.path.join(test_dir, "task_derived"), exist_ok=True)
 os.makedirs(os.path.join(test_dir, "resting_derived"), exist_ok=True)
 
@@ -67,8 +68,8 @@ atlas = np.load(os.path.join(template_dir,"harvard_oxford_atlas_5mm.npy"))#[fr:t
 rest_list_train = [resting0[:, :, :, :cross_val_cut], resting1[:, :, :, :cross_val_cut]]
 rest_list_test = [resting0[:, :, :, cross_val_cut:300], resting1[:, :, :, cross_val_cut:300]]
 
-task_list_train = [task0[:, :, :, :cross_val_cut], task1[:, :, :, :cross_val_cut]]
-task_list_rest = [task0[:, :, :, cross_val_cut:300], task1[:, :, :, cross_val_cut:300]]
+# task_list_train = [task0[:, :, :, :cross_val_cut], task1[:, :, :, :cross_val_cut]]
+# task_list_rest = [task0[:, :, :, cross_val_cut:300], task1[:, :, :, cross_val_cut:300]]
 
 #%% 
 ### TEMPORAL ALIGNMENT FOR RESTING DATA ###

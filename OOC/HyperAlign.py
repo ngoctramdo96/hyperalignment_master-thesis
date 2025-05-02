@@ -271,7 +271,7 @@ class HyperAlign:
         elif (self.hyp_mode == "voxel_correlation") and (atlas is None):
             preprocessed_data_list = calculate_connectivity_matrix(data_normalized, target_list=None)
         elif (self.hyp_mode == "parcellation") and (atlas is not None):
-            target_list = define_targets(data_normalized, atlas, self.brain_mask)
+            target_list = define_targets(data_normalized, atlas, brain_mask=self.brain_mask)
             if not target_list:
                 raise ValueError("No valid target time series generated from atlas")
 
