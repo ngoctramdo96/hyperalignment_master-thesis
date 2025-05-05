@@ -6,8 +6,8 @@ import os
 
 #%%
 # DEFINE DOWNSAMPLING
-# base_path = "D:/nsd_tram/natural-scenes-dataset"
-base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset"
+base_path = "D:/nsd_tram/natural-scenes-dataset"
+# base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset"
 
 mni_normalization_dir = os.path.join(base_path, "nsddata_timeseries_MNInormalized")
 nsd_numpy_dir = os.path.join(base_path, "nsddata_timeseries_numpy")
@@ -45,8 +45,8 @@ mni_5mm_template = datasets.load_mni152_template(resolution=res)
 mni_mask = datasets.load_mni152_brain_mask(resolution=res)
 
 subjects = [1, 2]
-runs = [1, 2]         #1 and 14 are resting state, the others are task 
-sess = 21
+runs = [1, 14]         #1 and 14 are resting state, the others are task 
+sess = 22
 
 #%%
 
