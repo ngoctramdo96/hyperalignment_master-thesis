@@ -296,3 +296,59 @@ print("Mean ISC after", np.mean(isc_after))
 ##### SEARCHLIGHT ####
 
 results_sl = aligner.sl_align(cal_perf_metric=True, preprocess_mode="CHA", output_dir=test_dir) 
+
+#%%
+data_bef = aligner.preprocessed_data_list
+data_aft = results_sl['aligned_data_list']
+
+# ISC before and after alignment
+isc_before = [np.corrcoef(data_bef[0][i, :], data_bef[1][i, :])[0,1]
+              for i in range(data_bef[0].shape[0])]
+
+isc_after= [np.corrcoef(data_aft[0][i, :], data_aft[1][i, :])[0,1]
+              for i in range(data_aft[0].shape[0])]
+
+plt.figure(figsize=(10, 6))
+plt.scatter(isc_before, isc_after, label='Before vs After', color='purple', marker='o', s=1)
+plt.plot([min(isc_before), max(isc_before)], [min(isc_before), max(isc_before)], color='red', linestyle='--')
+plt.title('ISC Before vs ISC After Alignment')
+plt.xlabel('ISC Before')
+plt.ylabel('ISC After')
+
+plt.legend()
+plt.show()
+
+print("Mean ISC before: ", np.mean(isc_before))
+print("Mean ISC after: ", np.mean(isc_after))
+
+#%%
+###### CROSS-VALIDATION ##### 
+transmat = results_sl['transformation_matrices']
+
+aligned_data_list_test = [preprocessed_test_data[subj] @ transmat[subj] for subj in range(len(transmat))]
+
+############
+# ISC before and after alignment
+
+data_bef = preprocessed_test_data
+data_aft = aligned_data_list_test
+
+num_rows = preprocessed_test_data[0].shape[0]
+isc_before = [np.corrcoef(data_bef[0][i, :], data_bef[1][i, :])[0,1]
+              for i in range(num_rows)]
+
+isc_after= [np.corrcoef(data_aft[0][i, :], data_aft[1][i, :])[0,1]
+              for i in range(num_rows)]
+
+plt.figure(figsize=(10, 6))
+plt.scatter(isc_before, isc_after, label='Before vs After', color='purple', marker='o', s=1)
+plt.plot([min(isc_before), max(isc_before)], [min(isc_before), max(isc_before)], color='red', linestyle='--')
+plt.title('ISC Before vs ISC After Alignment')
+plt.xlabel('ISC Before')
+plt.ylabel('ISC After')
+
+plt.legend()
+plt.show()
+
+print("Mean ISC before", np.mean(isc_before))
+print("Mean ISC after", np.mean(isc_after))
