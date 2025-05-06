@@ -1,3 +1,10 @@
+"""
+Check if 1mm data has higher ISC  --> does not seem to be the case
+
+"""
+
+
+
 #%%
 # IMPORT PACKAGES #
 ################### 
@@ -8,8 +15,10 @@ import matplotlib.pyplot as plt
 
 # DEFINE PATHS #
 ################
-base_path = r"D:\nsd_tram\natural-scenes-dataset"
+# base_path = r"D:\nsd_tram\natural-scenes-dataset"
+base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset"
 nsd_numpy_dir = os.path.join(base_path, "nsddata_timeseries_numpy")
+nifti_dir = os.path.join(base_path, "nsddata_timeseries_MNInormalized")
 
 #%%
 # LOAD AND PROCESS DATA #
@@ -20,28 +29,54 @@ run_resting_list = [1]  # or 14
 subjects = range(1, 3)  # Subjects 1 and 2
 rest_list = []
 
-# Load data for each subject
+# # Load data for each subject
+# for subj in subjects:
+#     subject_data = []
+#     for run in run_resting_list:
+#         file_name = os.path.join(
+#             nsd_numpy_dir, 
+#             f"subj{subj:02d}_timeseries_session{sess:02d}_run{run:02d}_MNI{res}mm_masked.npy"
+#         )
+#         if not os.path.exists(file_name):
+#             raise FileNotFoundError(f"File not found: {file_name}")
+        
+#         # Use memory-mapped loading to handle large files
+#         data = np.load(file_name, mmap_mode='r')  # Shape: (x, y, z, t)
+#         subject_data.append(data)
+    
+#     # Concatenate runs along time axis
+#     subject_concatenated_data = np.concatenate(subject_data, axis=-1)
+#     rest_list.append(subject_concatenated_data)
+
+# # Check shapes
+# print(f"Subject 1 data shape: {rest_list[0].shape}")
+# print(f"Subject 2 data shape: {rest_list[1].shape}")
+
+import os
+import nibabel as nib
+import numpy as np
+
+
 for subj in subjects:
     subject_data = []
     for run in run_resting_list:
         file_name = os.path.join(
-            nsd_numpy_dir, 
-            f"subj{subj:02d}_timeseries_session{sess:02d}_run{run:02d}_MNI{res}mm_masked.npy"
+            nifti_dir, 
+            f"subj{subj:02d}_timeseries_session{sess:02d}_run{run:02d}-func1pt0-to-MNI-cubic.nii.gz"
         )
+
         if not os.path.exists(file_name):
             raise FileNotFoundError(f"File not found: {file_name}")
         
-        # Use memory-mapped loading to handle large files
-        data = np.load(file_name, mmap_mode='r')  # Shape: (x, y, z, t)
+        # Load NIfTI data
+        img = nib.load(file_name)
+        data = img.get_fdata(dtype=np.float32)  # shape: (x, y, z, t)
         subject_data.append(data)
     
-    # Concatenate runs along time axis
+    # Concatenate runs along time axis (4th dimension)
     subject_concatenated_data = np.concatenate(subject_data, axis=-1)
     rest_list.append(subject_concatenated_data)
 
-# Check shapes
-print(f"Subject 1 data shape: {rest_list[0].shape}")
-print(f"Subject 2 data shape: {rest_list[1].shape}")
 
 #%%
 # CALCULATE ISC VOXEL-BY-VOXEL #
@@ -75,3 +110,7 @@ plt.xlabel("ISC")
 plt.ylabel("Density")
 plt.show()
 #%%
+
+np.save(os.path.join(nsd_numpy_dir, "subject1&2_ISC_1mm_resolution_fr_nsdauthor_normalization.npy"), isc)
+
+                             
