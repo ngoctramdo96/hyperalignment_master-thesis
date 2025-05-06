@@ -15,7 +15,8 @@ nsd_numpy_dir = os.path.join(base_path, "nsddata_timeseries_numpy")
 
 template_dir = os.path.join(base_path, "nsddata", "templates")
 
-res = 5
+# res = 5
+res = 1
 sourcespace = "func1mm"
 targetspace = f"MNI{res}mm"
 interpmethod = "linear"
@@ -40,13 +41,19 @@ interpmethod = "linear"
 #%%
 # LOAD TEMPLATE, MASK and DETERMINE INPUTS
 
-mni_1mm_template = nib.load(os.path.join(template_dir, "MNI152_T1_1mm.nii.gz"))
-mni_5mm_template = datasets.load_mni152_template(resolution=res)
-mni_mask = datasets.load_mni152_brain_mask(resolution=res)
+if res == 1:
+    mni_template = nib.load(os.path.join(template_dir, "MNI152_T1_1mm.nii.gz"))
+else:
+    mni_template = datasets.load_mni152_template(resolution=res)
 
-subjects = [1, 2]
-runs = [1, 14]         #1 and 14 are resting state, the others are task 
-sess = 22
+if res == 1:
+    mni_brain_mask = nib.load(os.path.join(template_dir, "MNI152_T1_1mm_brain_mask.nii.gz"))
+else:
+    mni_brain_mask = datasets.load_mni152_brain_mask(resolution=res)
+
+subjects = [2]
+runs = [1]         #1 and 14 are resting state, the others are task 
+sess = 21
 
 #%%
 
@@ -54,17 +61,20 @@ for subj in subjects:
     for run in runs:
         # load data 
         func1mm = nib.load(os.path.join(mni_normalization_dir, f"subj{subj:02d}_timeseries_session{sess:02d}_run{run:02d}-func1pt0-to-MNI-cubic.nii.gz"))
-
+        print(subj)
+        print(run)
+        print(func1mm.affine)
+        
         # resample
-        func_ds = image.resample_to_img(func1mm, mni_5mm_template, interpolation=interpmethod)
-        # print(func_ds.affine)
+        func = image.resample_to_img(func1mm, mni_template, interpolation=interpmethod)
+
         # print(mni_5mm_template.affine)
         # print(mni_1mm_template.affine)
-        del func1mm # freeup memory 
-        
-        # mask
-        masked_data = masking.apply_mask(func_ds, mni_mask) # remove non-brain tissue 
-        masked_img = masking.unmask(masked_data, mni_mask) # change shape back to 4D
+        print(mni_brain_mask.affine)
+        print(func.affine)
+
+        masked_data = masking.apply_mask(func, mni_brain_mask) # remove non-brain tissue 
+        masked_img = masking.unmask(masked_data, mni_brain_mask) # change shape back to 4D
         
         # save downsampled data
         # nib.save(masked_img, f'{mni_normalization_dir}/subj{subj:02d}_timeseries_session{sess}_run{run:02d}-{targetspace}-masked.nii.gz')
@@ -77,7 +87,7 @@ for subj in subjects:
                              f"subj{subj:02d}_timeseries_session{sess:02d}_run{run:02d}_MNI{res}mm_masked"), numpy_array)
 
         # Print shape to verify
-        print(numpy_array.shape)  # Example: (64, 64, 36, 180) for a 4D fMRI scan
+        print(numpy_array.shape)
         
 #%%
 ### TEST AREA 
