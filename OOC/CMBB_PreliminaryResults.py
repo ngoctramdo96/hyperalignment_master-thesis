@@ -237,14 +237,19 @@ plt.axvline(mean_before, color='blue', linestyle='--', linewidth=1, label=f'Mean
 
 # Labels and title
 # plt.title("Correlation of Voxel Connectivity Profiles Between 2 Subjects", fontsize=14)
-plt.xlabel('ISC Before Alignment', fontsize=12)
-plt.ylabel('ISC After Alignment', fontsize=12)
+plt.xlabel('ISC Before Hyperalignment', fontsize=12)
+plt.ylabel('ISC After Hyperalignment', fontsize=12)
 
 plt.xlim(-1, 1)
 plt.ylim(-1, 1)
 plt.legend()
 plt.tight_layout()
-plt.show()
+# plt.show()
+# Path to save the figure
+file_path = '/home/tram/Desktop/alignment/hyperalignment_rfmri/CMBB/demo_results_CHA.png'
+
+# Save the plot
+plt.savefig(file_path, transparent=True)
 
 # Print mean values
 print("Mean ISC before: ", mean_before)
@@ -252,11 +257,6 @@ print("Mean ISC after: ", mean_after)
 
 
 
-# Path to save the figure
-file_path = '/home/tram/Desktop/alignment/hyperalignment_rfmri/CMBB/demo_results_CHA.png'
-
-# Save the plot
-plt.savefig(file_path, transparent=True)
 
 #%%
 import numpy as np
@@ -295,30 +295,30 @@ isc_after_voxel2 = isc_after[random_voxels[1]]
 fig, axs = plt.subplots(2, 2, figsize=(12, 6), sharex=True, sharey=True)
 
 # Plot for "Before" alignment for voxel 1
-axs[0, 0].plot(data_before_subj1_voxel1, label=f'Subject 1 - Reference', color='blue', alpha=0.7)
-axs[0, 0].plot(data_before_subj2_voxel1, label=f'Subject 2 - Before', color='orange', alpha=0.7)
+axs[0, 0].plot(data_before_subj1_voxel1, label=f'Subject 1 - Reference', color='orange', alpha=0.7)
+axs[0, 0].plot(data_before_subj2_voxel1, label=f'Subject 2 - Before', color='blue', alpha=0.7)
 axs[0, 0].text(0.5, 0.9, f'ISC: {isc_before_voxel1:.3f}', transform=axs[0, 0].transAxes, ha='center', fontsize=12, color='black', backgroundcolor='white')
-axs[0, 0].set_title('Before Alignment', fontsize=14)
+axs[0, 0].set_title('Before Hyperalignment', fontsize=14)
 axs[0, 0].legend(loc='lower right')
 
 # Plot for "After" alignment for voxel 1
-axs[0, 1].plot(data_after_subj1_voxel1, label=f'Subject 1 - Reference', color='blue', alpha=0.7)
-axs[0, 1].plot(data_after_subj2_voxel1, label=f'Subject 2 - After', color='orange', alpha=0.7)
+axs[0, 1].plot(data_after_subj1_voxel1, label=f'Subject 1 - Reference', color='orange', alpha=0.7)
+axs[0, 1].plot(data_after_subj2_voxel1, label=f'Subject 2 - After', color='blue', alpha=0.7)
 axs[0, 1].text(0.5, 0.9, f'ISC: {isc_after_voxel1:.3f}', transform=axs[0, 1].transAxes, ha='center', fontsize=12, color='black', backgroundcolor='white')
-axs[0, 1].set_title('After Alignment', fontsize=14)
+axs[0, 1].set_title('After Hyperalignment', fontsize=14)
 axs[0, 1].legend(loc='lower right')
 
 # Plot for "Before" alignment for voxel 2
-axs[1, 0].plot(data_before_subj1_voxel2, color='blue', alpha=0.7)
-axs[1, 0].plot(data_before_subj2_voxel2, color='orange', alpha=0.7)
+axs[1, 0].plot(data_before_subj1_voxel2, color='orange', alpha=0.7)
+axs[1, 0].plot(data_before_subj2_voxel2, color='blue', alpha=0.7)
 axs[1, 0].set_xlabel("Targets", fontsize=12)
 axs[1, 0].set_ylabel('Correlation (normalized)', fontsize=12)
 axs[1, 0].text(0.5, 0.9, f'ISC: {isc_before_voxel2:.3f}', transform=axs[1, 0].transAxes, ha='center', fontsize=12, color='black', backgroundcolor='white')
 axs[1, 0].legend()
 
 # Plot for "After" alignment for voxel 2
-axs[1, 1].plot(data_after_subj1_voxel2, color='blue', alpha=0.7)
-axs[1, 1].plot(data_after_subj2_voxel2, color='orange', alpha=0.7)
+axs[1, 1].plot(data_after_subj1_voxel2, color='orange', alpha=0.7)
+axs[1, 1].plot(data_after_subj2_voxel2, color='blue', alpha=0.7)
 axs[1, 1].set_xlabel("Targets", fontsize=12)
 axs[1, 1].set_ylabel('')  # Remove y-axis label in this subplot
 axs[1, 1].text(0.5, 0.9, f'ISC: {isc_after_voxel2:.3f}', transform=axs[1, 1].transAxes, ha='center', fontsize=12, color='black', backgroundcolor='white')
@@ -328,11 +328,11 @@ axs[1, 1].legend()
 plt.tight_layout()
 
 # Show the plot
-plt.show()
+# plt.show()
 
 
 # Path to save the figure
-file_path = '/home/tram/Desktop/alignment/hyperalignment_rfmri/CMBB/demo_results_CHA._randomvox.png'
+file_path = '/home/tram/Desktop/alignment/hyperalignment_rfmri/CMBB/demo_results_CHA_randomvox.png'
 
 # Save the plot
 plt.savefig(file_path, transparent=True)
