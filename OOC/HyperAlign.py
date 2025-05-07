@@ -32,7 +32,7 @@ class HyperAlign:
         - "voxel_correlation': Reshape to (timepoints, voxels) then calculate connectivity matrix between voxels
         Default is 'spatial'.
     preprocessed_data_list : list, optional
-        A list of preprocessed 2D NumPy arrays, set by preprocessing methods.
+        A list of preprocessed 2D NumPy arrays, set by preprocessing methods or empty
     image_shape : tuple
         Shape of the input fMRI data (x, y, z, t).
     n_subject : int
@@ -42,7 +42,7 @@ class HyperAlign:
     n_voxels : int
         Number of voxels (total or masked, depending on brain_mask).
     """
-    def __init__(self, data_list, reference, alignment_method="Procrustes", hyp_mode="spatial", brain_mask=None, image_shape=None):
+    def __init__(self, data_list, reference, alignment_method="Procrustes", hyp_mode="spatial", brain_mask=None, image_shape=None, preprocessed_data_list=[]):
         """
         Initialize the HyperAlign class.
 
@@ -75,7 +75,7 @@ class HyperAlign:
             If `alignment_method` is not a string, `reference` is invalid, `data_list` contains
             non-4D arrays, or arrays have inconsistent shapes.
         """
-        # VALIDATION INPUTS
+        # VALIDATION INPUTS #
         if hasattr(data_list, 'data_list'):
             data_iter = data_list.data_list
         else:
@@ -124,6 +124,7 @@ class HyperAlign:
             raise ValueError(f"hyp_mode must be one of {valid_modes}")
 
         self.data_list = data_list
+        self.preprocessed_data_list = preprocessed_data_list
         self.alignment_method = alignment_method
         self.reference = reference
         self.brain_mask = brain_mask
@@ -140,7 +141,7 @@ class HyperAlign:
         else:
             self.n_voxels = prod(data_iter[0].shape[:-1])
 
-    def preprocess_inputs_RHA(self, hyp_mode = None, normalize_method="zscore"):
+    def preprocess_inputs_RHA(self, normalize_method="zscore"):
         """
         Preprocess fMRI data for regular hyperalignment (RHA), returning timeseries.
 
@@ -163,22 +164,17 @@ class HyperAlign:
         TypeError
             If inputs are of incorrect type or format.
         """
-        # VALIDATE Inputs
-        if hyp_mode is None: # if not none, used within CHA, no need to check
-            valid_modes = {"spatial", "temporal"}
-            if self.hyp_mode not in valid_modes:
-                raise ValueError(f"hyp_mode must be one of {valid_modes} for RHA")
+        # VALIDATE INPUTS #
+        valid_modes = {"spatial", "temporal"}
+        if self.hyp_mode not in valid_modes:
+            raise ValueError(f"hyp_mode must be one of {valid_modes} for RHA")
         
         valid_methods = {"zscore", "euclidean"}
         if normalize_method not in valid_methods:
             raise ValueError(f"normalize_method must be one of {valid_methods}")
-        
-        # allow external input to be able to use it within CHA method
-        if hyp_mode == None:
-            hyp_mode = self.hyp_mode
             
         # Determine output shape
-        output_shape = "tpxvoxel" if hyp_mode == "spatial" else "voxelxtp"
+        output_shape = "tpxvoxel" if self.hyp_mode == "spatial" else "voxelxtp"
 
         # Step 1: Reshape data
         if self.data_list[0].ndim == 4:
@@ -186,9 +182,9 @@ class HyperAlign:
             data_reshaped = reshape_data(self.data_list, output_shape=output_shape)
         else:
             # Use data as-is if 2D
-            if hyp_mode == "spatial":
+            if self.hyp_mode == "spatial":
                 print("Please make sure the input data has shape time x voxel")
-            elif hyp_mode == "temporal":
+            elif self.hyp_mode == "temporal":
                 print("Please make sure the input data has shape voxel x time")
             data_reshaped = self.data_list
 
@@ -257,13 +253,26 @@ class HyperAlign:
             if atlas.ndim != 3:
                 raise ValueError(f"atlas must be a 3D array, got {atlas.ndim}D")
 
-        # Reshape, apply brain mask if given and normalize
-        data_normalized = self.preprocess_inputs_RHA(
-            hyp_mode="spatial", # to create timexvoxel format
-            normalize_method=normalize_method
+        # Step 1: Reshape data
+        if self.data_list[0].ndim == 4:
+            # Step 1: Reshape data only if 4D
+            data_reshaped = reshape_data(self.data_list, output_shape="tpxvoxel")
+        else:
+            print("Please make sure the input data has shape time x voxel")
+
+        # Step 2: Apply brain mask
+        data_processed = data_reshaped
+        if self.brain_mask is not None:
+            data_processed = brain_masking(data_reshaped, self.brain_mask, input_shape="tpxvoxel")
+
+        # Step 3: Normalize data
+        data_normalized = normalize(
+            data_processed,
+            method=normalize_method,
+            axis=0
         ) 
 
-        # Compute connectivity matrices
+        # Step 4: Compute connectivity matrices
         if (self.hyp_mode == "parcellation") and (atlas is None):
             raise ValueError(f"Please provide atlas for parcellation method (alignment input is connectivity matrix with shape targetxvoxel)")
         elif (self.hyp_mode == "voxel_correlation") and (atlas is not None):
@@ -282,7 +291,7 @@ class HyperAlign:
         
         return self.preprocessed_data_list
 
-    def align(self, data_list=None, cal_perf_metric=True):
+    def align(self, cal_perf_metric=True):
         """
         Perform hyperalignment on preprocessed fMRI data.
 
@@ -291,9 +300,6 @@ class HyperAlign:
 
         Parameters
         ----------
-        data_list : list, optional
-            A list of preprocessed 2D NumPy arrays to align. If None, uses
-            `preprocessed_data_list`. Default is None.
         cal_perf_metric : bool, optional
             If True, calculates inter-subject correlation (ISC) and disparity matrices
             before and after alignment. Default is True.
@@ -317,16 +323,12 @@ class HyperAlign:
             or `data_list` is invalid.
         """
         # VALIDATION data_list
-        if data_list is None:
-            if not hasattr(self, 'preprocessed_data_list') or not self.preprocessed_data_list:
-                raise ValueError("Data must be preprocessed before alignment")
-            data_list = self.preprocessed_data_list
-        else:
-            if not isinstance(data_list, (list, tuple)) or not data_list:
-                raise ValueError("data_list must be a non-empty list")
-            for data in data_list:
-                if not isinstance(data, np.ndarray) or data.ndim != 2:
-                    raise ValueError("Each item in data_list must be a 2D NumPy array")
+        if len(self.preprocessed_data_list) == 0:
+            raise ValueError("Please assign the preprocessed_data_list attribute or using preprocess method to calculate one")
+        
+        for data in self.preprocessed_data_list:
+            if not isinstance(data, np.ndarray) or data.ndim != 2:
+                raise ValueError("Each item in preprocessed_data_list must be a 2D NumPy array")
         
         if not isinstance(cal_perf_metric, bool):
             raise ValueError("cal_perf_metric must be a boolean")
@@ -340,8 +342,8 @@ class HyperAlign:
         # HYPERALIGNMENT TO COMMON MODEL
         if self.reference == "common":
             # FIRST ITERATION: Iteratively align each subject to mean of previously aligned data
-            aligned_data_list = [data_list[0]] 
-            for data in data_list[1:]:
+            aligned_data_list = [self.preprocessed_data_list[0]] 
+            for data in self.preprocessed_data_list[1:]:
                 reference = np.mean(aligned_data_list, axis=0)
                 R = calculate_transmat(data, reference, method=self.alignment_method)
                 aligned_data_list.append(data @ R)
@@ -351,7 +353,7 @@ class HyperAlign:
             for iter in range(2):
                 reference = np.mean(aligned_data_list, axis=0)
                 aligned_data_list = []
-                for data in data_list:
+                for data in self.preprocessed_data_list:
                     R = calculate_transmat(data, reference, method=self.alignment_method)
                     aligned_data_list.append(data @ R)
                     
@@ -364,10 +366,10 @@ class HyperAlign:
         
         # HYPERALIGNMENT TO A SPECIFIC SUBJECT
         else:
-            reference = data_list[self.reference]
+            reference = self.preprocessed_data_list[self.reference]
             aligned_data_list = []
             transformation_matrices = []
-            for data in data_list:
+            for data in self.preprocessed_data_list:
                 R = calculate_transmat(data, reference, method=self.alignment_method)
                 aligned_data_list.append(data @ R)
                 transformation_matrices.append(R)
@@ -375,9 +377,9 @@ class HyperAlign:
         
         # CALCULATE PERFORMANCE METRICS
         if cal_perf_metric:
-            initial_isc_mat = calculate_isc(data_list, isc_type="row")
+            initial_isc_mat = calculate_isc(self.preprocessed_data_list, isc_type="row")
             final_isc_mat = calculate_isc(aligned_data_list, isc_type="row")
-            initial_disparity_mat = calculate_disparity_matrix(data_list)   
+            initial_disparity_mat = calculate_disparity_matrix(self.preprocessed_data_list)   
             final_disparity_mat = calculate_disparity_matrix(aligned_data_list)
                 
         return {
@@ -419,7 +421,7 @@ class SL_HyperAlign(HyperAlign):
         - 'temporal': Reshape to (voxels, timepoints) for temporal alignment.
         Default is 'spatial'.
     preprocessed_data_list : list, optional
-        A list of preprocessed 2D NumPy arrays, set by preprocessing methods.
+        A list of preprocessed 2D NumPy arrays, set by preprocessing methods or manually. 
     stride : int
         Step size for selecting searchlight centers.
     radius : int

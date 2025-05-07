@@ -15,7 +15,8 @@ from nsdcode.utils import makeimagestack
 
 #%%
 # Initiate NSDmapdata
-base_path = "D:/nsd_tram/natural-scenes-dataset"
+# base_path = "D:/nsd_tram/natural-scenes-dataset"
+base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset"
 
 nsd = NSDmapdata(base_path)
 nsd_dir = nsd_datalocation(base_path=base_path)
@@ -24,7 +25,7 @@ nsd_timeseries = nsd_datalocation(base_path=base_path, dir0='timeseries')
 #%%
 # Run map from func1mm to MNI1mm
 subjects = [1,2]
-runs = list(range(4, 15))         #1 and 14 are resting state, the others are task 
+runs = range(4, 14)        #1 and 14 are resting state, the others are task 
 sess = 21
 
 for subj in subjects:
