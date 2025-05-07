@@ -75,7 +75,8 @@ class HyperAlign:
             If `alignment_method` is not a string, `reference` is invalid, `data_list` contains
             non-4D arrays, or arrays have inconsistent shapes.
         """
-        # VALIDATION INPUTS
+        # VALIDATION INPUTS #
+
         if hasattr(data_list, 'data_list'):
             data_iter = data_list.data_list
         else:
@@ -140,7 +141,7 @@ class HyperAlign:
         else:
             self.n_voxels = prod(data_iter[0].shape[:-1])
 
-    def preprocess_inputs_RHA(self, hyp_mode = None, normalize_method="zscore"):
+    def preprocess_inputs_RHA(self, normalize_method="zscore"):
         """
         Preprocess fMRI data for regular hyperalignment (RHA), returning timeseries.
 
@@ -163,22 +164,17 @@ class HyperAlign:
         TypeError
             If inputs are of incorrect type or format.
         """
-        # VALIDATE Inputs
-        if hyp_mode is None: # if not none, used within CHA, no need to check
-            valid_modes = {"spatial", "temporal"}
-            if self.hyp_mode not in valid_modes:
-                raise ValueError(f"hyp_mode must be one of {valid_modes} for RHA")
+        # VALIDATE INPUTS #
+        valid_modes = {"spatial", "temporal"}
+        if self.hyp_mode not in valid_modes:
+            raise ValueError(f"hyp_mode must be one of {valid_modes} for RHA")
         
         valid_methods = {"zscore", "euclidean"}
         if normalize_method not in valid_methods:
             raise ValueError(f"normalize_method must be one of {valid_methods}")
-        
-        # allow external input to be able to use it within CHA method
-        if hyp_mode == None:
-            hyp_mode = self.hyp_mode
             
         # Determine output shape
-        output_shape = "tpxvoxel" if hyp_mode == "spatial" else "voxelxtp"
+        output_shape = "tpxvoxel" if self.hyp_mode == "spatial" else "voxelxtp"
 
         # Step 1: Reshape data
         if self.data_list[0].ndim == 4:
@@ -186,9 +182,9 @@ class HyperAlign:
             data_reshaped = reshape_data(self.data_list, output_shape=output_shape)
         else:
             # Use data as-is if 2D
-            if hyp_mode == "spatial":
+            if self.hyp_mode == "spatial":
                 print("Please make sure the input data has shape time x voxel")
-            elif hyp_mode == "temporal":
+            elif self.hyp_mode == "temporal":
                 print("Please make sure the input data has shape voxel x time")
             data_reshaped = self.data_list
 
@@ -257,13 +253,26 @@ class HyperAlign:
             if atlas.ndim != 3:
                 raise ValueError(f"atlas must be a 3D array, got {atlas.ndim}D")
 
-        # Reshape, apply brain mask if given and normalize
-        data_normalized = self.preprocess_inputs_RHA(
-            hyp_mode="spatial", # to create timexvoxel format
-            normalize_method=normalize_method
+        # Step 1: Reshape data
+        if self.data_list[0].ndim == 4:
+            # Step 1: Reshape data only if 4D
+            data_reshaped = reshape_data(self.data_list, output_shape="tpxvoxel")
+        else:
+            print("Please make sure the input data has shape time x voxel")
+
+        # Step 2: Apply brain mask
+        data_processed = data_reshaped
+        if self.brain_mask is not None:
+            data_processed = brain_masking(data_reshaped, self.brain_mask, input_shape="tpxvoxel")
+
+        # Step 3: Normalize data
+        data_normalized = normalize(
+            data_processed,
+            method=normalize_method,
+            axis=0
         ) 
 
-        # Compute connectivity matrices
+        # Step 4: Compute connectivity matrices
         if (self.hyp_mode == "parcellation") and (atlas is None):
             raise ValueError(f"Please provide atlas for parcellation method (alignment input is connectivity matrix with shape targetxvoxel)")
         elif (self.hyp_mode == "voxel_correlation") and (atlas is not None):
