@@ -24,9 +24,9 @@ nsd_timeseries = nsd_datalocation(base_path=base_path, dir0='timeseries')
 
 #%%
 # Run map from func1mm to MNI1mm
-subjects = [1,2]
-runs = range(4, 14)        #1 and 14 are resting state, the others are task 
-sess = 21
+subjects = [1]
+runs = range(2, 14)        #1 and 14 are resting state, the others are task 
+sess = 22
 
 for subj in subjects:
     for run in runs:
