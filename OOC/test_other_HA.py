@@ -17,10 +17,10 @@ def procrustes(source, target):
         datas = (source, target)
 
         ##-------------- STEP 1: Normalize ---------------##
-        ssqs = [np.sum(d**2, axis=0) for d in datas]
-        norms = [ np.sqrt(np.sum(ssq)) for ssq in ssqs ]
-        normed = [ data/norm for (data, norm) in zip(datas, norms) ]
-        source, target = normed
+        # ssqs = [np.sum(d**2, axis=0) for d in datas]
+        # norms = [ np.sqrt(np.sum(ssq)) for ssq in ssqs ]
+        # normed = [ data/norm for (data, norm) in zip(datas, norms) ]
+        # source, target = normed
         
         ##------ STEP 2: Calculate optimal rotation ------##
         U, s, Vh = np.linalg.svd(np.dot(target.T, source),
@@ -28,9 +28,10 @@ def procrustes(source, target):
         T = np.dot(Vh.T, U.T)
 
         ##---------------- STEP 3: Scaling ---------------##
-        ss = sum(s)
-        scale = ss * norms[1] / norms[0]
-        proj = scale * T
+        # ss = sum(s)
+        # scale = ss * norms[1] / norms[0]
+        # proj = scale * T
+        proj = T
         
         return proj
 
@@ -99,41 +100,40 @@ subj0 = 1
 subj1 = 2
 
 # define part of the data to load
-# fr = 20
-# to = 25
+fr = 0
+to = 30
 
-cross_val_cut = 150
+cross_val_cut = 50
 
 # load resting data in numpy format
 resting0 = np.load(
         os.path.join(nsd_numpy_dir, f"subj{subj0:02d}_timeseries_session{sess:02d}_run{run_resting:02d}_MNI{res}mm_masked.npy")
-    )#[fr:to, fr:to, fr:to, :]
+    )[fr:to, fr:to, fr:to, :]
 
 resting1 = np.load(
         os.path.join(nsd_numpy_dir, f"subj{subj1:02d}_timeseries_session{sess:02d}_run{run_resting:02d}_MNI{res}mm_masked.npy")
-    )#[fr:to, fr:to, fr:to, :]
+    )[fr:to, fr:to, fr:to, :]
 
 # load task data in numpy format
 task0 = np.load(
     os.path.join(nsd_numpy_dir, f"subj{subj0:02d}_timeseries_session{sess:02d}_run{run_task:02d}_MNI{res}mm_masked.npy")
-    )#[fr:to, fr:to, fr:to, :]
+    )[fr:to, fr:to, fr:to, :]
 
 task1 = np.load(
         os.path.join(nsd_numpy_dir, f"subj{subj1:02d}_timeseries_session{sess:02d}_run{run_task:02d}_MNI{res}mm_masked.npy")
-    )#[fr:to, fr:to, fr:to, :]
+    )[fr:to, fr:to, fr:to, :]
 
-brain_mask = datasets.load_mni152_brain_mask(resolution=res).get_fdata()#[fr:to, fr:to, fr:to]
-atlas = np.load(os.path.join(template_dir,"harvard_oxford_atlas_5mm.npy"))#[fr:to, fr:to, fr:to]
+brain_mask = datasets.load_mni152_brain_mask(resolution=res).get_fdata()[fr:to, fr:to, fr:to]
+atlas = np.load(os.path.join(template_dir,"harvard_oxford_atlas_5mm.npy"))[fr:to, fr:to, fr:to]
 
-task_list_train = [task0[:, :, :, :cross_val_cut], task1[:, :, :, :cross_val_cut]]
-task_list_test = [task0[:, :, :, cross_val_cut:300], task1[:, :, :, cross_val_cut:300]]
+task_list = [task0[:, :, :, :cross_val_cut], task1[:, :, :, :cross_val_cut]]
+rest_list = [resting0[:, :, :, :cross_val_cut], resting1[:, :, :, :cross_val_cut]]
 
 #%%
-### ALIGNMENT FOR RESTING DATA ###
+### ALIGNMENT ###
 reference = 0
-preprocess_mode="RHA"
 
-aligner = HyperAlign(task_list_train, reference=reference, hyp_mode="spatial", brain_mask=brain_mask)
+aligner = HyperAlign(task_list, reference=reference, hyp_mode="spatial", brain_mask=brain_mask)
 aligner.preprocess_inputs_RHA(normalize_method="zscore")
 
 results_me = aligner.align(cal_perf_metric=True)['aligned_data_list']
@@ -141,10 +141,10 @@ results_tut = HyperAlign_tut(aligner.preprocessed_data_list)
 # results_neuroboros
 
 import hypertools as hyp
-results_hypertools = hyp.align(aligner.preprocessed_data_list)
+# results_hypertools = hyp.align(aligner.preprocessed_data_list)
 
 #%%
-print("Tutorial")
+print("tut")
 data_bef = aligner.preprocessed_data_list
 data_aft = results_tut
 
@@ -170,9 +170,33 @@ print("Mean ISC after: ", np.mean(isc_after))
 
 
 #%%
-from hyperalign_utils import *
-diff_me_tut = calculate_disparity_matrix(results_me, results_tut)
-diff_me_hypertools = calculate_disparity_matrix(results_me, results_hypertools)
+%matplotlib inline
+diff = results_me[0]-results_tut[0]
+plt.plot(diff.flatten())
 
-print(diff_me_tut)
-print(diff_me_hypertools)
+from sklearn.metrics import mean_squared_error
+
+# Example usage:
+mse_value = mean_squared_error(results_me[1], results_tut[1])
+print(f"MSE: {mse_value}")
+
+# mse_value = mean_squared_error(results_me[1], results_hypertools[1])
+# print(f"MSE: {mse_value}")
+
+# mse_value = mean_squared_error(results_tut[1], results_hypertools[1])
+# print(f"MSE: {mse_value}")
+
+#%%
+from scipy.stats import pearsonr
+
+# Flatten the images
+image1_flat = results_tut[1].flatten()
+image2_flat = results_me[1].flatten()
+
+# Calculate Pearson correlation coefficient and p-value
+correlation, p_value = pearsonr(image1_flat, image2_flat)
+
+print(f"Pearson Correlation Coefficient: {correlation}")
+print(f"P-value: {p_value}")
+
+#%%

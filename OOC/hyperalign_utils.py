@@ -303,7 +303,7 @@ def calculate_transmat(data, reference, method='Procrustes'):
     if data.shape != reference.shape:
         raise ValueError("data and reference must have the same shape")
 
-    U, _, Vt = np.linalg.svd(data.T @ reference)
+    U, _, Vt = np.linalg.svd(data.T @ reference, full_matrices=False)
     return U @ Vt
 
 def calculate_isc(data_list, isc_type="row"):
