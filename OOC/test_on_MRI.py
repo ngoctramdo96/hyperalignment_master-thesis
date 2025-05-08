@@ -16,14 +16,16 @@ import matplotlib.pyplot as plt
 ################
 
 # base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset"
-base_path = "C:/Users/Ngoc Tram Do/HESSENBOX/Shakiba_Hyperalignment"
+# base_path = "C:/Users/Ngoc Tram Do/HESSENBOX/Shakiba_Hyperalignment"
+base_path =r"C:\Users\Tram\Desktop\data"
+
 # base_path = r"D:\nsd_tram\natural-scenes-dataset"
 nsd_numpy_dir = base_path
 # template_dir = os.path.join(base_path, "nsddata", "templates" )
 # nsd_numpy_dir = os.path.join(base_path, "nsddata_timeseries_numpy")
 template_dir = os.getcwd()
 
-test_dir = os.path.join(base_path, "test_output_OCC_connmat_new")
+test_dir = os.path.join(base_path, "test_output_balancematrix_withinsl")
 os.makedirs(os.path.join(test_dir, "task_derived"), exist_ok=True)
 os.makedirs(os.path.join(test_dir, "resting_derived"), exist_ok=True)
 
@@ -72,13 +74,17 @@ rest_list_test = [resting0[:, :, :, cross_val_cut:300], resting1[:, :, :, cross_
 # task_list_rest = [task0[:, :, :, cross_val_cut:300], task1[:, :, :, cross_val_cut:300]]
 
 #%% 
-### TEMPORAL ALIGNMENT FOR RESTING DATA ###
+### ALIGNMENT FOR RESTING DATA ###
 reference = 0
-preprocess_mode="RHA"
-
-aligner_temporal = HyperAlign(rest_list_train, reference=reference, hyp_mode="temporal", brain_mask=brain_mask)
-aligner_temporal.preprocess_inputs_RHA(normalize_method="zscore")
-results_temporal = aligner_temporal.align(cal_perf_metric=True)
+aligner = SL_HyperAlign(rest_list_train,
+                        reference=reference, 
+                        hyp_mode="parcellation",
+                        stride=1,
+                        radius=3,
+                        brain_mask=brain_mask, 
+                        atlas=atlas)
+aligner.preprocess_inputs_CHA(normalize_method="zscore")
+results = aligner.sl_align(cal_perf_metric=True, output_dir=test_dir)
 
 #%%
 ### SPATIAL ALIGNMENT FOR RESTING DATA ###
@@ -88,8 +94,8 @@ results_temporal = aligner_temporal.align(cal_perf_metric=True)
 
 #%%
 ##### CHECK WITHIN TRAINING DATA TEMPORAL#####
-data_bef = aligner_temporal.preprocessed_data_list
-data_aft = results_temporal['aligned_data_list']
+data_bef = aligner.preprocessed_data_list
+data_aft = results['aligned_data_list']
 
 # ISC before and after alignment
 isc_before = [np.corrcoef(data_bef[0][i, :], data_bef[1][i, :])[0,1]

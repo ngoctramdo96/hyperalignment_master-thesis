@@ -77,7 +77,9 @@ from nilearn import datasets
 from HyperAlign import * 
 
 # base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset"
-base_path = "C:/Users/Ngoc Tram Do/HESSENBOX/Shakiba_Hyperalignment"
+# base_path = "C:/Users/Ngoc Tram Do/HESSENBOX/Shakiba_Hyperalignment"
+
+base_path =r"C:\Users\Tram\Desktop\data"
 # base_path = r"D:\nsd_tram\natural-scenes-dataset"
 nsd_numpy_dir = base_path
 # template_dir = os.path.join(base_path, "nsddata", "templates" )
@@ -133,7 +135,7 @@ rest_list = [resting0[:, :, :, :cross_val_cut], resting1[:, :, :, :cross_val_cut
 ### ALIGNMENT ###
 reference = 0
 
-aligner = HyperAlign(task_list, reference=reference, hyp_mode="spatial", brain_mask=brain_mask)
+aligner = HyperAlign(task_list, reference=reference, hyp_mode="temporal", brain_mask=brain_mask)
 aligner.preprocess_inputs_RHA(normalize_method="zscore")
 
 results_me = aligner.align(cal_perf_metric=True)['aligned_data_list']
@@ -144,9 +146,9 @@ import hypertools as hyp
 # results_hypertools = hyp.align(aligner.preprocessed_data_list)
 
 #%%
-print("tut")
+print("me")
 data_bef = aligner.preprocessed_data_list
-data_aft = results_tut
+data_aft = results_me
 
 # ISC before and after alignment
 isc_before = [np.corrcoef(data_bef[0][i, :], data_bef[1][i, :])[0,1]
