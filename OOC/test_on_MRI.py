@@ -93,7 +93,7 @@ results = aligner.sl_align(cal_perf_metric=True, output_dir=test_dir)
 # results_spatial = aligner_spatial.sl_align(preprocess_mode=preprocess_mode, output_dir=test_dir, correct_transmat="zscore", cal_perf_metric=True)
 
 #%%
-##### CHECK WITHIN TRAINING DATA TEMPORAL#####
+##### CHECK WITHIN TRAINING DATA L#####
 data_bef = aligner.preprocessed_data_list
 data_aft = results['aligned_data_list']
 
@@ -123,12 +123,10 @@ voxel_to_draw=np.random.randint(0, data_bef[0].shape[0], 3)
 for v in voxel_to_draw:
     fig, ax = plt.subplots(1, 2, figsize=(12, 6))
 
-    # First subplot (first two plots)
     ax[0].plot(data_bef[0][v, :])
     ax[0].plot(data_bef[1][v, :])
     ax[0].set_title("Preprocessed Data")
 
-    # Second subplot (last two plots)
     ax[1].plot(data_aft[0][v, :])
     ax[1].plot(data_aft[1][v, :])
     ax[1].set_title("Aligned Data")
@@ -138,9 +136,9 @@ for v in voxel_to_draw:
     plt.show()
     
 #%%
-###### CROSS-VALIDATION WITHIN TEMPORAL 
+###### CROSS-VALIDATION
 preprocessed_test_data = HyperAlign(rest_list_test, reference=reference, hyp_mode="temporal", brain_mask=brain_mask).preprocess_inputs_RHA(normalize_method="zscore")
-transmat = results_temporal['transformation_matrices']
+transmat = results['transformation_matrices']
 
 aligned_data_list_test = [preprocessed_test_data[subj] @ transmat[subj] for subj in range(len(transmat))]
 
