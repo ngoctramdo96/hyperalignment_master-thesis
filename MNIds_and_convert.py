@@ -1,13 +1,14 @@
 #%%
+import numpy as np
+np.float=float
 from nilearn import datasets, image, masking
 import nibabel as nib 
-import numpy as np
 import os
 
 #%%
 # DEFINE DOWNSAMPLING
-base_path = "D:/nsd_tram/natural-scenes-dataset"
-# base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset"
+# base_path = "D:/nsd_tram/natural-scenes-dataset"
+base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset"
 
 mni_normalization_dir = os.path.join(base_path, "nsddata_timeseries_MNInormalized")
 nsd_numpy_dir = os.path.join(base_path, "nsddata_timeseries_numpy")
@@ -15,10 +16,7 @@ nsd_numpy_dir = os.path.join(base_path, "nsddata_timeseries_numpy")
 
 template_dir = os.path.join(base_path, "nsddata", "templates")
 
-# res = 5
-res = 1
-sourcespace = "func1mm"
-targetspace = f"MNI{res}mm"
+res = 5
 interpmethod = "linear"
 
 #%%
@@ -51,9 +49,9 @@ if res == 1:
 else:
     mni_brain_mask = datasets.load_mni152_brain_mask(resolution=res)
 
-subjects = [2]
-runs = [1]         #1 and 14 are resting state, the others are task 
-sess = 21
+subjects = [1, 2]
+runs = range(2, 14)        #1 and 14 are resting state, the others are task 
+sess = 22
 
 #%%
 
@@ -61,24 +59,20 @@ for subj in subjects:
     for run in runs:
         # load data 
         func1mm = nib.load(os.path.join(mni_normalization_dir, f"subj{subj:02d}_timeseries_session{sess:02d}_run{run:02d}-func1pt0-to-MNI-cubic.nii.gz"))
-        print(subj)
-        print(run)
-        print(func1mm.affine)
+        # print(subj)
+        # print(run)
+        # print(func1mm.affine)
         
         # resample
         func = image.resample_to_img(func1mm, mni_template, interpolation=interpmethod)
+        del func1mm
 
-        # print(mni_5mm_template.affine)
-        # print(mni_1mm_template.affine)
-        print(mni_brain_mask.affine)
-        print(func.affine)
+        # print(mni_brain_mask.affine)
+        # print(func.affine)
 
         masked_data = masking.apply_mask(func, mni_brain_mask) # remove non-brain tissue 
         masked_img = masking.unmask(masked_data, mni_brain_mask) # change shape back to 4D
         
-        # save downsampled data
-        # nib.save(masked_img, f'{mni_normalization_dir}/subj{subj:02d}_timeseries_session{sess}_run{run:02d}-{targetspace}-masked.nii.gz')
-
         # export to array 
         numpy_array = np.asanyarray(masked_img.dataobj)  # Efficient alternative to get_fdata()
 

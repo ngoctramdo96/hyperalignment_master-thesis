@@ -10,6 +10,7 @@ Check if 1mm data has higher ISC  --> does not seem to be the case
 ################### 
 import os 
 import numpy as np
+np.float=float
 from nilearn import datasets
 import matplotlib.pyplot as plt
 
@@ -57,6 +58,7 @@ import nibabel as nib
 import numpy as np
 
 
+
 for subj in subjects:
     subject_data = []
     for run in run_resting_list:
@@ -82,35 +84,49 @@ for subj in subjects:
 # CALCULATE ISC VOXEL-BY-VOXEL #
 ################################
 # Assuming rest_list[0] and rest_list[1] have compatible shapes: (x, y, z, t)
-x_dim, y_dim, z_dim, _ = rest_list[0].shape
-isc = np.zeros((x_dim, y_dim, z_dim))  # Store ISC for each voxel
+# x_dim, y_dim, z_dim, _ = rest_list[0].shape
+# isc = np.zeros((x_dim, y_dim, z_dim))  # Store ISC for each voxel
 
-# Iterate over each voxel
-for x in range(x_dim):
-    for y in range(y_dim):
-        for z in range(z_dim):
-            # Extract time series for the voxel from both subjects
-            ts1 = rest_list[0][x, y, z, :]  # Time series for subject 1
-            ts2 = rest_list[1][x, y, z, :]  # Time series for subject 2
+# # Iterate over each voxel
+# for x in range(x_dim):
+#     for y in range(y_dim):
+#         for z in range(z_dim):
+#             # Extract time series for the voxel from both subjects
+#             ts1 = rest_list[0][x, y, z, :]  # Time series for subject 1
+#             ts2 = rest_list[1][x, y, z, :]  # Time series for subject 2
             
-            # Compute correlation for the voxel
-            corr_matrix = np.corrcoef(ts1, ts2)
-            isc[x, y, z] = corr_matrix[0, 1]  # Store correlation coefficient
+#             # Compute correlation for the voxel
+#             corr_matrix = np.corrcoef(ts1, ts2)
+#             isc[x, y, z] = corr_matrix[0, 1]  # Store correlation coefficient
 
-# Print summary statistics of ISC
-print("ISC array shape:", isc.shape)
-print("Mean ISC:", np.nanmean(isc))
-print("Min ISC:", np.nanmin(isc))
-print("Max ISC:", np.nanmax(isc))
+# # Print summary statistics of ISC
+# print("ISC array shape:", isc.shape)
+# print("Mean ISC:", np.nanmean(isc))
+# print("Min ISC:", np.nanmin(isc))
+# print("Max ISC:", np.nanmax(isc))
 
-# Optional: Visualize ISC distribution
-plt.hist(isc.flatten(), bins=50, density=True)
-plt.title("Distribution of ISC Values")
-plt.xlabel("ISC")
-plt.ylabel("Density")
-plt.show()
+# # Optional: Visualize ISC distribution
+# plt.hist(isc.flatten(), bins=50, density=True)
+# plt.title("Distribution of ISC Values")
+# plt.xlabel("ISC")
+# plt.ylabel("Density")
+# plt.show()
+# #%%
+
+# np.save(os.path.join(nsd_numpy_dir, "subject1&2_ISC_1mm_resolution_fr_nsdauthor_normalization.npy"), isc)
+
 #%%
+## target x voxel 
+template_dir = os.path.join(base_path, "nsddata", "templates")
+res=1
 
-np.save(os.path.join(nsd_numpy_dir, "subject1&2_ISC_1mm_resolution_fr_nsdauthor_normalization.npy"), isc)
+atlas = np.load(os.path.join(template_dir,f"harvard_oxford_atlas_{res}mm.npy"))#[fr:to, fr:to, fr:to]
+brain_mask = datasets.load_mni152_brain_mask(resolution=res).get_fdata()#[fr:to, fr:to, fr:to]
 
-                             
+from HyperAlign import *
+
+aligner = HyperAlign(rest_list, reference=0,hyp_mode="parcellation",brain_mask=brain_mask)
+conn_mat = aligner.preprocess_inputs_CHA()
+
+#%%
+np.save(os.path.join(nsd_numpy_dir, "subject1&2_ISC_target_1mm_resolution_fr_nsdauthor_normalization.npy"), conn_mat)
