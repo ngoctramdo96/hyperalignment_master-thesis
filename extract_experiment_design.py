@@ -1,11 +1,5 @@
 #%%
-import scipy.io
-import numpy as np
 
-file_path = r'C:\Users\Tram\Desktop\hyperalignment_rfmri\nsd_expdesign.mat'
-
-# Load the .mat file
-data = scipy.io.loadmat(file_path)
 
 """
 <subjectim> is 8 x 10000 with indices of images (relative to 73k). 
@@ -28,95 +22,6 @@ equal to the row index.
 
 """
 
-# Extract variables
-subjectim = data['subjectim']        # shape (8, 10000) # 10000 images (ids) shown to each of the 8 subjects 
-masterordering = data['masterordering'].flatten() - 1  # shape (30000,), 1-based  # ordering of 30000 trials with stimuli
-stimpattern = data['stimpattern']    # shape (40, 12, 75) # shape session x runs x trials - boolean stating whether a stimulus was shown or not 
-
-
-#%%
-################################
-################################
-################################
-
-import scipy.io
-import numpy as np
-
-file_path = r'C:\Users\Tram\Desktop\hyperalignment_rfmri\nsd_expdesign.mat'
-
-# Load the .mat file
-exp_des = scipy.io.loadmat(file_path)
-
-import scipy.io
-import numpy as np
-
-def extract_session_stimuli(mat_data_or_path, session, subjects):
-    """
-    Extracts a single 900-trial stimulus sequence for the given session across selected subjects,
-    filling in 0s for non-stimulus trials.
-
-    Parameters:
-        mat_data_or_path (str or dict): Path to .mat file OR already-loaded dictionary.
-        session (int): 1-based session number to extract.
-        subjects (list of int): Subject indices to include.
-
-    Returns:
-        dict: {subject_index: np.ndarray of stimulus indices for that session}
-              Each array is length 900.
-    """
-    # Load .mat file if needed
-    if isinstance(mat_data_or_path, str):
-        data = scipy.io.loadmat(mat_data_or_path)
-    else:
-        data = mat_data_or_path
-
-    subjectim = data['subjectim']                # shape: (num_subjects, 10000)
-    masterordering = data['masterordering'].flatten() - 1  # shape: (30000,)
-    stimpattern = data['stimpattern']            # shape: (40, 12, 75)
-
-    session_idx = session - 1  # 0-based session index
-    stim_mask = stimpattern[session_idx].flatten()  # shape: (900,)
-
-    stimulus_indices_dict = {}
-
-    for subj in subjects:
-        subj_img_seq = subjectim[subj, masterordering]  # shape: (30000,)
-        stim_images = subj_img_seq[session_idx * 750 : (session_idx + 1) * 750]
-
-        full_seq = np.zeros(900, dtype=int)
-        full_seq[stim_mask == 1] = stim_images
-
-        stimulus_indices_dict[subj] = full_seq
-
-    return stimulus_indices_dict
-
-
-#%%
-stim_data = extract_session_stimuli(exp_des, session=21, subjects=[0, 1])
-
-#%%
-session_range = range(21, 31)
-subjects=[0, 1]
-
-# Initialize dictionary to hold combined sequences for each subject
-stimulus_indices_dict = {subj: [] for subj in range(data['subjectim'].shape[0])}
-
-# Loop through each session and extract sequences
-for session in session_range:
-    session_data = extract_session_stimuli(data, session=session, subjects=subjects)
-    
-    for subj in subjects:
-        stimulus_indices_dict[subj].append(session_data[subj])
-        
-# Initialize list to store non-zero image indices for each subject
-subject_sets = []
-
-# Loop through subjects and get the unique, non-zero image indices
-for subj in subjects:
-    full_sequence = np.concatenate(stimulus_indices_dict[subj])  # Combine sequences for all sessions
-    non_zero_images = set(full_sequence[full_sequence != 0])  # Remove zeros (non-stimulus trials)
-    subject_sets.append(non_zero_images)
-    
     
 #%%
 import numpy as np
@@ -201,10 +106,15 @@ def extract_session_stimuli(mat_data_or_path, session_list, subjects, min_occurr
 
 
 #%%
+exp_des = scipy.io.loadmat("nsd_expdesign.mat")
+
 session_list = range(21, 31)
 subjects = [0, 1]
 min_occurrences = 2
 
-stimulus_indices_dict, common_images = extract_session_stimuli(data, session_list, subjects, min_occurrences)
+stimulus_indices_dict, common_images = extract_session_stimuli(exp_des, session_list, subjects, min_occurrences)
 
 print("Common images seen at least twice:", common_images)
+
+
+#%%

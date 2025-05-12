@@ -15,6 +15,47 @@ from nilearn import datasets, image
 import nibabel as nib
 import matplotlib.pyplot as plt
 
+
+def preprocess_inputs_CHA(data_list, brain_mask, atlas, hyp_mode, normalize_method="zscore"):
+    # Step 1: Reshape data
+    if data_list[0].ndim == 4:
+        # Step 1: Reshape data only if 4D
+        data_reshaped = reshape_data(data_list, output_shape="tpxvoxel")
+    else:
+        print("Please make sure the input data has shape time x voxel")
+
+    # Step 2: Apply brain mask
+    data_processed = data_reshaped
+    if brain_mask is not None:
+        data_processed = brain_masking(data_reshaped, brain_mask, input_shape="tpxvoxel")
+
+    # Step 3: Normalize data
+    data_normalized = normalize(
+        data_processed,
+        method=normalize_method,
+        axis=0
+    ) 
+
+    # Step 4: Compute connectivity matrices
+    if (hyp_mode == "parcellation") and (atlas is None):
+        raise ValueError(f"Please provide atlas for parcellation method (alignment input is connectivity matrix with shape targetxvoxel)")
+    elif (hyp_mode == "voxel_correlation") and (atlas is not None):
+        print("Input for alignment is the connectivity matrices of voxel correlation. Atlas will not be used.")
+    elif (hyp_mode == "voxel_correlation") and (atlas is None):
+        preprocessed_data_list = calculate_connectivity_matrix(data_normalized, target_list=None)
+    elif (hyp_mode == "parcellation") and (atlas is not None):
+        target_list = define_targets(data_normalized, atlas, brain_mask=brain_mask)
+        if not target_list:
+            raise ValueError("No valid target time series generated from atlas")
+        
+        print(target_list[0].shape)
+        print(data_normalized[0].shape)
+        preprocessed_data_list = calculate_connectivity_matrix(data_normalized, target_list)
+
+
+    return preprocessed_data_list
+
+#%%
 # DEFINE PATHS #
 ################
 # base_path = r"D:\nsd_tram\natural-scenes-dataset"
@@ -66,7 +107,8 @@ import os
 import nibabel as nib
 import numpy as np
 
-
+fr = 80
+to = 100
 for subj in subjects:
     for run in run_resting_list:
         file_name = os.path.join(
@@ -79,9 +121,8 @@ for subj in subjects:
 
         # Load NIfTI data
         img = nib.load(file_name)
-        # data = img.get_fdata(dtype=np.float32)  # shape: (x, y, z, t)
-        data = img
-    
+        data = img.dataobj[fr:to, fr:to, fr:to, :]  # shape: (x, y, z, t)
+        
     # Concatenate runs along time axis (4th dimension)
     rest_list.append(data)
 
@@ -130,19 +171,48 @@ print(f"Subject 2 data shape: {rest_list[1].shape}")
 #%%
 from HyperAlign import *
 
-atlas = nib.load(os.path.join(template_dir,f"harvard_oxford_atlas_{res}mm_fsl.nii.gz"))
-atlas = image.resample_to_img(atlas, img)
-atlas = atlas.get_fdata()
+### 1mm ###
+ # --- Load cortical and subcortical maxprob atlases ---
+cort = datasets.fetch_atlas_harvard_oxford('cort-maxprob-thr25-1mm')
+sub = datasets.fetch_atlas_harvard_oxford('sub-maxprob-thr25-1mm')
+
+cort_data = cort.maps.get_fdata()
+sub_data = sub.maps.get_fdata()
+
+# --- Remap subcortical labels to follow cortical labels sequentially ---
+max_cort_label = int(np.max(cort_data))
+sub_offset = max_cort_label
+sub_data_relabel = np.zeros_like(sub_data)
+
+unique_sub = np.unique(sub_data)[1:]  # skip 0 (background)
+for i, val in enumerate(unique_sub, start=1):  # skip label 0
+    sub_data_relabel[sub_data == val] = sub_offset + i
+
+# --- Combine: cortical has priority in overlap ---
+combined_data = np.where(cort_data > 0, cort_data, sub_data_relabel)
+combined_img = nib.Nifti1Image(combined_data, affine=cort.maps.affine)
+
+# --- Resample using nearest neighbor ---
+# mni = datasets.load_mni152_template(resolution=1)
+base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset"
+template_dir = os.path.join(base_path, "nsddata", "templates")
+mni = nib.load(os.path.join(template_dir, "MNI152_T1_1mm.nii.gz")) # fsl
+mni = image.resample_to_img(mni, img)
+atlas = image.resample_to_img(combined_img, mni, interpolation='nearest')
+atlas = atlas.get_fdata()[fr:to, fr:to, fr:to] 
+
 
 brain_mask = nib.load(os.path.join(template_dir, "MNI152_T1_1mm_brain_mask.nii.gz"))
 brain_mask = image.resample_to_img(brain_mask, img)
-brain_mask = brain_mask.get_fdata()
-
-aligner = HyperAlign(rest_list, reference=0,hyp_mode="parcellation",brain_mask=brain_mask, atlas=atlas)
-conn_mat = aligner.preprocess_inputs_CHA()
+brain_mask = brain_mask.get_fdata()[fr:to, fr:to, fr:to] 
 
 #%%
+conn_mat = preprocess_inputs_CHA(data_list=rest_list, atlas=atlas, brain_mask=brain_mask, hyp_mode="parcellation")
+
+#%%
+del rest_list
 isc = [np.corrcoef(conn_mat[0][i, :], conn_mat[1][i, :])[0,1] for i in range(conn_mat[0].shape[0])]
 
 #%%
-np.save(os.path.join(nsd_numpy_dir, "subject1&2_ISC_targetxvoxel_1mm_resolution_fr_nsdauthor_normalization.npy"), conn_mat)
+np.save(os.path.join(nsd_numpy_dir, "subject1&2_ISC_targetxvoxel_1mm_resolution_fr_nsdauthor_normalization_partofdata.npy"), conn_mat)
+#%%
