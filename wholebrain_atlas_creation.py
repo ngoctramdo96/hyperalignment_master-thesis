@@ -14,8 +14,8 @@ import os
 base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset"
 template_dir = os.path.join(base_path, "nsddata", "templates")
 # base_path = "C:/Users/Ngoc Tram Do/HESSENBOX/Tram project (Hamidreza Jamalabadi)"
-# template_dir = os.path.join(base_path, "test_atlas")
 # os.makedirs(template_dir, exist_ok=True)
+
 
 
 # --- Load cortical and subcortical maxprob atlases ---
@@ -116,7 +116,10 @@ combined_img = nib.Nifti1Image(combined_data, affine=cort.maps.affine)
 
 #%%
 # --- Resample using nearest neighbor ---
-mni = datasets.load_mni152_template(resolution=1)
+# mni = datasets.load_mni152_template(resolution=1)
+base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset"
+template_dir = os.path.join(base_path, "nsddata", "templates")
+mni = nib.load(os.path.join(template_dir, "MNI152_T1_1mm.nii.gz")) # fsl
 resampled_img = image.resample_to_img(combined_img, mni, interpolation='nearest')
 
 # --- Build final label list ---
@@ -158,10 +161,10 @@ plt.show()
 
 #%%
 # --- Save combined resampled image ---
-path = os.path.join(template_dir, "harvard_oxford_atlas_1mm.nii.gz")
+path = os.path.join(template_dir, "harvard_oxford_atlas_1mm_fsl.nii.gz")
 resampled_img.to_filename(path)
 
-path = os.path.join(template_dir, "harvard_oxford_atlas_1mm.npy")
+path = os.path.join(template_dir, "harvard_oxford_atlas_1mm_fsl.npy")
 np.save(path, resampled_data)
 
 path = os.path.join(template_dir, 'final_labels.tsv')

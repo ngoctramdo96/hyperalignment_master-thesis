@@ -1,5 +1,5 @@
 """
-Check if 1mm data has higher ISC  --> does not seem to be the case
+Check if 1mm data has higher ISC  --> does not seem to be the case for voxelxvoxel conn mat 
 
 """
 
@@ -11,7 +11,8 @@ Check if 1mm data has higher ISC  --> does not seem to be the case
 import os 
 import numpy as np
 np.float=float
-from nilearn import datasets
+from nilearn import datasets, image
+import nibabel as nib
 import matplotlib.pyplot as plt
 
 # DEFINE PATHS #
@@ -20,6 +21,14 @@ import matplotlib.pyplot as plt
 base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset"
 nsd_numpy_dir = os.path.join(base_path, "nsddata_timeseries_numpy")
 nifti_dir = os.path.join(base_path, "nsddata_timeseries_MNInormalized")
+
+# only for targetxvoxel nessesary due to masking and matching affine among images
+# use nsd 1mm directly which was normalized to fsl mni 1mm
+# brain_mask still needed to be resampled? to be same affine as nsd 1mm func data? 
+# since author export data in one cooridnate, mni is in another coordinate?
+template_dir = os.path.join(base_path, "nsddata", "templates")
+res=1
+
 
 #%%
 # LOAD AND PROCESS DATA #
@@ -58,9 +67,7 @@ import nibabel as nib
 import numpy as np
 
 
-
 for subj in subjects:
-    subject_data = []
     for run in run_resting_list:
         file_name = os.path.join(
             nifti_dir, 
@@ -69,16 +76,18 @@ for subj in subjects:
 
         if not os.path.exists(file_name):
             raise FileNotFoundError(f"File not found: {file_name}")
-        
+
         # Load NIfTI data
         img = nib.load(file_name)
-        data = img.get_fdata(dtype=np.float32)  # shape: (x, y, z, t)
-        subject_data.append(data)
+        # data = img.get_fdata(dtype=np.float32)  # shape: (x, y, z, t)
+        data = img
     
     # Concatenate runs along time axis (4th dimension)
-    subject_concatenated_data = np.concatenate(subject_data, axis=-1)
-    rest_list.append(subject_concatenated_data)
+    rest_list.append(data)
 
+# Check shapes
+print(f"Subject 1 data shape: {rest_list[0].shape}")
+print(f"Subject 2 data shape: {rest_list[1].shape}")
 
 #%%
 # CALCULATE ISC VOXEL-BY-VOXEL #
@@ -117,16 +126,23 @@ for subj in subjects:
 
 #%%
 ## target x voxel 
-template_dir = os.path.join(base_path, "nsddata", "templates")
-res=1
 
-atlas = np.load(os.path.join(template_dir,f"harvard_oxford_atlas_{res}mm.npy"))#[fr:to, fr:to, fr:to]
-brain_mask = datasets.load_mni152_brain_mask(resolution=res).get_fdata()#[fr:to, fr:to, fr:to]
-
+#%%
 from HyperAlign import *
 
-aligner = HyperAlign(rest_list, reference=0,hyp_mode="parcellation",brain_mask=brain_mask)
+atlas = nib.load(os.path.join(template_dir,f"harvard_oxford_atlas_{res}mm_fsl.nii.gz"))
+atlas = image.resample_to_img(atlas, img)
+atlas = atlas.get_fdata()
+
+brain_mask = nib.load(os.path.join(template_dir, "MNI152_T1_1mm_brain_mask.nii.gz"))
+brain_mask = image.resample_to_img(brain_mask, img)
+brain_mask = brain_mask.get_fdata()
+
+aligner = HyperAlign(rest_list, reference=0,hyp_mode="parcellation",brain_mask=brain_mask, atlas=atlas)
 conn_mat = aligner.preprocess_inputs_CHA()
 
 #%%
-np.save(os.path.join(nsd_numpy_dir, "subject1&2_ISC_target_1mm_resolution_fr_nsdauthor_normalization.npy"), conn_mat)
+isc = [np.corrcoef(conn_mat[0][i, :], conn_mat[1][i, :])[0,1] for i in range(conn_mat[0].shape[0])]
+
+#%%
+np.save(os.path.join(nsd_numpy_dir, "subject1&2_ISC_targetxvoxel_1mm_resolution_fr_nsdauthor_normalization.npy"), conn_mat)
