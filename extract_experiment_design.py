@@ -1,8 +1,4 @@
 #%%
-import scipy.io
-import numpy as np
-
-file_path = r'C:\Users\Tram\Desktop\hyperalignment_rfmri\nsd_expdesign.mat'
 
 # Load the .mat file
 exp_des = scipy.io.loadmat(file_path)
@@ -201,10 +197,13 @@ def extract_session_stimuli(mat_exp_des_or_path, session_list, subjects, min_occ
 
 
 #%%
+exp_des = scipy.io.loadmat("nsd_expdesign.mat")
+
 session_list = range(21, 31)
 subjects = [0, 1]
 min_occurrences = 2
 
+stimulus_indices_dict, common_images = extract_session_stimuli(exp_des, session_list, subjects, min_occurrences)
 stimulus_indices_dict, common_images = extract_session_stimuli(exp_des, session_list, subjects, min_occurrences)
 
 print("Common images seen at least twice:", common_images)
