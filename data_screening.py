@@ -5,16 +5,20 @@
 import numpy as np
 import matplotlib.pyplot as plt
 import nibabel as nib
-from nilearn import plotting, image
+import nilearn
 import os
-from hyperalign_procrustes import *
-from hyperalign_searchlight import voxel_tracking
+# from hyperalign_procrustes import *
+# from hyperalign_searchlight import voxel_tracking
 
 base_path = "D:/nsd_tram/natural-scenes-dataset"
 data_dir = os.path.join(base_path, "nsddata_timeseries", "ppdata")
 norm_dir = os.path.join(base_path, "nsddata_timeseries_MNInormalized")
+beta_dir = os.path.join(base_path, "nsddata_betas", "ppdata") 
+template_dir = os.path.join(base_path, "nsddata", "templates")
+mni_template = nib.load(os.path.join(template_dir, "MNI152_T1_1mm.nii.gz"))
 # transform_dir = os.path.join(base_path, "natural-scenes-dataset", "nsddata", "ppdata")
-
+from nilearn.datasets import load_mni152_template
+mni_nilearn = load_mni152_template(resolution=1)
 #%%
 # LOAD DATA #
 #############
@@ -23,15 +27,21 @@ sub = "01"
 sess = "21"
 run = "01"
 
+data =nib.load(os.path.join(
+    beta_dir, f"subj{sub}", "MNI", "betas_fithrf",f"betas_session{sess}.nii.gz"
+    ))
+
 resting =nib.load(os.path.join(
     norm_dir, f"subj{sub}_timeseries_session{sess}_run{run}-func1pt0-to-MNI-cubic.nii.gz"
     ))
 
+print(data.shape)
+print(data.header.get_zooms())
+print(data.header.get_xyzt_units())
 
 print(resting.shape)
 print(resting.header.get_zooms())
 print(resting.header.get_xyzt_units())
-
 
 #%%
 # PLOT SOME SLICES
