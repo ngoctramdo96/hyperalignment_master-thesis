@@ -2,9 +2,9 @@
 This script normalizes data to an MNI template using tools provided by NSD authors
 '''
 
-
 #%%
-# LOAD PACKAGES 
+# LOAD PACKAGES
+
 import os
 import numpy as np
 np.float = float 
@@ -16,6 +16,7 @@ from nsdcode.utils import makeimagestack
 
 #%%
 # INITIATE NSDmapdata
+
 # base_path = "D:/nsd_tram/natural-scenes-dataset" #if use WindowPC
 base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset" #if use LaptopLinux
 

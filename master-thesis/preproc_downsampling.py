@@ -3,6 +3,8 @@ This script downsample data based on MNI 5mm template provided by nilearn and ex
 """
 
 #%%
+# LOAD PACKAGES
+
 import numpy as np
 np.float=float
 
@@ -23,6 +25,7 @@ interpmethod = "linear"
 
 mni_template = datasets.load_mni152_template(resolution=resolution)
 mni_brain_mask = datasets.load_mni152_brain_mask(resolution=resolution)
+
 #%%
 # DOWNSAMPLING
 
