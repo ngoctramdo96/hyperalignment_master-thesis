@@ -29,31 +29,33 @@ mni_brain_mask = datasets.load_mni152_brain_mask(resolution=resolution)
 #%%
 # DOWNSAMPLING
 
-subjects = [1, 2]
-runs = range(2, 14)        # 1 and 14 are resting state, the others are task 
-sess = range(23, 31)       # include session 21 to 30 where all participants have resting-state data
+subjects = range(1,4)
+runs = [1, 14]       # 1 and 14 are resting state, the others are task 
+sessions = range(21, 31)       # include session 21 to 30 where all participants have resting-state data
 
 for subj in subjects:
-    for run in runs:
-        # load data 
-        func1mm = nib.load(os.path.join(mni_normalization_dir, f"subj{subj:02d}_timeseries_session{sess:02d}_run{run:02d}-func1pt0-to-MNI-cubic.nii.gz"))
+    for session in sessions:
+        for run in runs:
+            # load data 
+            func1mm = nib.load(os.path.join(mni_normalization_dir, f"subj{subj:02d}_timeseries_session{session:02d}_run{run:02d}-func1pt0-to-MNI-cubic.nii.gz"))
 
-        
-        # downsample
-        func = image.resample_to_img(func1mm, mni_template, interpolation=interpmethod)
-        del func1mm
+            
+            # downsample
+            func = image.resample_to_img(func1mm, mni_template, interpolation=interpmethod)
+            del func1mm
 
-        # mask data
-        masked_data = masking.apply_mask(func, mni_brain_mask) # remove non-brain tissue 
-        masked_img = masking.unmask(masked_data, mni_brain_mask) # change shape back to 4D
-        
-        # export to array
-        numpy_array = np.asanyarray(masked_img.dataobj)
+            # mask data
+            masked_data = masking.apply_mask(func, mni_brain_mask) # remove non-brain tissue 
+            masked_img = masking.unmask(masked_data, mni_brain_mask) # change shape back to 4D
+            
+            # export to array
+            numpy_array = np.asanyarray(masked_img.dataobj)
 
-        # save as .npy
-        np.save(os.path.join(nsd_numpy_dir,
-                             f"subj{subj:02d}_timeseries_session{sess:02d}_run{run:02d}_MNI{resolution}mm_masked"), numpy_array)
+            # save as .npy
+            np.save(os.path.join(nsd_numpy_dir,
+                                f"subj{subj:02d}_timeseries_session{session:02d}_run{run:02d}_MNI{resolution}mm_masked"), numpy_array)
 
-        # print shape to verify
-        print(numpy_array.shape)
-        
+            # print shape to verify
+            print(numpy_array.shape)
+
+#%%
