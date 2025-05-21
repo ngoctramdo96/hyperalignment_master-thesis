@@ -1,5 +1,7 @@
 '''
 This script normalizes data to an MNI template using tools provided by NSD authors
+Only apply for timeseries (in this case only resting state data)
+NOTE: Not apply to betas data since we use betas data which were already normalized to MNI1mm by NSD authors
 '''
 
 #%%
@@ -45,6 +47,6 @@ for subj in subjects:
                 sourcedata,
                 interptype=interpmethod,
                 badval=0,
-                outputfile=f'{base_path}/nsddata_timeseries_MNInormalized/subj{subj:02d}_timeseries_session{session:02d}_run{run:02d}-{sourcespace}-to-{targetspace}-{interpmethod}.nii.gz')
+                outputfile=f'{base_path}/nsddata_timeseries_MNI/subj{subj:02d}_timeseries_session{session:02d}_run{run:02d}-{sourcespace}-to-{targetspace}-{interpmethod}.nii.gz')
 
 #%%
