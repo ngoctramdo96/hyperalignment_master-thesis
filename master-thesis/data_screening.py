@@ -24,6 +24,8 @@ preproc_dir = os.path.join(base_path, "nsddata_preproc") # preprocessed data
 template_dir = os.path.join(base_path, "nsddata", "templates")
 mni_nsd = nib.load(os.path.join(template_dir, "MNI152_T1_1mm.nii.gz"))
 mni_nilearn = load_mni152_template(resolution=1)
+mni_nilearn_5mm = load_mni152_template(resolution=5)
+
 #%%
 # LOAD DATA #
 #############
@@ -104,3 +106,79 @@ plotting.plot_stat_map(
 plotting.show()
 
 #%%
+# betas before and after preproc
+
+sub = "02"
+sess = "30" 
+run = "14" #from session 21 to 30, run 1 and 14 are resting state 
+
+# betas
+ori_betas =nib.load(os.path.join(
+    beta_dir, f"subj{sub}", "MNI", "betas_fithrf",f"betas_session{sess}.nii.gz"
+    ))
+
+# betas - preprocessed 
+preproc_betas =nib.load(os.path.join(
+    preproc_dir, "nsddata_betas", f"subj{sub}_betas_session{sess}_MNI5mm_masked.nii.gz"
+    ))
+
+#%%
+# check meta data
+print(ori_betas.shape)
+print(ori_betas.header.get_zooms())
+print(ori_betas.header.get_xyzt_units())
+print(ori_betas.affine)
+print(mni_nsd.affine)
+
+print(preproc_betas.shape)
+print(preproc_betas.header.get_zooms())
+print(preproc_betas.header.get_xyzt_units())
+print(preproc_betas.affine)
+print(mni_nilearn.affine)
+print(mni_nilearn_5mm.affine)
+
+#%%
+# plot to see preproc effect 
+slice_ori = ori_betas.slicer[:, :, :, 150:151]
+slice_preproc = preproc_betas.slicer[:, :, :, 150:151]
+
+data_ori = np.squeeze(slice_ori.get_fdata().copy())
+ori_threshold = 9000
+data_ori[data_ori > ori_threshold] = 0 
+data_ori[data_ori < -ori_threshold] = 0 
+data_ori /= 300
+data_preproc = np.squeeze(slice_preproc.get_fdata().copy())
+
+# List of indices to plot for original and preprocessed data
+ori_indices = [10, 60, 90, 120, 150]      
+preproc_indices = [2, 13, 20, 26, 30]   
+
+# Ensure lengths match
+assert len(ori_indices) == len(preproc_indices), "Mismatch in number of indices"
+
+# Plot
+num_slices = len(ori_indices)
+fig, axes = plt.subplots(num_slices, 2, figsize=(10, 4 * num_slices))
+
+# Make sure axes is always a 2D array for consistency
+if num_slices == 1:
+    axes = np.expand_dims(axes, axis=0)
+
+for i, (ori_idx, pre_idx) in enumerate(zip(ori_indices, preproc_indices)):
+    slice_ori_img = data_ori[:, :, ori_idx]
+    slice_preproc_img = data_preproc[:, :, pre_idx]
+
+    # Get common color scale
+    vmin = min(slice_ori_img.min(), slice_preproc_img.min())
+    vmax = max(slice_ori_img.max(), slice_preproc_img.max())
+
+    im1 = axes[i, 0].imshow(slice_ori_img.T, origin='lower', cmap='cold_hot', vmin=vmin, vmax=vmax)
+    axes[i, 0].set_title(f"Original (1mm), Slice {ori_idx}")
+    axes[i, 0].axis('off')
+
+    im2 = axes[i, 1].imshow(slice_preproc_img.T, origin='lower', cmap='cold_hot', vmin=vmin, vmax=vmax)
+    axes[i, 1].set_title(f"Resampled (5mm), Slice {pre_idx}")
+    axes[i, 1].axis('off')
+
+plt.tight_layout()
+plt.show()
