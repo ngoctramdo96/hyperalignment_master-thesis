@@ -1,6 +1,7 @@
 """
 This script downsample and mask data based on MNI 5mm template provided by nilearn and export data in nii.gz
 For betas, it additionally changes betas to original version (percentage of change) since NSD author multiplied data by 300 and convert to int16 
+Finally, betas of common images seen by all participants are extract and orgnaized in train and test set
 Check: https://cvnlab.slite.page/p/6CusMRYfk0/Functional-data-NSD)
 Note: screening betas show that there are suspicous values after transformation
 e.g percentage of change in signal of 109% (suggested clipping issue for int16 - range: [-32,768, 32,767])
@@ -11,7 +12,6 @@ e.g percentage of change in signal of 109% (suggested clipping issue for int16 -
 # LOAD PACKAGES
 
 import numpy as np
-# np.float=float
 import gc
 
 from nilearn import datasets, image, masking
@@ -88,3 +88,17 @@ for subj in subjects:
             gc.collect()
 
 #%%
+### EXTRACT CORRESPONDING SIGNALS OF SUBJECTS SEEING THE SAME IMAGES FROM NSD DATA ###
+
+"""
+In the NSD experiment, most participants were shown different sets of images, but there was a specific set of images that everyone saw. 
+The following steps extract the beta values (which reflect brain responses) for these shared images and rearrange them into a new dataset for each participant. 
+This ensures that all participants’ data follow the same image order, as if everyone had viewed the same images in the same sequence.
+
+Since these common images were shown multiple times, the corresponding brain response data can be pooled together, providing multiple samples for each image. 
+This repeated data is then split into training and testing sets.
+
+This preprocessing is crucial for the hyperalignment algorithm, as it allows the algorithm to learn how brain activity patterns align across individuals based on a shared sequence of images. 
+Without this alignment, applying transformations across participants who viewed different images would not make sense.
+"""
+

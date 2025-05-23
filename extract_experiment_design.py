@@ -160,7 +160,7 @@ def extract_session_stimuli(mat_exp_des_or_path, session_list, subjects, min_occ
         stim_mask = stimpattern[session_idx].flatten()  # shape: (900,)
 
         for subj in subjects:
-            subj_img_seq = subjectim[subj, masterordering]  # shape: (30000,)
+            subj_img_seq = subjectim[subj-1, masterordering]  # shape: (30000,)
             stim_images = subj_img_seq[session_idx * 750 : (session_idx + 1) * 750]
 
             full_seq = np.zeros(900, dtype=int)
@@ -200,7 +200,7 @@ def extract_session_stimuli(mat_exp_des_or_path, session_list, subjects, min_occ
 exp_des = scipy.io.loadmat("nsd_expdesign.mat")
 
 session_list = range(21, 31)
-subjects = [0, 1]
+subjects = range(3)
 min_occurrences = 2
 
 stimulus_indices_dict, common_images = extract_session_stimuli(exp_des, session_list, subjects, min_occurrences)
@@ -256,20 +256,16 @@ def extract_session_stimuli(mat_data_or_path, session_list, subjects, min_occurr
         stim_mask = stimpattern[session_idx].flatten()  # shape: (900,)
 
         for subj in subjects:
-            subj_img_seq = subjectim[subj, masterordering]  # shape: (30000,)
+            subj_img_seq = subjectim[subj+1, masterordering]  # shape: (30000,)
             stim_images = subj_img_seq[session_idx * 750: (session_idx + 1) *
                                         750]
 
-            full_seq = np.zeros(900, dtype=int)
-            full_seq[stim_mask == 1] = stim_images
-
             # Store the sequence for this session and subject
             stimulus_indices_dict[subj][session] = []
-            stimulus_indices_dict[subj][session].append(full_seq)
+            stimulus_indices_dict[subj][session].append(stim_images)
 
-            # Update the image count based on non-zero stimuli
-            non_zero_images = full_seq[full_seq != 0]
-            image_count[subj].update(non_zero_images)
+            # Update the image count
+            image_count[subj].update(stim_images)
 
     # Now calculate the common images seen by both participants across all sessions
     common_images = set()
@@ -280,15 +276,12 @@ def extract_session_stimuli(mat_data_or_path, session_list, subjects, min_occurr
             [np.concatenate(stimulus_indices_dict[subj][session])
              for session in stimulus_indices_dict[subj]])
 
-        # Get the set of non-zero images (stimuli) for this subject
-        non_zero_images = set(all_sequences[all_sequences != 0])
-
         if not common_images:
-            common_images = non_zero_images
+            common_images = set(all_sequences)
         else:
             # Take the intersection of the current subject's non-zero images
             # with the common set
-            common_images &= non_zero_images
+            common_images &= set(all_sequences)
 
     # Filter the common images to include only those that have been seen
     # at least `min_occurrences` times
@@ -339,12 +332,10 @@ def create_train_test_dict(stimulus_indices_dict, common_images, subjects):
             ]
 
             # Separate into training and test.
-            # For each image, we will use the first half of its occurrences
-            # for training, and the second half for test.
             num_occurrences = len(image_occurrences)
             if num_occurrences > 0:
-                train_items = image_occurrences[:num_occurrences // 2]
-                test_items = image_occurrences[num_occurrences // 2:]
+                train_items = image_occurrences[:1]
+                test_items = image_occurrences[1:2]
 
                 # Store with image_id as key
                 train_set[subj][image_id] = [(session, trial) for _, session, trial in train_items]
@@ -355,8 +346,7 @@ def create_train_test_dict(stimulus_indices_dict, common_images, subjects):
     return train_set, test_set
 
 
-def extract_data(train_set, test_set, nifti_folder, subjects): 
-    # FIX ME, NEED TO RUN TEST ON REAL fMRI DATA FOR TESTING
+def extract_data(train_set, test_set, nifti_folder, subjects, output_folder): 
     """
     Extracts data from NIfTI files based on the provided training and test sets.
     Checks if all subjects have the same image IDs in their training and test sets.
@@ -393,46 +383,61 @@ def extract_data(train_set, test_set, nifti_folder, subjects):
             raise ValueError(f"Subject {subj} has different test image order than subject {subjects[0]}")
         if train_ids != test_ids:
             raise ValueError(f"Please reorder the image IDs so that the train and test set have the same image order.")
+        
+        trial_data_list_train = []
+        example_affine = None
 
-        for image_id, sessions_trials in train_set[subj].items():
-            trial_data_list = []
+        for _, sessions_trials in train_set[subj].items():
             for session, trial in sessions_trials:
-                subj_str = subj + 1
                 nifti_file = os.path.join(nifti_folder,
-                                          f"sub{subj_str:02d}_ses{session:02d}.nii.gz")
+                                          f"subj{subj:02d}_betas_session{session:02d}_MNI5mm_masked.nii.gz")
                 img = nib.load(nifti_file)
-                trial_data_list.append(img.slicer[:, :, :, trial])
-                
-            train_data[subj] = np.stack(trial_data_list, axis=-1) # Combine along the last axis (time/trials)
+                if example_affine is None:
+                    example_affine = img.affine
+                img_data = img.slicer[:, :, :, trial].get_fdata()
+                trial_data_list_train.append(img_data)
 
-        for image_id, sessions_trials in test_set[subj].items():
-            trial_data_list = []
+        train_data[subj] = np.stack(trial_data_list_train, axis=3) # Combine along the last axis (time/trials)
+
+        trial_data_list_test = []
+        for _, sessions_trials in test_set[subj].items():
+            
             for session, trial in sessions_trials:
-                subj_str = subj + 1
                 nifti_file = os.path.join(nifti_folder,
-                                          f"sub{subj_str:02d}_ses{session:02d}.nii.gz")
+                                          f"subj{subj:02d}_betas_session{session:02d}_MNI5mm_masked.nii.gz")
                 img = nib.load(nifti_file)
-                trial_data_list.append(img.slicer[:, :, :, trial])
-            test_data[subj] = np.stack(trial_data_list, axis=-1)  # Combine along the last axis (time/trials)
-    
+                trial_data_list_test.append(img.slicer[:, :, :, trial].get_fdata())
+        
+        test_data[subj] = np.stack(trial_data_list_test, axis=3)  # Combine along the last axis (time/trials)
+
+        # # Save data as nifti - FIX ME 
+        train_nifti = nib.Nifti1Image(train_data[subj], affine=example_affine)
+        test_nifti = nib.Nifti1Image(test_data[subj], affine=example_affine)
+
+        os.makedirs(output_folder, exist_ok=True)
+        nib.save(train_nifti, os.path.join(output_folder, f"subj{subj:02d}_train.nii.gz"))
+        nib.save(test_nifti, os.path.join(output_folder, f"subj{subj:02d}_test.nii.gz"))
+
     return train_data, test_data
 
 
+#%%
+base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset" #if use LaptopLinux
 
-if __name__ == '__main__':
-    file_path = r'C:\Users\Tram\Desktop\hyperalignment_rfmri\nsd_expdesign.mat'
-    exp_des = scipy.io.loadmat(file_path)
-    session_range = range(21, 30)  # changed to 1-40
-    subjects = [0, 1, 2]  # Include all 8 subjects
+file_path = os.path.join(base_path, 'nsddata', 'experiments', 'nsd', 'nsd_expdesign.mat')
+exp_des = scipy.io.loadmat(file_path)
+session_range = range(21, 23)
+subjects = range(1,3)
 
-    # Extract stimulus exp_des and common images
-    stimulus_indices_dict, common_images = extract_session_stimuli(
-        exp_des, session_range, subjects, min_occurrences=2)
+# Extract stimulus exp_des and common images
+stimulus_indices_dict, common_images = extract_session_stimuli(
+    exp_des, session_range, subjects, min_occurrences=2)
 
-    # Create training and test exp_des dictionary
-    train_set, test_set = create_train_test_dict(
-        stimulus_indices_dict, common_images, subjects)
+# Create training and test exp_des dictionary
+train_set, test_set = create_train_test_dict(
+    stimulus_indices_dict, common_images, subjects)
 
-    # Take data
-    nifti_folder = os.getcwd()
-    train_data, test_data = extract_data(train_set, test_set, nifti_folder, subjects)
+# # Take data
+nifti_folder = os.path.join(base_path, "nsddata_preproc", "nsddata_betas")
+output_folder = os.path.join(nifti_folder, "train_test")
+train_data, test_data = extract_data(train_set, test_set, nifti_folder, subjects, output_folder=output_folder)
