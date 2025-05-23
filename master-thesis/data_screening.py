@@ -16,7 +16,7 @@ import os
 # base_path = "D:/nsd_tram/natural-scenes-dataset" #if use WindowPC
 base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset" #if use LaptopLinux
 
-data_dir = os.path.join(base_path, "nsddata_timeseries", "ppdata") # original 1mm data
+timeseries_dir = os.path.join(base_path, "nsddata_timeseries", "ppdata") # original 1mm data
 mni_dir = os.path.join(base_path, "nsddata_timeseries_MNI") # normalized data to MNI1mm
 beta_dir = os.path.join(base_path, "nsddata_betas", "ppdata") # original betas
 preproc_dir = os.path.join(base_path, "nsddata_preproc") # preprocessed data 
@@ -106,7 +106,7 @@ plotting.plot_stat_map(
 plotting.show()
 
 #%%
-# betas before and after preproc
+# BETAS BEFORE AND AFTER PREPROC
 
 sub = "02"
 sess = "30" 
@@ -152,6 +152,78 @@ data_preproc = np.squeeze(slice_preproc.get_fdata().copy())
 # List of indices to plot for original and preprocessed data
 ori_indices = [10, 60, 90, 120, 150]      
 preproc_indices = [2, 13, 20, 26, 30]   
+
+# Ensure lengths match
+assert len(ori_indices) == len(preproc_indices), "Mismatch in number of indices"
+
+# Plot
+num_slices = len(ori_indices)
+fig, axes = plt.subplots(num_slices, 2, figsize=(10, 4 * num_slices))
+
+# Make sure axes is always a 2D array for consistency
+if num_slices == 1:
+    axes = np.expand_dims(axes, axis=0)
+
+for i, (ori_idx, pre_idx) in enumerate(zip(ori_indices, preproc_indices)):
+    slice_ori_img = data_ori[:, :, ori_idx]
+    slice_preproc_img = data_preproc[:, :, pre_idx]
+
+    # Get common color scale
+    vmin = min(slice_ori_img.min(), slice_preproc_img.min())
+    vmax = max(slice_ori_img.max(), slice_preproc_img.max())
+
+    im1 = axes[i, 0].imshow(slice_ori_img.T, origin='lower', cmap='cold_hot', vmin=vmin, vmax=vmax)
+    axes[i, 0].set_title(f"Original (1mm), Slice {ori_idx}")
+    axes[i, 0].axis('off')
+
+    im2 = axes[i, 1].imshow(slice_preproc_img.T, origin='lower', cmap='cold_hot', vmin=vmin, vmax=vmax)
+    axes[i, 1].set_title(f"Resampled (5mm), Slice {pre_idx}")
+    axes[i, 1].axis('off')
+
+plt.tight_layout()
+plt.show()
+
+#%%
+# RESTING BEFORE AND AFTER PREPROC
+
+sub = "02"
+sess = "30" 
+run = "14" #from session 21 to 30, run 1 and 14 are resting state 
+
+ori_resting =nib.load(os.path.join(
+    mni_dir, f"subj{sub}_timeseries_session{sess}_run{run}-func1pt0-to-MNI-cubic.nii.gz"
+    ))
+
+preproc_resting =nib.load(os.path.join(
+    preproc_dir, "nsddata_timeseries", f"subj{sub}_timeseries_session{sess}_run{run}_MNI5mm_masked.nii.gz"
+    ))
+
+#%%
+# check meta data
+print(ori_resting.shape)
+print(ori_resting.header.get_zooms())
+print(ori_resting.header.get_xyzt_units())
+print(ori_resting.affine)
+print(mni_nsd.affine)
+
+print(preproc_resting.shape)
+print(preproc_resting.header.get_zooms())
+print(preproc_resting.header.get_xyzt_units())
+print(preproc_resting.affine)
+print(mni_nilearn.affine)
+print(mni_nilearn_5mm.affine)
+
+#%%
+# plot to see preproc effect 
+slice_ori = ori_resting.slicer[:, :, :, 150:151]
+slice_preproc = preproc_resting.slicer[:, :, :, 150:151]
+
+data_ori = np.squeeze(slice_ori.get_fdata().copy())
+data_preproc = np.squeeze(slice_preproc.get_fdata().copy())
+
+# List of indices to plot for original and preprocessed data
+ori_indices = [10, 60, 90, 120, 150]      
+preproc_indices = [2, 13, 18, 26, 30]   
 
 # Ensure lengths match
 assert len(ori_indices) == len(preproc_indices), "Mismatch in number of indices"
