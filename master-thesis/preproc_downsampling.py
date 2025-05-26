@@ -87,18 +87,5 @@ for subj in subjects:
             del masked_data, masked_img
             gc.collect()
 
-#%%
-### EXTRACT CORRESPONDING SIGNALS OF SUBJECTS SEEING THE SAME IMAGES FROM NSD DATA ###
 
-"""
-In the NSD experiment, most participants were shown different sets of images, but there was a specific set of images that everyone saw. 
-The following steps extract the beta values (which reflect brain responses) for these shared images and rearrange them into a new dataset for each participant. 
-This ensures that all participants’ data follow the same image order, as if everyone had viewed the same images in the same sequence.
-
-Since these common images were shown multiple times, the corresponding brain response data can be pooled together, providing multiple samples for each image. 
-This repeated data is then split into training and testing sets.
-
-This preprocessing is crucial for the hyperalignment algorithm, as it allows the algorithm to learn how brain activity patterns align across individuals based on a shared sequence of images. 
-Without this alignment, applying transformations across participants who viewed different images would not make sense.
-"""
 
