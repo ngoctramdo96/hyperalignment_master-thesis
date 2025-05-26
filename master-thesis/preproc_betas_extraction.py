@@ -41,9 +41,8 @@ def extract_session_stimuli(mat_data_or_path, session_list, subjects, min_occurr
     else:
         data = mat_data_or_path
 
-    subjectim = data['subjectim']  # shape: (num_subjects, 10000)
-    masterordering = data['masterordering'].flatten() - 1  # shape: (30000,)
-    stimpattern = data['stimpattern']  # shape: (40, 12, 75)
+    subjectim = data['subjectim']  # shape: (num_subjects, 10000) # all the images the subject saw - unique list
+    masterordering = data['masterordering'].flatten() - 1  # shape: (30000,) # all the images the subject saw through out 40 session - timely ordered
 
     # Initialize a dictionary to hold combined sequences for each subject
     stimulus_indices_dict = {subj: {} for subj in subjects}
@@ -54,13 +53,13 @@ def extract_session_stimuli(mat_data_or_path, session_list, subjects, min_occurr
     # Loop through each session in the session_list
     for session in session_list:
         session_idx = session - 1  # Convert to 0-based index
-        stim_mask = stimpattern[session_idx].flatten()  # shape: (900,)
 
         for subj in subjects:
             subj_img_seq = subjectim[subj+1, masterordering]  # shape: (30000,)
-            stim_images = subj_img_seq[session_idx * 750: (session_idx + 1) *
-                                        750]
-
+            stim_images = subj_img_seq[session_idx * 750: (session_idx + 1) * # each run has 900 trials, in which 750 contain stimuli
+                                        750] 
+            # Note: in betas data, only trial with stimuli are included (no need to consider for trials without stimuli)
+            
             # Store the sequence for this session and subject
             stimulus_indices_dict[subj][session] = []
             stimulus_indices_dict[subj][session].append(stim_images)
@@ -71,7 +70,7 @@ def extract_session_stimuli(mat_data_or_path, session_list, subjects, min_occurr
     # Now calculate the common images seen by both participants across all sessions
     common_images = set()
 
-    # For the first subject, initialize the common_images set with their non-zero images
+    # For the first subject, initialize the common_images set
     for subj in subjects:
         all_sequences = np.concatenate(
             [np.concatenate(stimulus_indices_dict[subj][session])
@@ -80,12 +79,10 @@ def extract_session_stimuli(mat_data_or_path, session_list, subjects, min_occurr
         if not common_images:
             common_images = set(all_sequences)
         else:
-            # Take the intersection of the current subject's non-zero images
-            # with the common set
+            # Take the intersection of the current subject with the common set
             common_images &= set(all_sequences)
 
-    # Filter the common images to include only those that have been seen
-    # at least `min_occurrences` times
+    # Filter the common images to include only those that have been seen at least `min_occurrences` times
     common_images = [
         img for img in common_images
         if all(image_count[subject][img] >= min_occurrences
@@ -97,8 +94,7 @@ def extract_session_stimuli(mat_data_or_path, session_list, subjects, min_occurr
 
 def create_train_test_dict(stimulus_indices_dict, common_images, subjects):
     """
-    Organizes exp_des into training and test sets, ensuring the same common images
-    are present in both sets for each subject.
+    Organizes exp_des into training and test sets, ensuring the same common images are present in both sets for each subject.
 
     Parameters:
         stimulus_indices_dict (dict):  {subject: {session: [stim_indices_array]}}
@@ -116,16 +112,15 @@ def create_train_test_dict(stimulus_indices_dict, common_images, subjects):
         # Create a list to store (image_id, session, trial) tuples
         common_images_location = []
 
-        for session in subject_exp_des.keys():  # Iterate through sessions.
-            # session_runs is a list of length 1, containing the 900-element array.
-            session_stimuli = subject_exp_des[session][0]  # Get the 900 element array
+        for session in subject_exp_des.keys():
+            session_stimuli = subject_exp_des[session][0]
 
             for trial, image_id in enumerate(session_stimuli):
                 if image_id in common_images and image_id != 0:
                     common_images_location.append(
                         (image_id, session, trial))
 
-        # Distribute the (image_id, session, trial) tuples into training and test sets.
+        # Distribute the (image_id, session, trial) into training and test sets.
         for image_id in common_images:
             # Collect all occurrences of this image_id
             image_occurrences = [
