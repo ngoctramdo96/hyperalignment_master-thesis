@@ -10,7 +10,6 @@ e.g percentage of change in signal of 109% (suggested clipping issue for int16 -
 
 #%%
 # LOAD PACKAGES
-
 import numpy as np
 import gc
 
@@ -37,7 +36,7 @@ subjects = range(1,4)
 runs = [0]       # 1 and 14 are resting state, the others are task
                  # not applied to betas, set to [0] if want to use for betas
 sessions = range(21, 31)       # include session 21 to 30 where all participants have resting-state data
-mode = "betas" #or "timeseries" for resting state data 
+mode = "betas" # "betas" for betas data or "timeseries" for resting state data 
 
 for subj in subjects:
     for session in sessions:
@@ -86,6 +85,3 @@ for subj in subjects:
             
             del masked_data, masked_img
             gc.collect()
-
-
-
