@@ -16,7 +16,8 @@ import nibabel as nib
 
 base_path = "D:/nsd_tram/natural-scenes-dataset" #if use WindowPC
 # base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset" #if use LaptopLinux
-nsd_timeseries = os.path.join(base_path, "nsddata_timeseries", "ppdata")
+nsd_timeseries_MNI = os.path.join(base_path, "nsddata_timeseries_MNI")
+nsd_timeseries_nuisance = os.path.join(base_path, "nsddata_timeseries","ppdata")
 
 subjects = range(1, 2)
 runs = range(1, 2)            # 1 and  14 are resting state, the others are task 
@@ -36,8 +37,8 @@ for subject in subjects:
             ###############################
 
             # Step 1: Load raw physiological signals:
-            puls = np.loadtxt(os.path.join(nsd_timeseries, f'subj{subject:02d}', "physio", f"physio_session{session:02d}_run{run:02d}_puls.tsv"))
-            resp = np.loadtxt(os.path.join(nsd_timeseries, f'subj{subject:02d}', "physio", f"physio_session{session:02d}_run{run:02d}_resp.tsv"))
+            puls = np.loadtxt(os.path.join(nsd_timeseries_nuisance, f'subj{subject:02d}', "physio", f"physio_session{session:02d}_run{run:02d}_puls.tsv"))
+            resp = np.loadtxt(os.path.join(nsd_timeseries_nuisance, f'subj{subject:02d}', "physio", f"physio_session{session:02d}_run{run:02d}_resp.tsv"))
 
             #check sample length
             # print(len(puls))
@@ -80,7 +81,7 @@ for subject in subjects:
             ### MOTION REGRESSOR ##########
             ###############################
 
-            motion_regs = np.loadtxt(os.path.join(nsd_timeseries, 
+            motion_regs = np.loadtxt(os.path.join(nsd_timeseries_nuisance, 
                                                  f'subj{subject:02d}',
                                                  'func1mm', 'motion', 
                                                  f'motion_session{session:02d}_run{run:02d}.tsv'))
@@ -88,7 +89,7 @@ for subject in subjects:
             ###############################
             ### CLEAN DATA ################
             ###############################
-            fmri_data = nib.load(f'{nsd_timeseries}/subj{subject:02d}/func1mm/timeseries/timeseries_session{session:02d}_run{run:02d}.nii.gz' )
+            fmri_data = nib.load(f'{nsd_timeseries_MNI}/subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}-func1pt0-to-MNI-cubic.nii.gz' )
             cleaned_data = clean_img(fmri_data, 
                             confounds=np.hstack([motion_regs, physio_regs]),
                             low_pass=0.25, high_pass=0.1, t_r=1, #preferably 0.5 but Nyquist for original TR=1.6 would be 0.3125 Hz, so choose 0.25 for stability 
@@ -105,7 +106,7 @@ subj = 1
 session = 21
 run = 1
 # Load 4D fMRI data
-fmri_img = nib.load(f'{nsd_timeseries}/subj{subject:02d}/func1mm/timeseries/timeseries_session{session:02d}_run{run:02d}.nii.gz')
+fmri_img = nib.load(f'{nsd_timeseries_MNI}/subj{subject:02d}/func1mm/timeseries/timeseries_session{session:02d}_run{run:02d}.nii.gz')
 cleaned_img = test[0]
 
 # Select a specific timepoint
