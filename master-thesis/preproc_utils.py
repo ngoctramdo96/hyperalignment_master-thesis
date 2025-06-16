@@ -32,7 +32,12 @@ def mni_normalize_NSD(subject, session, run, data_path):
         interptype=interpmethod,
         badval=0)
     
-    return  normalized_data
+    source_img = nib.load(sourcedata)
+    affine = source_img.affine
+    header = source_img.header
+    normalized_nifti = nib.Nifti1Image(normalized_data, affine, header)
+    
+    return  normalized_nifti
 
 def denoise(subject, session, run, nuisance_path, fmri_data):
     """
