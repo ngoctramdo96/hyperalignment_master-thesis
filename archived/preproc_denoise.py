@@ -26,7 +26,6 @@ sessions = range(21, 22) # include session 21 to 30 where all participants have 
 total_duration = 300.8 #seconds
 sampling_rate = 50 #of physiological signals
 
-test = []
 #%%
 for subject in subjects:
     for session in sessions:
@@ -58,9 +57,16 @@ for subject in subjects:
             puls_phase = nk.signal_phase(puls, method="hilbert")
             resp_phase = nk.signal_phase(resp, method="hilbert")
 
+            # plt.plot(puls_phase[:1000])
+            # plt.title("Pulse Phase")
+            # plt.show()
+            # plt.plot(resp_phase[:1000])
+            # plt.title("Respiration Phase")
+            # plt.show()
+
             # Step 3: Downsample phases to fMRI TR:
-            raw_fmri_times = np.arange(188) * 1.6  # for raw fMRI volumes
-            fmri_times_func1mm = np.arange(301) * 0.999878  # for 301 volumes
+            # raw_fmri_times = np.arange(188) * 1.6  # for raw fMRI volumes
+            fmri_times_func1mm = np.arange(301) * 0.999878  # for fMRI volume upsampled func1mm
 
             puls_phase_at_tr = np.interp(fmri_times_func1mm, puls_times, puls_phase)
             resp_phase_at_tr = np.interp(fmri_times_func1mm,resp_times, resp_phase)
@@ -74,6 +80,8 @@ for subject in subjects:
                 'interaction_sin': np.sin((puls_phase_at_tr + resp_phase_at_tr)),
                 'interaction_cos': np.cos((puls_phase_at_tr + resp_phase_at_tr)),
             })
+
+
 
             # print(regs.head(5))
 
@@ -91,20 +99,16 @@ for subject in subjects:
             ###############################
             fmri_data = nib.load(f'{nsd_timeseries_MNI}/subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}-func1pt0-to-MNI-cubic.nii.gz' )
             cleaned_data = clean_img(fmri_data, 
-                            # confounds=np.hstack([motion_regs, physio_regs]),
-                            confounds=physio_regs,
-                            low_pass=0.1, high_pass=0.01, t_r=1, #preferably upperbound of 0.5 but Nyquist for original TR=1.6 would be 0.3125 Hz, so choose 0.25 for stability 
+                            confounds=np.hstack([motion_regs, physio_regs]),
+                            low_pass=0.25, high_pass=0.01, t_r=1, #preferably upperbound of 0.5 but Nyquist for original TR=1.6 would be 0.3125 Hz, so choose 0.25 for stability 
                             detrend=True, standardize=False)
             
-            test.append(cleaned_data)
+            # test.append(cleaned_data)
 
-# nib.save(test[0], "test_denoise_motion.nii.gz")
-# nib.save(test[0], "test_denoise_physio.nii.gz")
-# nib.save(test[0], "test_denoise_motion_strictfilter.nii.gz")
-# nib.save(test[0], "test_denoise_motion_physio.nii.gz")
 
 
 #%%
+##### TEST #####
 from nilearn import image, plotting
 import nibabel as nib
 
@@ -115,8 +119,8 @@ run = 1
 fmri_img = nib.load(f'{nsd_timeseries_MNI}/subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}-func1pt0-to-MNI-cubic.nii.gz')
 cleaned_img = nib.load("test_denoise_motion.nii.gz")
 
-# Select a specific timepoint
-timepoint = 50
+# PLOT A TIME POINT
+timepoint = 60
 volume_before = image.index_img(fmri_img, timepoint)
 volume_after = image.index_img(cleaned_img, timepoint)
 
@@ -147,30 +151,36 @@ plotting.plot_img(
     # vmax=vmax
 )
 
-#%%
-# Select a specific voxel
+# PLOT A VOXEL
 import matplotlib.pyplot as plt
 print(fmri_img.shape)
-voxel_bef = fmri_img.slicer[150:151, 150:151, 150:151, :].get_fdata()
-voxel_aft = cleaned_img.slicer[150:151, 150:151, 150:151, :].get_fdata()
+voxel_bef = fmri_img.slicer[100:101, 150:151, 150:151, :].get_fdata()
+voxel_aft = cleaned_img.slicer[100:101, 150:151, 150:151, :].get_fdata()
 
 plt.plot(voxel_bef.flatten())
 plt.plot(voxel_aft.flatten())
 
+
 #%%
-from nilearn import image, plotting
+# CHECK GLOBAL SIGNAL
+from nilearn.maskers import NiftiMasker
+from nilearn import datasets
 
-# Compute mean and std over time
-mean_before = image.mean_img(fmri_img)
-std_before = image.math_img("np.std(img, axis=-1)", img=fmri_img)
-tsnr_before = image.math_img("mean / std", mean=mean_before, std=std_before)
+# Optional: use a template mask
+mask = datasets.load_mni152_brain_mask()
+masker = NiftiMasker(mask_img=mask, standardize=False)
 
-mean_after = image.mean_img(cleaned_img)
-std_after = image.math_img("np.std(img, axis=-1)", img=cleaned_img)
-tsnr_after = image.math_img("mean / std", mean=mean_after, std=std_after)
+mean_ts_before = masker.fit_transform(fmri_img).mean(axis=1)
+mean_ts_after = masker.transform(cleaned_img).mean(axis=1)
 
-# Plot both
-plotting.plot_stat_map(tsnr_before, title="tSNR Before Cleaning")
-plotting.plot_stat_map(tsnr_after, title="tSNR After Cleaning")
-plotting.show()
+std_ts_before = masker.fit_transform(fmri_img).std(axis=1)
+std_ts_after = masker.transform(cleaned_img).std(axis=1)
 
+import matplotlib.pyplot as plt
+
+plt.figure(figsize=(10, 4))
+plt.plot(mean_ts_before[:100], label='Before Cleaning')
+plt.plot(mean_ts_after[:100], label='After Cleaning')
+plt.title("Global Signal")
+plt.legend()
+plt.show()

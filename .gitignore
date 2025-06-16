@@ -3844,3 +3844,5 @@ master-thesis/test_denoise_motion.nii.gz
 master-thesis/preproc_denoise.py
 master-thesis/test_denoise_motion_strictfilter.nii.gz
 master-thesis/test_denoise_physio.nii.gz
+master-thesis/test_denoise_filter.nii.gz
+master-thesis/test_denoise_strictfilter.nii.gz
