@@ -4,11 +4,37 @@ import numpy as np
 import neurokit2 as nk
 import pandas as pd
 import os
-from nilearn.image import clean_img
 import nibabel as nib
+from nilearn import image, masking
+import gc
+np.float = float 
+
+from nsdcode.nsd_mapdata import NSDmapdata
+from nsdcode.nsd_datalocation import nsd_datalocation
+from nsdcode.nsd_output import nsd_write_fs
+from nsdcode.utils import makeimagestack
 
 #%%
-def denoise(subject, session, run, nuisance_path, fmri_path):
+def mni_normalize_NSD(subject, session, run, data_path):
+    sourcedata = f'{data_path}/nsddata_timeseries/ppdata/subj{subject:02d}/func1mm/timeseries/timeseries_session{session:02d}_run{run:02d}.nii.gz' 
+    sourcespace = 'func1pt0'
+    targetspace = 'MNI'
+    interpmethod = 'cubic'
+
+    nsd = NSDmapdata(data_path)
+    nsd_dir = nsd_datalocation(base_path=data_path)
+    nsd_timeseries = nsd_datalocation(base_path=data_path, dir0='timeseries')
+
+    normalized_data = nsd.fit(subject,
+        sourcespace,
+        targetspace,
+        sourcedata,
+        interptype=interpmethod,
+        badval=0)
+    
+    return  normalized_data
+
+def denoise(subject, session, run, nuisance_path, fmri_data):
     """
     This function is used to regress out the physiological signal, motion, and filter resting state fMRI
     Please refer to the following link for more information regarding the recording of the physiological signals:
@@ -82,8 +108,7 @@ def denoise(subject, session, run, nuisance_path, fmri_path):
     ##################
     ### CLEAN DATA ###
     ##################
-    fmri_data = nib.load(f'{fmri_path}/subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}-func1pt0-to-MNI-cubic.nii.gz' )
-    cleaned_data = clean_img(fmri_data, 
+    cleaned_data = image.clean_img(fmri_data, 
                 confounds=np.hstack([motion_regs, physio_regs]),
                 low_pass=0.25, high_pass=0.01, t_r=1, #preferably upperbound of 0.5 but Nyquist for original TR=1.6 would be 0.3125 Hz, so choose 0.25 for stability 
                 detrend=True, standardize=False)
@@ -91,6 +116,40 @@ def denoise(subject, session, run, nuisance_path, fmri_path):
     return cleaned_data
 
 
+def downsampling(subject, session, run, data_img, data_type, output_path, mni_template, mni_brain_mask, save_output=True, resolution=5, interpmethod="linear"):
+
+    # load data and define output
+    if data_type == "resting-state":
+        os.makedirs(output_path, exist_ok=True)
+        output_filename = os.path.join(output_path,
+                                    f"subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}_MNI{resolution}mm_masked.nii.gz")
+
+    # #FIX ME if needed
+    # elif data_type == "betas":
+    #     beta_img = nib.load(os.path.join(
+    #         data_path, "nsddata_betas", "ppdata", f"subj{subj:02d}", "MNI", "betas_fithrf",f"betas_session{session:02d}.nii.gz"
+    #     ))
+
+    #     output_dir = os.path.join(base_path, "nsddata_preproc", "nsddata_betas")
+    #     os.makedirs(output_dir, exist_ok=True)
+    #     output_filename = os.path.join(output_dir,
+    #                                 f"subj{subj:02d}_betas_session{session:02d}_MNI{resolution}mm_masked.nii.gz")
+
+    # downsample
+    func = image.resample_to_img(data_img, mni_template, interpolation=interpmethod)
+    del data_img
+
+    # mask data
+    masked_data = masking.apply_mask(func, mni_brain_mask) # remove non-brain tissue 
+    masked_img = masking.unmask(masked_data, mni_brain_mask) # change shape back to 4D
+
+    # Save as .nii.gz
+    if save_output:
+        nib.save(masked_img, output_filename)
+        print(f"Saved {output_filename} with shape: {masked_img.shape}")
+
+    del masked_data, masked_img
+    gc.collect()
 
 
 
