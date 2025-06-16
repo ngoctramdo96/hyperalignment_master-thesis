@@ -44,10 +44,12 @@ for subject in subjects:
         for run in runs:
 
             # Step 1: MNI1mm normalization - provided by NSD authors
+            print("Normalizing...")
             normalized_data = mni_normalize_NSD(subject, session, run, data_path=base_path)
 
-            # Step 2: 
+            # Step 2:
             if data_type == "resting-state":
+                print("Denoising...")
                 # denoise by regress out motion and physiological signal
                 denoised_data = denoise(subject, session, run, nuisance_path=nsd_timeseries_nuisance, fmri_data=normalized_data)
                 del normalized_data
@@ -56,13 +58,18 @@ for subject in subjects:
                 pass
             
             # Step 3: Downsampling
+            print("Downsampling...")
             if data_type == "resting-state":
-                downsampling(subject, session, run, data_type, output_path, mni_template, mni_brain_mask,
-                                       save_output=True, resolution=resolution, interpmethod=interpmethod)
+                downsampling(subject, session, run, denoised_data, data_type,
+                              output_path, mni_template, mni_brain_mask,
+                              save_output=True, resolution=resolution, 
+                              interpmethod=interpmethod)
                 del denoised_data
 
             elif data_type == "betas":
                 pass
 
 #%%
+# TEST
+
 
