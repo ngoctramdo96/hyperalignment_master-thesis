@@ -1,7 +1,5 @@
 '''
 This script normalizes data to an MNI template using tools provided by NSD authors
-Only apply for timeseries (in this case only resting state data)
-NOTE: Not apply to betas data since we use betas data which were already normalized to MNI1mm by NSD authors
 '''
 
 #%%

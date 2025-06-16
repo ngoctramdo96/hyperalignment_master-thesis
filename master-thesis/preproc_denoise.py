@@ -14,8 +14,8 @@ import os
 from nilearn.image import clean_img
 import nibabel as nib
 
-base_path = "D:/nsd_tram/natural-scenes-dataset" #if use WindowPC
-# base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset" #if use LaptopLinux
+# base_path = "D:/nsd_tram/natural-scenes-dataset" #if use WindowPC
+base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset" #if use LaptopLinux
 nsd_timeseries_MNI = os.path.join(base_path, "nsddata_timeseries_MNI")
 nsd_timeseries_nuisance = os.path.join(base_path, "nsddata_timeseries","ppdata")
 
@@ -27,7 +27,7 @@ total_duration = 300.8 #seconds
 sampling_rate = 50 #of physiological signals
 
 test = []
-
+#%%
 for subject in subjects:
     for session in sessions:
         for run in runs:
@@ -91,37 +91,50 @@ for subject in subjects:
             ###############################
             fmri_data = nib.load(f'{nsd_timeseries_MNI}/subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}-func1pt0-to-MNI-cubic.nii.gz' )
             cleaned_data = clean_img(fmri_data, 
-                            confounds=np.hstack([motion_regs, physio_regs]),
-                            low_pass=0.25, high_pass=0.1, t_r=1, #preferably 0.5 but Nyquist for original TR=1.6 would be 0.3125 Hz, so choose 0.25 for stability 
+                            # confounds=np.hstack([motion_regs, physio_regs]),
+                            confounds=physio_regs,
+                            low_pass=0.1, high_pass=0.01, t_r=1, #preferably upperbound of 0.5 but Nyquist for original TR=1.6 would be 0.3125 Hz, so choose 0.25 for stability 
                             detrend=True, standardize=False)
             
-            test.append(fmri_data)
+            test.append(cleaned_data)
+
+# nib.save(test[0], "test_denoise_motion.nii.gz")
+# nib.save(test[0], "test_denoise_physio.nii.gz")
+# nib.save(test[0], "test_denoise_motion_strictfilter.nii.gz")
+# nib.save(test[0], "test_denoise_motion_physio.nii.gz")
 
 
 #%%
-# need to adapt this visual check after exporting results
 from nilearn import image, plotting
+import nibabel as nib
 
-subj = 1
+subject = 1
 session = 21
 run = 1
 # Load 4D fMRI data
-fmri_img = nib.load(f'{nsd_timeseries_MNI}/subj{subject:02d}/func1mm/timeseries/timeseries_session{session:02d}_run{run:02d}.nii.gz')
-cleaned_img = test[0]
+fmri_img = nib.load(f'{nsd_timeseries_MNI}/subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}-func1pt0-to-MNI-cubic.nii.gz')
+cleaned_img = nib.load("test_denoise_motion.nii.gz")
 
 # Select a specific timepoint
 timepoint = 50
 volume_before = image.index_img(fmri_img, timepoint)
 volume_after = image.index_img(cleaned_img, timepoint)
 
-# Plot axial slice at z=40 mm
+# Plot axial slice
 slice_z = 40
+# Compute shared color scale range
+vmin = min(np.min(volume_before.get_fdata()), np.min(volume_after.get_fdata()))
+vmax = max(np.max(volume_before.get_fdata()), np.max(volume_after.get_fdata()))
+
+# Plot using shared colormap scale
 plotting.plot_img(
     volume_before,
     display_mode='z',
     cut_coords=[slice_z],
     title=f'Timepoint {timepoint} Before Cleaning',
-    cmap='gray'
+    cmap='gray',
+    # vmin=vmin,
+    # vmax=vmax
 )
 
 plotting.plot_img(
@@ -129,8 +142,35 @@ plotting.plot_img(
     display_mode='z',
     cut_coords=[slice_z],
     title=f'Timepoint {timepoint} After Cleaning',
-    cmap='gray'
+    cmap='gray',
+    # vmin=vmin,
+    # vmax=vmax
 )
 
+#%%
+# Select a specific voxel
+import matplotlib.pyplot as plt
+print(fmri_img.shape)
+voxel_bef = fmri_img.slicer[150:151, 150:151, 150:151, :].get_fdata()
+voxel_aft = cleaned_img.slicer[150:151, 150:151, 150:151, :].get_fdata()
+
+plt.plot(voxel_bef.flatten())
+plt.plot(voxel_aft.flatten())
+
+#%%
+from nilearn import image, plotting
+
+# Compute mean and std over time
+mean_before = image.mean_img(fmri_img)
+std_before = image.math_img("np.std(img, axis=-1)", img=fmri_img)
+tsnr_before = image.math_img("mean / std", mean=mean_before, std=std_before)
+
+mean_after = image.mean_img(cleaned_img)
+std_after = image.math_img("np.std(img, axis=-1)", img=cleaned_img)
+tsnr_after = image.math_img("mean / std", mean=mean_after, std=std_after)
+
+# Plot both
+plotting.plot_stat_map(tsnr_before, title="tSNR Before Cleaning")
+plotting.plot_stat_map(tsnr_after, title="tSNR After Cleaning")
 plotting.show()
 

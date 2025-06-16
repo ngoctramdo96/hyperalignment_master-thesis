@@ -3839,3 +3839,8 @@ __pycache__/hyperalign_visualization.cpython-313.pyc
 master-thesis/physio_session21_run01_puls.tsv
 master-thesis/physio_session21_run01_resp.tsv
 master-thesis/motion_session21_run01.tsv
+master-thesis/test_denoise_motion_physio.nii.gz
+master-thesis/test_denoise_motion.nii.gz
+master-thesis/preproc_denoise.py
+master-thesis/test_denoise_motion_strictfilter.nii.gz
+master-thesis/test_denoise_physio.nii.gz
