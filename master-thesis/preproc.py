@@ -21,7 +21,7 @@ nsd_timeseries_nuisance = os.path.join(base_path, "nsddata_timeseries","ppdata")
 output_path = os.path.join(base_path, "nsddata_preproc")
 
 # general:
-subjects = range(1,2)
+subjects = range(2,4)
 sessions = range(21, 22)       # include session 21 to 30 where all participants have resting-state data
 data_type = "resting-state" # "betas" for betas data or "resting-state" for resting state data
 
@@ -42,6 +42,10 @@ elif data_type == "betas":
 for subject in subjects:
     for session in sessions:
         for run in runs:
+
+            print('Subject: ', subject)
+            print('Session: ', session)
+            print("Run: ", run)
 
             # Step 1: MNI1mm normalization - provided by NSD authors
             print("Normalizing...")
@@ -69,7 +73,102 @@ for subject in subjects:
             elif data_type == "betas":
                 pass
 
+############################################################################################
+
 #%%
-# TEST
+### SANITY CHECK ###
+####################
+
+subject = 1
+session = 21
+run = 1
+
+#%%
+# CHECK STD 
+import nibabel as nib
+cleaned_img = nib.load(f'{output_path}/subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}_MNI5mm_masked.nii.gz')
+data = cleaned_img.get_fdata()
+
+from nilearn import plotting
+plotting.plot_img(image.slicer[:, :,:, 100])
+
+std = data.std(axis=3)
+import matplotlib.pyplot as plt
+for i in range(10):
+    plt.imshow(std[:, :, i])
+    plt.colorbar()
+    plt.show()
+
+#%%
+# CHECK WITH PCA AND ICA, expect to find uncorrelated and independant components
+
+from sklearn.decomposition import PCA, FastICA
+data_reshaped = data.reshape(-1, data.shape[-1])
+pca = PCA(n_components=50)
+data_reduced = pca.fit_transform(data_reshaped.T)
+correlation_matrix = np.corrcoef(data_reduced)
+
+corr_flatten = correlation_matrix.flatten()
+bins = np.linspace(min(corr_flatten), max(corr_flatten), 20)  # 5 bins, adjust as needed
+counts, edges = np.histogram(corr_flatten, bins=bins)
+
+total = len(corr_flatten)
+percentages = (counts / total) * 100
+
+# Create bar plot
+plt.figure(figsize=(8, 6))
+plt.bar(edges[:-1], percentages, width=np.diff(edges), color=['#FF6B6B', '#4ECDC4', '#45B7D1', '#96CEB4'], align='edge')
+plt.xlabel('Value Range')
+plt.xticks(edges, rotation=60)
+plt.show()
 
 
+ica = FastICA(n_components=50, random_state=42)  # random_state for reproducibility
+data_reduced = ica.fit_transform(data_reshaped.T)
+correlation_matrix = np.corrcoef(data_reduced)
+
+corr_flatten = correlation_matrix.flatten()
+bins = np.linspace(min(corr_flatten), max(corr_flatten), 20)  # 5 bins, adjust as needed
+counts, edges = np.histogram(corr_flatten, bins=bins)
+
+total = len(corr_flatten)
+percentages = (counts / total) * 100
+
+# Create bar plot
+plt.figure(figsize=(8, 6))
+plt.bar(edges[:-1], percentages, width=np.diff(edges), color=['#FF6B6B', '#4ECDC4', '#45B7D1', '#96CEB4'], align='edge')
+plt.xlabel('Value Range')
+plt.xticks(edges, rotation=60)
+plt.show()
+
+#%%
+# CHECK GLOBAL SIGNAL
+from nilearn.maskers import NiftiMasker
+from nilearn import datasets
+import matplotlib.pyplot as plt
+
+fmri_img = nib.load(f'{base_path}/nsddata_timeseries/ppdata/subj{subject:02d}/func1mm/timeseries/timeseries_session{session:02d}_run{run:02d}.nii.gz')
+
+# Optional: use a template mask
+mask = datasets.load_mni152_brain_mask()
+masker = NiftiMasker(mask_img=mask, standardize=False)
+
+mean_ts_before = masker.fit_transform(fmri_img).mean(axis=1)
+mean_ts_after = masker.transform(cleaned_img).mean(axis=1)
+
+plt.figure(figsize=(10, 4))
+plt.plot(mean_ts_before[:100], label='Before Cleaning')
+plt.plot(mean_ts_after[:100], label='After Cleaning')
+plt.title("Global Signal")
+plt.legend()
+plt.show()
+
+std_ts_before = masker.fit_transform(fmri_img).std(axis=1)
+std_ts_after = masker.transform(cleaned_img).std(axis=1)
+
+plt.figure(figsize=(10, 4))
+plt.plot(std_ts_before[:100], label='Before Cleaning')
+plt.plot(std_ts_after[:100], label='After Cleaning')
+plt.title("Global Signal")
+plt.legend()
+plt.show()
