@@ -21,7 +21,7 @@ nsd_timeseries_nuisance = os.path.join(base_path, "nsddata_timeseries","ppdata")
 output_path = os.path.join(base_path, "nsddata_preproc")
 
 # general:
-subjects = range(2,4)
+subjects = range(1,4)
 sessions = range(21, 22)       # include session 21 to 30 where all participants have resting-state data
 data_type = "resting-state" # "betas" for betas data or "resting-state" for resting state data
 
@@ -35,7 +35,7 @@ mni_brain_mask = datasets.load_mni152_brain_mask(resolution=resolution)
 ######################
 
 if data_type == "resting-state":
-    runs = [1]       # 1 and 14 are resting state, the others are task
+    runs = [14]       # 1 and 14 are resting state, the others are task
 elif data_type == "betas":
     runs = range(2, 14)       # 1 and 14 are resting state, the others are task
 
@@ -172,3 +172,68 @@ plt.plot(std_ts_after[:100], label='After Cleaning')
 plt.title("Global Signal")
 plt.legend()
 plt.show()
+
+#%%
+### DVARS ###
+
+"""
+DVARS essentially captures how much the intensity of a brain image changes from one time point to the next. 
+It is calculated by taking the temporal derivative of each voxel's timecourse (the change in signal over time), 
+and then computing the root mean square (RMS) of these changes across all voxels in the brain for each time point.
+"""
+
+import nipype.pipeline.engine as pe
+from nipype.algorithms.confounds import ComputeDVARS
+import os
+
+
+cleaned_img = nib.load(f'{output_path}/subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}_MNI5mm_masked.nii.gz')
+mni_brain_mask = datasets.load_mni152_brain_mask(resolution=resolution)
+
+
+fmri_img = nib.load(f'{base_path}/nsddata_timeseries/ppdata/subj{subject:02d}/func1mm/timeseries/timeseries_session{session:02d}_run{run:02d}.nii.gz')                                                    
+brain_mask_ori_path = os.path.join(base_path, "nsddata", "template", "MNI152_T1_1mm_brain.nii.gz")
+output_dir = os.getcwd()
+
+print("Calculating DVARS BEFORE cleaning...")
+dvars_node_bef = pe.Node(ComputeDVARS(
+    in_file=fmri_img,
+    in_mask=brain_mask_ori_path,
+    save_all=True,   # Saves the raw DVARS time series
+    save_nstd=True,  # Saves the non-standardized DVARS
+    save_std=True    # Saves the standardized DVARS
+), name='calculate_dvars_bef')
+
+dvars_node_bef.base_dir = output_dir
+result_bef = dvars_node_bef.run()
+
+nstd_dvars_file_bef = result_bef.outputs.out_nstd
+print(f"DVARS (non-standardized) BEFORE cleaning saved to: {nstd_dvars_file_bef}")
+
+dvars_values_bef = np.loadtxt(nstd_dvars_file_bef)
+print("First 10 DVARS values (BEFORE cleaning):", dvars_values_bef[:10])
+
+
+print("\nCalculating DVARS AFTER cleaning...")
+dvars_node_aft = pe.Node(ComputeDVARS(
+    in_file=cleaned_img,
+    in_mask=mni_brain_mask, # Use the mask appropriate for your cleaned data's space
+    save_all=True,
+    save_nstd=True,
+    save_std=True
+), name='calculate_dvars_aft')
+
+dvars_node_aft.base_dir = output_dir
+result_aft = dvars_node_aft.run()
+
+nstd_dvars_file_aft = result_aft.outputs.out_nstd
+print(f"DVARS (non-standardized) AFTER cleaning saved to: {nstd_dvars_file_aft}")
+
+dvars_values_aft = np.loadtxt(nstd_dvars_file_aft)
+print("First 10 DVARS values (AFTER cleaning):", dvars_values_aft[:10])
+
+#%%
+
+
+
+

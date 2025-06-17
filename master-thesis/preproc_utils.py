@@ -50,7 +50,7 @@ def mni_normalize_NSD(subject, session, run, data_path):
     
     return  normalized_nifti
 
-def denoise(subject, session, run, nuisance_path, fmri_data):
+def denoise(subject, session, run, nuisance_path, fmri_data, output="cleaned_data"):
     """
     This function is used to regress out the physiological signal, motion, and filter resting state fMRI
     Please refer to the following link for more information regarding the recording of the physiological signals:
@@ -124,12 +124,16 @@ def denoise(subject, session, run, nuisance_path, fmri_data):
     ##################
     ### CLEAN DATA ###
     ##################
-    cleaned_data = image.clean_img(fmri_data, 
-                confounds=np.hstack([motion_regs, physio_regs]),
-                low_pass=0.25, high_pass=0.01, t_r=1, #preferably upperbound of 0.5 but Nyquist for original TR=1.6 would be 0.3125 Hz, so choose 0.25 for stability 
-                detrend=True, standardize=False)
+    if output == "cleaned_data":
+        cleaned_data = image.clean_img(fmri_data, 
+                    confounds=np.hstack([motion_regs, physio_regs]),
+                    low_pass=0.25, high_pass=0.01, t_r=1, #preferably upperbound of 0.5 but Nyquist for original TR=1.6 would be 0.3125 Hz, so choose 0.25 for stability 
+                    detrend=True, standardize=False)
+        return cleaned_data
     
-    return cleaned_data
+    elif output == "confounds":
+        motion_columns = 
+        return 
 
 
 def downsampling(subject, session, run, data_img, data_type, output_path, mni_template, mni_brain_mask, save_output=True, resolution=5, interpmethod="linear"):
