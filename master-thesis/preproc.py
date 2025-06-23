@@ -27,7 +27,7 @@ data_type = "resting-state" # "betas" for betas data or "resting-state" for rest
 
 # for downsampling
 resolution = 5 # desired reoslution for downsampling 
-interpmethod = "linear"
+interpmethod = "nearest"
 mni_template = datasets.load_mni152_template(resolution=resolution)
 mni_brain_mask = datasets.load_mni152_brain_mask(resolution=resolution)
 
@@ -48,19 +48,22 @@ for subject in subjects:
             print('Session: ', session)
             print("Run: ", run)
 
-            # Step 1: MNI1mm normalization - provided by NSD authors
-            print("Normalizing...")
-            normalized_data = mni_normalize_NSD(subject, session, run, data_path=base_path, save=False)
+            # # Step 1: MNI1mm normalization - provided by NSD authors
+            # print("Normalizing...")
+            # normalized_data = mni_normalize_NSD(subject, session, run, data_path=base_path, save=False)
 
-            # Step 2:
-            if data_type == "resting-state":
-                print("Denoising...")
-                # denoise by regress out motion and physiological signal
-                denoised_data = denoise(subject, session, run, nuisance_path=nsd_timeseries_nuisance,
-                                        fmri_data=normalized_data, save=True,
-                                        save_path=os.path.join(output_path, "nsddata_timeseries_denoised"))
-            elif data_type == "betas":
-                pass
+            # # Step 2:
+            # if data_type == "resting-state":
+            #     print("Denoising...")
+            #     # denoise by regress out motion and physiological signal
+            #     denoised_data = denoise(subject, session, run, nuisance_path=nsd_timeseries_nuisance,
+            #                             fmri_data=normalized_data, save=True,
+            #                             save_path=os.path.join(output_path, "nsddata_timeseries_denoised"))
+            # elif data_type == "betas":
+            #     pass
+
+            #test
+            denoised_data = nib.load(f"{output_path}/subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}.nii.gz")
             
             # Step 3: Downsampling
             print("Downsampling...")
@@ -173,7 +176,7 @@ plt.legend()
 plt.show()
 
 #%%
-#################################################################################
+### MORE QC METRICS ###
 
 subject = 1
 session = 24
@@ -270,3 +273,51 @@ plt.show()
 
 #%%
 ### Global Correlation ###
+import numpy as np
+import nibabel as nib
+
+def compute_gcor(nifti_path, mask_threshold=0):
+    """
+    Compute GCOR from a 4D fMRI NIfTI file using:
+        GCOR = (1/N) * g_u.T @ g_u
+    where g_u is the average of all unit-variance voxel time series.
+    
+    Parameters:
+        nifti_path (str): Path to 4D NIfTI image (x, y, z, t)
+        mask_threshold (float): Minimum std threshold to keep a voxel (default = 0)
+    
+    Returns:
+        float: GCOR value
+    """
+    # Load image
+    img = nib.load(nifti_path)
+    data = img.get_fdata()
+    
+    # Reshape to (T, N)
+    T = data.shape[3]
+    voxel_time_series = data.reshape(-1, T).T  # shape: (T, N)
+
+    # Remove constant or low-variance voxels
+    voxel_std = np.std(voxel_time_series, axis=0)
+    valid_voxels = voxel_std > mask_threshold
+    X = voxel_time_series[:, valid_voxels]
+
+    # Z-score each voxel's time series (column-wise)
+    X_z = (X - np.mean(X, axis=0)) / np.std(X, axis=0)
+
+    # Compute average time series
+    g_u = np.mean(X_z, axis=1)  # shape: (T,)
+
+    # Compute GCOR
+    gcor = (1 / X_z.shape[1]) * np.dot(g_u, g_u)
+
+    return gcor
+
+#%%
+gcor_mni = compute_gcor(MNI1mm_img_path)
+gcor_denoised = compute_gcor(denoised_img_path)
+gcor_ds = compute_gcor(ds_img_path)
+
+print(gcor_mni)
+print(gcor_denoised)
+print(gcor_ds)

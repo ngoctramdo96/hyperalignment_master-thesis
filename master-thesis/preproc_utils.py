@@ -148,7 +148,7 @@ def denoise(subject, session, run, nuisance_path, fmri_data, output_type="cleane
         return 
 
 
-def downsampling(subject, session, run, data_img, data_type, output_path, mni_template, mni_brain_mask, save_output=True, resolution=5, interpmethod="linear"):
+def downsampling(subject, session, run, data_img, data_type, output_path, mni_template, mni_brain_mask, save_output=True, resolution=5, interpmethod="nearest"):
 
     # load data and define output
     if data_type == "resting-state":
