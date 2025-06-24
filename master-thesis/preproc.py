@@ -52,27 +52,30 @@ for subject in subjects:
             # print("Normalizing...")
             # normalized_data = mni_normalize_NSD(subject, session, run, data_path=base_path, save=False)
 
-            # # Step 2:
-            # if data_type == "resting-state":
-            #     print("Denoising...")
-            #     # denoise by regress out motion and physiological signal
-            #     denoised_data = denoise(subject, session, run, nuisance_path=nsd_timeseries_nuisance,
-            #                             fmri_data=normalized_data, save=True,
-            #                             save_path=os.path.join(output_path, "nsddata_timeseries_denoised"))
-            # elif data_type == "betas":
-            #     pass
+            #test
+            normalized_img = nib.load(f"{output_path}/nsddata_timeseries_MNI/subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}-func1pt0-to-MNI-cubic.nii.gz")
+
+            # Step 2:
+            if data_type == "resting-state":
+                print("Denoising...")
+                # denoise by regress out motion and physiological signal
+                denoised_img = denoise(subject, session, run, nuisance_path=nsd_timeseries_nuisance,
+                                        fmri_img=normalized_img, save=True,
+                                        save_path=os.path.join(output_path, "nsddata_timeseries_denoised"))
+            elif data_type == "betas":
+                pass
 
             #test
-            denoised_data = nib.load(f"{output_path}/subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}.nii.gz")
+            # denoised_data = nib.load(f"{output_path}/nsddata_timeseries_denoised/subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}.nii.gz")
             
             # Step 3: Downsampling
             print("Downsampling...")
             if data_type == "resting-state":
-                downsampling(subject, session, run, denoised_data, data_type,
+                downsampling(subject, session, run, denoised_img, data_type,
                               output_path, mni_template, mni_brain_mask,
                               save_output=True, resolution=resolution, 
                               interpmethod=interpmethod)
-                del denoised_data
+                del denoised_img
 
             elif data_type == "betas":
                 pass
@@ -82,7 +85,6 @@ for subject in subjects:
 #%%
 ### SANITY CHECK ###
 ####################
-
 subject = 1
 session = 24
 run = 1
@@ -160,8 +162,8 @@ mean_ts_before = masker.fit_transform(fmri_img).mean(axis=1)
 mean_ts_after = masker.transform(cleaned_img).mean(axis=1)
 
 plt.figure(figsize=(10, 4))
-plt.plot(mean_ts_before[:100], label='Before Cleaning')
-plt.plot(mean_ts_after[:100], label='After Cleaning')
+plt.plot(mean_ts_before, label='Before Cleaning')
+plt.plot(mean_ts_after, label='After Cleaning')
 plt.title("Global Signal")
 plt.legend()
 plt.show()
@@ -194,7 +196,7 @@ import matplotlib.pyplot as plt
 from nilearn import datasets
 
 
-MNI1mm_img_path = os.path.join(base_path, "nsddata_preproc", "nsddata_timeseries_MNI", f'subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}-func1pt0-to-MNI-cubic.nii.gz')                                               
+MNI1mm_img_path = os.path.join(output_path, "nsddata_timeseries_MNI", f'subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}-func1pt0-to-MNI-cubic.nii.gz')                                               
 denoised_img_path = os.path.join(output_path, "nsddata_timeseries_denoised", f'subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}.nii.gz')
 ds_img_path = os.path.join(output_path, f'subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}.nii.gz')
 
@@ -211,8 +213,6 @@ It is calculated by taking the temporal derivative of each voxel's timecourse (t
 and then computing the root mean square (RMS) of these changes across all voxels in the brain for each time point.
 It is suitable for checking effect of the cleaning of motion signal.
 """
-
-
 
 def compute_dvars(fmri_file, mask_file):
     """
@@ -265,9 +265,9 @@ dvars_values_ds = compute_dvars(ds_img_path, brain_mask_MNI5mm_path)
 
 from scipy.stats import zscore
 plt.figure(figsize=(15, 5))
-plt.plot(zscore(dvars_values_mni), label="mni")
-plt.plot(zscore(dvars_values_denoised), label="denoise")
-plt.plot(zscore(dvars_values_ds), label="ds")
+plt.plot(dvars_values_mni, label="mni")
+plt.plot(dvars_values_denoised, label="denoise")
+plt.plot(dvars_values_ds, label="ds")
 plt.legend()
 plt.show()
 
@@ -321,3 +321,59 @@ gcor_ds = compute_gcor(ds_img_path)
 print(gcor_mni)
 print(gcor_denoised)
 print(gcor_ds)
+
+#%%
+### tSNR ###
+import numpy as np
+import nibabel as nib
+import os
+
+def calculate_tSNR(input_path):
+    """
+    Calculate the temporal Signal-to-Noise Ratio (tSNR) from a 4D NIfTI file.
+
+    Parameters:
+    -----------
+    input_path : str
+        Path to the input 4D BOLD NIfTI (.nii or .nii.gz) file.
+
+    output_path : str, optional
+        Path to save the output 3D tSNR NIfTI file. If None, returns the Nifti1Image.
+
+    Returns:
+    --------
+    nib.Nifti1Image or str:
+        If output_path is None, returns the tSNR Nifti1Image object.
+        If output_path is given, saves the image and returns the file path.
+    """
+    # Load the 4D BOLD data
+    img = nib.load(input_path)
+    data = img.get_fdata()
+
+    if data.ndim != 4:
+        raise ValueError("Input NIfTI file must be 4D (x, y, z, time).")
+
+    # Compute mean and std across time
+    mean_signal = np.mean(data, axis=-1)
+    std_signal = np.std(data, axis=-1)
+
+    # Avoid division by zero
+    with np.errstate(divide='ignore', invalid='ignore'):
+        tsnr = np.true_divide(mean_signal, std_signal)
+        tsnr[~np.isfinite(tsnr)] = 0  # Set NaN/Inf to zero
+
+    # Create a new NIfTI image for the tSNR map
+    # tsnr_img = nib.Nifti1Image(tsnr, affine=img.affine, header=img.header)
+
+    return tsnr
+
+#%%
+tsnr_mni = calculate_tSNR(MNI1mm_img_path)
+tsnr_denoised = calculate_tSNR(denoised_img_path)
+tsnr_ds = calculate_tSNR(ds_img_path)
+
+#%%
+plt.plot(tsnr_mni.flatten())
+plt.plot(tsnr_denoised.flatten())
+plt.plot(tsnr_ds.flatten())
+

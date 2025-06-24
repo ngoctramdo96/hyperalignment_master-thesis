@@ -59,7 +59,7 @@ def mni_normalize_NSD(subject, session, run, data_path, save=False):
     
     return  normalized_nifti
 
-def denoise(subject, session, run, nuisance_path, fmri_data, output_type="cleaned_data", save=False, save_path=None):
+def denoise(subject, session, run, nuisance_path, fmri_img, output_type="cleaned_data", save=False, save_path=None):
     """
     This function is used to regress out the physiological signal, motion, and filter resting state fMRI
     Please refer to the following link for more information regarding the recording of the physiological signals:
@@ -134,13 +134,18 @@ def denoise(subject, session, run, nuisance_path, fmri_data, output_type="cleane
     ### CLEAN DATA ###
     ##################
     if output_type == "cleaned_data":
-        cleaned_data = image.clean_img(fmri_data, 
+        cleaned_img = image.clean_img(fmri_img, 
                     confounds=np.hstack([motion_regs, physio_regs]),
                     low_pass=0.25, high_pass=0.01, t_r=1, #preferably upperbound of 0.5 but Nyquist for original TR=1.6 would be 0.3125 Hz, so choose 0.25 for stability 
-                    detrend=True, standardize=False)
+                    detrend=False, standardize=False)
+        
+        # add mean back to be able to calculate tSNR
+        voxel_mean_img = image.math_img("img.mean(-1, keepdims=True)", img=fmri_img)
+        restored_img = image.math_img("cleaned + mean_img", cleaned=cleaned_img, mean_img=voxel_mean_img)
+        
         if save:
-            nib.save(cleaned_data, os.path.join(save_path, f"subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}.nii.gz"))
-        return cleaned_data
+            nib.save(restored_img, os.path.join(save_path, f"subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}.nii.gz"))
+        return restored_img
     
     elif output_type == "confounds":
         pass
