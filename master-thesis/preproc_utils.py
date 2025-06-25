@@ -155,18 +155,24 @@ def denoise(subject, session, run, base_path, fmri_img, output_type="cleaned_dat
         return confounds
     
 def glm(subject, session, run, base_path, fmri_img, confounds, plot_design_matrix=False):
-    
-    # create design matrix
+        
+    # Load design vector (volumes with stimulus IDs, 0 = no stimulus)
     design = np.loadtxt(os.path.join(base_path, f"subj{subject:02d}", "func1mm", "design",  
                                      f'design_session{session:02d}_run{run:02d}.tsv', delimiter='\t'))
     tr = 1.0
+
     stimulus_vols = np.where(design != 0)[0]
     onsets = stimulus_vols * tr
+    image_ids = design[stimulus_vols].astype(int)
+
+    # Unique trial labels
+    trial_types = [f"trial_{i+1:03d}" for i in range(len(stimulus_vols))]
 
     events_df = pd.DataFrame({
         'onset': onsets,
-        'duration': 3.0,  # 3 seconds per stimulus trial
-        'trial_type': design[stimulus_vols].astype(int)
+        'duration': 3.0,
+        'trial_type': trial_types,   # Unique trial regressor
+        'image_id': image_ids        # Keep image id for reference
     })
         
     if plot_design_matrix:
@@ -175,17 +181,21 @@ def glm(subject, session, run, base_path, fmri_img, confounds, plot_design_matri
             frame_times,
             events=events_df,
             hrf_model="glover",
-            drift_model="cosine"
-            add_regs=confounds)
+            drift_model="cosine",
+            add_regs=confounds
+        )
         
         plot_design_matrix(design_matrix)
     
-    glm = FirstLevelModel(t_r=1, hrf_model="glover", high_pass=0.01, drift_model="cosine")
-    glm = glm.fit(fmri_img, events=events_df,confounds=confounds)
+    # trim image:
+    if fmri_img.shape[-1] != len(design):
+        fmri_img = image.index_img(fmri_img, slice(0, len(design)))
     
-    return 3
-
-
+    # Set up and fit GLM
+    glm = FirstLevelModel(t_r=1, hrf_model="glover", high_pass=0.01, drift_model="cosine")
+    glm = glm.fit(fmri_img, events=events_df, confounds=confounds)
+    
+    return glm
 
 def downsampling(subject, session, run, data_img, data_type, output_path, mni_template, mni_brain_mask, save=True, resolution=5, interpmethod="nearest"):
 
