@@ -1,10 +1,16 @@
 """
-This script downsample and mask data based on MNI 5mm template provided by nilearn and export data in nii.gz
---- FIX For betas, it additionally changes betas to original version (percentage of change) since NSD author multiplied data by 300 and convert to int16 
---- FIX Finally, betas of common images seen by all participants are extract and orgnaized in train and test set
-Check: https://cvnlab.slite.page/p/6CusMRYfk0/Functional-data-NSD)
-Note: screening betas show that there are suspicous values after transformation
-e.g percentage of change in signal of 109% (suggested clipping issue for int16 - range: [-32,768, 32,767])
+This script preprocess resting-state and task fMRI data 
+
+RESTING STATE:
+1. MNI normalized in 1mm template 
+2. Clean data for motion signal, cardiac and respiratory signal, detrend, band-pass filter
+3. Dowmsample to MNI5mm 
+
+TASK DATA
+1. MNI normalized in 1mm template 
+2. GLM + clean data for motion signal, cardiac and respiratory signal, detrend, band-pass filter
+3. Dowmsample to MNI5mm 
+4. Betas of common images seen by all participants are extract and organized in train and test set
 """
 
 
@@ -48,14 +54,13 @@ for subject in subjects:
             print('Session: ', session)
             print("Run: ", run)
 
-            # # Step 1: MNI1mm normalization - provided by NSD authors
-            # print("Normalizing...")
-            # normalized_data = mni_normalize_NSD(subject, session, run, data_path=base_path, save=False)
+            # # Step 1: MNI1mm normalization
+            print("Normalizing...")
+            normalized_img = mni_normalize_NSD(subject, session, run, 
+                                               data_path=base_path, save=True, 
+                                               output_path=os.path.join(output_path, "nsddata_timeseries_MNI"))
 
-            #test
-            normalized_img = nib.load(f"{output_path}/nsddata_timeseries_MNI/subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}-func1pt0-to-MNI-cubic.nii.gz")
-
-            # Step 2:
+            # Step 2: Denoise + GLM 
             if data_type == "resting-state":
                 print("Denoising...")
                 # denoise by regress out motion and physiological signal
@@ -65,9 +70,6 @@ for subject in subjects:
             elif data_type == "betas":
                 pass
 
-            #test
-            # denoised_data = nib.load(f"{output_path}/nsddata_timeseries_denoised/subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}.nii.gz")
-            
             # Step 3: Downsampling
             print("Downsampling...")
             if data_type == "resting-state":
@@ -196,7 +198,7 @@ import matplotlib.pyplot as plt
 from nilearn import datasets
 
 
-MNI1mm_img_path = os.path.join(output_path, "nsddata_timeseries_MNI", f'subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}-func1pt0-to-MNI-cubic.nii.gz')                                               
+MNI1mm_img_path = os.path.join(output_path, "nsddata_timeseries_MNI", f'subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}.nii.gz')                                               
 denoised_img_path = os.path.join(output_path, "nsddata_timeseries_denoised", f'subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}.nii.gz')
 ds_img_path = os.path.join(output_path, f'subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}.nii.gz')
 
@@ -237,6 +239,7 @@ def compute_dvars(fmri_file, mask_file):
 
     # Extract masked voxel time series (voxels x time)
     masked_data = fmri_data[mask_bin, :]
+    del fmri_data
 
     # Check for NaN or Inf in data
     if np.isnan(masked_data).any() or np.isinf(masked_data).any():
@@ -324,6 +327,11 @@ print(gcor_ds)
 
 #%%
 ### tSNR ###
+
+"""
+Since cleaning using nilearn with detrend = True and default filter is Butterworth, mean values are removed (in detrend) or attenuated (in Butterworth)
+To be able to calulate tSNR, please add mean back to the data after cleaning  - see preproc_utils.py
+"""
 import numpy as np
 import nibabel as nib
 import os
@@ -373,7 +381,12 @@ tsnr_denoised = calculate_tSNR(denoised_img_path)
 tsnr_ds = calculate_tSNR(ds_img_path)
 
 #%%
-plt.plot(tsnr_mni.flatten())
-plt.plot(tsnr_denoised.flatten())
-plt.plot(tsnr_ds.flatten())
+plt.plot(tsnr_mni.flatten(), label="mni")
+plt.plot(tsnr_denoised.flatten(), label="denoised")
+plt.plot(tsnr_ds.flatten(), label="ds")
+plt.legend()
 
+#%%
+print(np.mean(tsnr_mni))
+print(np.mean(tsnr_denoised))
+print(np.mean(tsnr_ds))

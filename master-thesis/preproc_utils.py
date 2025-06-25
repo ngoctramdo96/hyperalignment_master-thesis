@@ -15,7 +15,7 @@ from nsdcode.nsd_output import nsd_write_fs
 from nsdcode.utils import makeimagestack
 
 #%%
-def mni_normalize_NSD(subject, session, run, data_path, save=False):
+def mni_normalize_NSD(subject, session, run, data_path, save=False, output_path=None):
 
     """
     NOTE BY NSD AUTHORS:
@@ -36,26 +36,20 @@ def mni_normalize_NSD(subject, session, run, data_path, save=False):
     nsd_dir = nsd_datalocation(base_path=data_path)
     nsd_timeseries = nsd_datalocation(base_path=data_path, dir0='timeseries')
 
-    if save == False:
-        normalized_data = nsd.fit(subject,
-            sourcespace,
-            targetspace,
-            sourcedata,
-            interptype=interpmethod,
-            badval=0)
-    elif save == True:
-        normalized_data = nsd.fit(subject,
-            sourcespace,
-            targetspace,
-            sourcedata,
-            interptype=interpmethod,
-            badval=0,
-            outputfile=f'{data_path}/nsddata_preproc/nsddata_timeseries_MNI/subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}-{sourcespace}-to-{targetspace}-{interpmethod}.nii.gz')
+    normalized_data = nsd.fit(subject,
+        sourcespace,
+        targetspace,
+        sourcedata,
+        interptype=interpmethod,
+        badval=0)
 
     source_img = nib.load(sourcedata)
     affine = source_img.affine
     header = source_img.header
     normalized_nifti = nib.Nifti1Image(normalized_data, affine, header)
+
+    if save:
+        nib.save(normalized_nifti, os.path.join(output_path, f"subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}.nii.gz"))
     
     return  normalized_nifti
 
@@ -137,15 +131,15 @@ def denoise(subject, session, run, nuisance_path, fmri_img, output_type="cleaned
         cleaned_img = image.clean_img(fmri_img, 
                     confounds=np.hstack([motion_regs, physio_regs]),
                     low_pass=0.25, high_pass=0.01, t_r=1, #preferably upperbound of 0.5 but Nyquist for original TR=1.6 would be 0.3125 Hz, so choose 0.25 for stability 
-                    detrend=False, standardize=False)
+                    detrend=True, standardize=False)
         
-        # add mean back to be able to calculate tSNR
-        voxel_mean_img = image.math_img("img.mean(-1, keepdims=True)", img=fmri_img)
-        restored_img = image.math_img("cleaned + mean_img", cleaned=cleaned_img, mean_img=voxel_mean_img)
+        # add mean back to be able to calculate tSNR if you wish to check for it
+        # voxel_mean_img = image.math_img("img.mean(-1, keepdims=True)", img=fmri_img)
+        # cleaned_img = image.math_img("cleaned + mean_img", cleaned=cleaned_img, mean_img=voxel_mean_img)
         
         if save:
-            nib.save(restored_img, os.path.join(save_path, f"subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}.nii.gz"))
-        return restored_img
+            nib.save(cleaned_img, os.path.join(save_path, f"subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}.nii.gz"))
+        return cleaned_img
     
     elif output_type == "confounds":
         pass
