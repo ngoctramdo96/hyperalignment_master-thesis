@@ -48,8 +48,12 @@ elif data_type == "task":
 
 for subject in subjects:
     for session in sessions:
-        for run in runs:
+        
+        # if data_type == "task":
+        #     beta_runs = []
+        #     affine = None
 
+        for run in runs:
             print('Subject: ', subject)
             print('Session: ', session)
             print("Run: ", run)
@@ -75,8 +79,8 @@ for subject in subjects:
                                     save_path=os.path.join(output_path, "nsddata_confounds"))
                 
                 # GLM
-                
-
+                betas = 0
+        
             # Step 3: Downsampling
             print("Downsampling...")
             if data_type == "resting-state":
@@ -87,8 +91,44 @@ for subject in subjects:
                 del denoised_img
 
             elif data_type == "task":
+                # downsample
+                # downsampled_img = 0
+                # add to list of run
+                # beta_runs.append(downsampled_img)
+                # concat them all and export as nifti 
                 pass
 
+        # concat task data runs and export as nifti
+        # beta_session = np.stack(beta_runs, axis=3) # Combine along the last axis (trials with images)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+############################################################################################
 ############################################################################################
 
 #%%
