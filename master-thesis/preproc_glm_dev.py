@@ -1,28 +1,63 @@
 #%%
 ### LOAD PACKAGES AND DATA ###
 
-import os 
+import os
+import pandas as pd
+import numpy as np
 import nibabel as nib
 from nilearn.glm.first_level import FirstLevelModel
+import scipy
 
-# base_path = "D:/nsd_tram/natural-scenes-dataset" #if use WindowPC
-base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset" #if use LaptopLinux
+base_path = "D:/nsd_tram/natural-scenes-dataset" #if use WindowPC
+# base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset" #if use LaptopLinux
 nsd_timeseries_MNI = os.path.join(base_path, "nsddata_timeseries_MNI")
 
+#%%
+import numpy as np
+import pandas as pd
+
+design = np.loadtxt('design_session21_run13.tsv', delimiter='\t')
+
+# TR (Repetition Time)
+TR = 1.0
+
+# Find volumes with stimuli
+stimulus_vols = np.where(design > 0)[0]
+onsets = stimulus_vols * TR
+
+# Create trial labels (1 regressor per trial)
+events_df = pd.DataFrame({
+    'onset': onsets,
+    'duration': [3.0] * len(onsets),  # 3 seconds per stimulus trial
+    'trial_type': [f"trial_{i:03d}" for i in range(len(onsets))]
+})
+
+# Optional: Add image ID for reference (not required by GLM)
+events_df['image_id'] = design[stimulus_vols].astype(int)
+
+print(events_df.head())
 
 #%%
-subject = 1
-session = 21
-run = 1
-
-fmri_img = nib.load(f'{nsd_timeseries_MNI}/subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}-func1pt0-to-MNI-cubic.nii.gz')
 
 
+# Load functional image
+func_img = nib.load("path_to_func.nii.gz")  # or use nibabel.load if needed
+n_scans = func_img.shape[-1]
+tr=1
+frame_times = np.arange(n_scans) * tr
+
+
+# note from nsd author
+# The final result of pre-processing was volumetric fMRI time-series data in subject-native space. Two versions were
+# generated: the standard-resolution version was prepared at a spatial resolution of 1.8 mm and a temporal resolution of
+# 1.333 s, whereas the high-resolution version was prepared at a spatial resolution of 1 mm and a temporal resolution of
+# 1.000 s - which is the version I use now so tr=1 
 #%%
 # old code of mine
 events_df = pd.DataFrame(columns=['onset', 'duration', 'trial_type'])
 
-onset = []
+events_df['trial_type'] = ['image_%03d' % i for i in range(len(events_df))]
+
 
 # loop through all condition, use start time of each condition to sort the onset in different condition.
 
