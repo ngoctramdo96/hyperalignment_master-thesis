@@ -83,7 +83,6 @@ def denoise(subject, session, run, nuisance_path, fmri_img, output_type="cleaned
     'interaction_sin': np.sin((puls_phase_at_tr + resp_phase_at_tr)),
     'interaction_cos': np.cos((puls_phase_at_tr + resp_phase_at_tr)),
     })
-    print(physio_regs)
 
     ###############################
     ### MOTION REGRESSOR ##########
@@ -94,9 +93,7 @@ def denoise(subject, session, run, nuisance_path, fmri_img, output_type="cleaned
                                         'func1mm', 'motion', 
                                         f'motion_session{session:02d}_run{run:02d}.tsv'))
 
-    print(motion_regs)
-    
-    print(np.hstack([motion_regs, physio_regs]))
+    return physio_regs, motion_regs, np.hstack([motion_regs, physio_regs])
 
 #%%
 ##### PRERPOCESS #####
@@ -107,20 +104,6 @@ if data_type == "resting-state":
 elif data_type == "betas":
     runs = range(2, 14)       # 1 and 14 are resting state, the others are task
 
-for subject in subjects:
-    for session in sessions:
-        for run in runs:
 
-            print('Subject: ', subject)
-            print('Session: ', session)
-            print("Run: ", run)
-
-            # Step 2: Denoise + GLM 
-            if data_type == "resting-state":
-                print("Denoising...")
-                # denoise by regress out motion and physiological signal
-                denoised_img = denoise(subject, session, run, nuisance_path=nsd_timeseries_nuisance,
-                                        fmri_img=None, save=True,
-                                        save_path=os.path.join(output_path, "nsddata_timeseries_denoised"))
-            elif data_type == "betas":
-                pass
+physio_regs, motion_regs, both = denoise(1, 24, 1, nuisance_path=nsd_timeseries_nuisance,
+                       fmri_img=None, save=False, save_path=os.path.join(output_path, "nsddata_timeseries_denoised"))

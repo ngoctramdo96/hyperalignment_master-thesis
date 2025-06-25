@@ -123,9 +123,12 @@ def denoise(subject, session, run, nuisance_path, fmri_img, output_type="cleaned
     ##################
     ### CLEAN DATA ###
     ##################
+
+    confounds = np.hstack([motion_regs, physio_regs])
+
     if output_type == "cleaned_data":
         cleaned_img = image.clean_img(fmri_img, 
-                    confounds=np.hstack([motion_regs, physio_regs]),
+                    confounds=confounds,
                     low_pass=0.25, high_pass=0.01, t_r=1, #preferably upperbound of 0.5 but Nyquist for original TR=1.6 would be 0.3125 Hz, so choose 0.25 for stability 
                     detrend=True, standardize=False)
         
@@ -139,9 +142,7 @@ def denoise(subject, session, run, nuisance_path, fmri_img, output_type="cleaned
         return cleaned_img
     
     elif output_type == "confounds":
-        pass
-        # motion_columns = 
-        return 
+        return confounds
 
 
 def downsampling(subject, session, run, data_img, data_type, output_path, mni_template, mni_brain_mask, save=True, resolution=5, interpmethod="nearest"):

@@ -67,8 +67,10 @@ for subject in subjects:
                 denoised_img = denoise(subject, session, run, nuisance_path=nsd_timeseries_nuisance,
                                         fmri_img=normalized_img, save=False, add_mean_back=False,
                                         save_path=os.path.join(output_path, "nsddata_timeseries_denoised"))
-            elif data_type == "betas":
-                pass
+            elif data_type == "task":
+                confounds = denoise(subject, session, run, nuisance_path=nsd_timeseries_nuisance,
+                                        fmri_img=normalized_img, save=False, add_mean_back=False,
+                                        save_path=os.path.join(output_path, "nsddata_confounds"))
 
             # Step 3: Downsampling
             print("Downsampling...")
@@ -79,7 +81,7 @@ for subject in subjects:
                               interpmethod=interpmethod)
                 del denoised_img
 
-            elif data_type == "betas":
+            elif data_type == "task":
                 pass
 
 ############################################################################################
