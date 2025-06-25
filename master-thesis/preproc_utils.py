@@ -49,7 +49,8 @@ def mni_normalize_NSD(subject, session, run, data_path, save=False, output_path=
     
     return  normalized_nifti
 
-def denoise(subject, session, run, nuisance_path, fmri_img, output_type="cleaned_data", save=False, save_path=None, add_mean_back=False):
+def denoise(subject, session, run, nuisance_path, fmri_img, output_type="cleaned_data", 
+            save=False, save_path=None, add_mean_back=False, trim=False):
     """
     This function is used to regress out the physiological signal, motion, and filter resting state fMRI
     Please refer to the following link for more information regarding the recording of the physiological signals:
@@ -123,8 +124,9 @@ def denoise(subject, session, run, nuisance_path, fmri_img, output_type="cleaned
     ##################
     ### CLEAN DATA ###
     ##################
-
     confounds = np.hstack([motion_regs, physio_regs])
+    if trim:
+        confounds = confounds[:-1, :]
 
     if output_type == "cleaned_data":
         cleaned_img = image.clean_img(fmri_img, 
