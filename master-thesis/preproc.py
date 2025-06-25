@@ -91,6 +91,7 @@ for subject in subjects:
                 del denoised_img
 
             elif data_type == "task":
+                # maybe save session then run extraction on session level already 
                 # downsample
                 # downsampled_img = 0
                 # add to list of run

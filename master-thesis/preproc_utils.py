@@ -148,7 +148,7 @@ def denoise(subject, session, run, base_path, fmri_img, output_type="cleaned_dat
             cleaned_img = image.math_img("cleaned + mean_img", cleaned=cleaned_img, mean_img=voxel_mean_img)
             
         if save:
-            nib.save(cleaned_img, os.path.join(save_path, f"subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}.nii.gz"))
+            nib.save(cleaned_img, os.path.join(save_path, f"subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}_prep.nii.gz"))
         return cleaned_img
     
     elif output_type == "confounds":
