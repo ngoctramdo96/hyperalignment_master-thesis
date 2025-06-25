@@ -129,7 +129,13 @@ def denoise(subject, session, run, nuisance_path, fmri_img, output_type="cleaned
     if output_type == "cleaned_data":
         cleaned_img = image.clean_img(fmri_img, 
                     confounds=confounds,
-                    low_pass=0.25, high_pass=0.01, t_r=1, #preferably upperbound of 0.5 but Nyquist for original TR=1.6 would be 0.3125 Hz, so choose 0.25 for stability 
+                    low_pass=0.25, high_pass=0.01, t_r=1, 
+                    #preferably upperbound of 0.5 but Nyquist for original TR=1.6 would be 0.3125 Hz, so choose 0.25 for stability
+                    # note from nsd author
+                    # The final result of pre-processing was volumetric fMRI time-series data in subject-native space. Two versions were
+                    # generated: the standard-resolution version was prepared at a spatial resolution of 1.8 mm and a temporal resolution of
+                    # 1.333 s, whereas the high-resolution version was prepared at a spatial resolution of 1 mm and a temporal resolution of
+                    # 1.000 s - which is the version in used now, so t_r=1 
                     detrend=True, standardize=False)
         
         # add mean back to be able to calculate tSNR if you wish to check for it
