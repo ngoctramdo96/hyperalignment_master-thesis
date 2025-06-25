@@ -23,7 +23,7 @@ from preproc_utils import *
 
 # base_path = "D:/nsd_tram/natural-scenes-dataset" #if use WindowPC
 base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset" #if use LaptopLinux
-nsd_timeseries_nuisance = os.path.join(base_path, "nsddata_timeseries","ppdata")
+nsd_timeseries_path = os.path.join(base_path, "nsddata_timeseries","ppdata")
 output_path = os.path.join(base_path, "nsddata_preproc")
 
 # general:
@@ -64,11 +64,11 @@ for subject in subjects:
             if data_type == "resting-state":
                 print("Denoising...")
                 # denoise by regress out motion and physiological signal
-                denoised_img = denoise(subject, session, run, nuisance_path=nsd_timeseries_nuisance,
+                denoised_img = denoise(subject, session, run, base_path=nsd_timeseries_path,
                                         fmri_img=normalized_img, save=False, add_mean_back=False,
                                         save_path=os.path.join(output_path, "nsddata_timeseries_denoised"))
             elif data_type == "task":
-                confounds = denoise(subject, session, run, nuisance_path=nsd_timeseries_nuisance,
+                confounds = denoise(subject, session, run, base_path=nsd_timeseries_path,
                                         fmri_img=normalized_img, save=False, add_mean_back=False,
                                         save_path=os.path.join(output_path, "nsddata_confounds"))
 
