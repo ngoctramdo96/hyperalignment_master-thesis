@@ -8,6 +8,8 @@ import nibabel as nib
 from nilearn import image, masking
 import gc
 np.float = float 
+from nilearn.glm.first_level import make_first_level_design_matrix, FirstLevelModel
+from nilearn.plotting import plot_design_matrix
 
 from nsdcode.nsd_mapdata import NSDmapdata
 from nsdcode.nsd_datalocation import nsd_datalocation
@@ -151,6 +153,38 @@ def denoise(subject, session, run, nuisance_path, fmri_img, output_type="cleaned
     
     elif output_type == "confounds":
         return confounds
+    
+def glm(subject, session, run, base_path, fmri_img, confounds, plot_design_matrix=False):
+    
+    # create design matrix
+    design = np.loadtxt(os.path.join(base_path, f"subj{subject:02d}", "func1mm", "design",  
+                                     f'design_session{session:02d}_run{run:02d}.tsv', delimiter='\t'))
+    tr = 1.0
+    stimulus_vols = np.where(design != 0)[0]
+    onsets = stimulus_vols * tr
+
+    events_df = pd.DataFrame({
+        'onset': onsets,
+        'duration': 3.0,  # 3 seconds per stimulus trial
+        'trial_type': design[stimulus_vols].astype(int)
+    })
+        
+    if plot_design_matrix:
+        frame_times = np.arange(len(design)) * tr
+        design_matrix = make_first_level_design_matrix(
+            frame_times,
+            events=events_df,
+            hrf_model="glover",
+            drift_model="cosine"
+            add_regs=confounds)
+        
+        plot_design_matrix(design_matrix)
+    
+    glm = FirstLevelModel(t_r=1, hrf_model="glover", high_pass=0.01, drift_model="cosine")
+    glm = glm.fit(fmri_img, events=events_df,confounds=confounds)
+    
+    return 3
+
 
 
 def downsampling(subject, session, run, data_img, data_type, output_path, mni_template, mni_brain_mask, save=True, resolution=5, interpmethod="nearest"):
