@@ -87,13 +87,23 @@ for subject in subjects:
 #%%
 ### SANITY CHECK ###
 ####################
+
+import nibabel as nib
+import matplotlib.pyplot as plt
+import os
+import numpy as np
+
 subject = 1
 session = 24
 run = 1
+resolution=5
+
+# base_path = "D:/nsd_tram/natural-scenes-dataset" #if use WindowPC
+base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset" #if use LaptopLinux
+output_path = os.path.join(base_path, "nsddata_preproc")
 
 #%%
 # CHECK STD 
-import nibabel as nib
 cleaned_img = nib.load(f'{output_path}/subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}.nii.gz')
 data = cleaned_img.get_fdata()
 
@@ -152,7 +162,6 @@ plt.show()
 # CHECK GLOBAL SIGNAL
 from nilearn.maskers import NiftiMasker
 from nilearn import datasets
-import matplotlib.pyplot as plt
 
 fmri_img = nib.load(f'{base_path}/nsddata_timeseries/ppdata/subj{subject:02d}/func1mm/timeseries/timeseries_session{session:02d}_run{run:02d}.nii.gz')
 
@@ -181,22 +190,7 @@ plt.show()
 
 #%%
 ### MORE QC METRICS ###
-
-subject = 1
-session = 24
-run = 1
-resolution=5
-
-# base_path = "D:/nsd_tram/natural-scenes-dataset" #if use WindowPC
-base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset" #if use LaptopLinux
-output_path = os.path.join(base_path, "nsddata_preproc")
-
-import nibabel as nib
-import os
-import numpy as np
-import matplotlib.pyplot as plt
 from nilearn import datasets
-
 
 MNI1mm_img_path = os.path.join(output_path, "nsddata_timeseries_MNI", f'subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}.nii.gz')                                               
 denoised_img_path = os.path.join(output_path, "nsddata_timeseries_denoised", f'subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}.nii.gz')
@@ -276,8 +270,6 @@ plt.show()
 
 #%%
 ### Global Correlation ###
-import numpy as np
-import nibabel as nib
 
 def compute_gcor(nifti_path, mask_threshold=0):
     """
@@ -316,7 +308,6 @@ def compute_gcor(nifti_path, mask_threshold=0):
 
     return gcor
 
-#%%
 gcor_mni = compute_gcor(MNI1mm_img_path)
 gcor_denoised = compute_gcor(denoised_img_path)
 gcor_ds = compute_gcor(ds_img_path)
@@ -327,14 +318,11 @@ print(gcor_ds)
 
 #%%
 ### tSNR ###
-
 """
 Since cleaning using nilearn with detrend = True and default filter is Butterworth, mean values are removed (in detrend) or attenuated (in Butterworth)
 To be able to calulate tSNR, please add mean back to the data after cleaning  - see preproc_utils.py
 """
-import numpy as np
-import nibabel as nib
-import os
+
 
 def calculate_tSNR(input_path):
     """
@@ -375,18 +363,15 @@ def calculate_tSNR(input_path):
 
     return tsnr
 
-#%%
 tsnr_mni = calculate_tSNR(MNI1mm_img_path)
 tsnr_denoised = calculate_tSNR(denoised_img_path)
 tsnr_ds = calculate_tSNR(ds_img_path)
 
-#%%
 plt.plot(tsnr_mni.flatten(), label="mni")
 plt.plot(tsnr_denoised.flatten(), label="denoised")
 plt.plot(tsnr_ds.flatten(), label="ds")
 plt.legend()
 
-#%%
 print(np.mean(tsnr_mni))
 print(np.mean(tsnr_denoised))
 print(np.mean(tsnr_ds))
