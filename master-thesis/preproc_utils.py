@@ -144,7 +144,7 @@ def denoise(subject, session, run, nuisance_path, fmri_img, output_type="cleaned
         return 
 
 
-def downsampling(subject, session, run, data_img, data_type, output_path, mni_template, mni_brain_mask, save_output=True, resolution=5, interpmethod="nearest"):
+def downsampling(subject, session, run, data_img, data_type, output_path, mni_template, mni_brain_mask, save=True, resolution=5, interpmethod="nearest"):
 
     # load data and define output
     if data_type == "resting-state":
@@ -172,7 +172,7 @@ def downsampling(subject, session, run, data_img, data_type, output_path, mni_te
     masked_img = masking.unmask(masked_data, mni_brain_mask) # change shape back to 4D
 
     # Save as .nii.gz
-    if save_output:
+    if save:
         nib.save(masked_img, output_filename)
         print(f"Saved {output_filename} with shape: {masked_img.shape}")
 

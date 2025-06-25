@@ -42,7 +42,7 @@ mni_brain_mask = datasets.load_mni152_brain_mask(resolution=resolution)
 ######################
 
 if data_type == "resting-state":
-    runs = [1, 14]       # 1 and 14 are resting state, the others are task
+    runs = [1]       # 1 and 14 are resting state, the others are task
 elif data_type == "task":
     runs = range(2, 14)
 
@@ -57,7 +57,7 @@ for subject in subjects:
             # # Step 1: MNI1mm normalization
             print("Normalizing...")
             normalized_img = mni_normalize_NSD(subject, session, run, 
-                                               data_path=base_path, save=True, 
+                                               data_path=base_path, save=False, 
                                                output_path=os.path.join(output_path, "nsddata_timeseries_MNI"))
 
             # Step 2: Denoise + GLM 
@@ -65,7 +65,7 @@ for subject in subjects:
                 print("Denoising...")
                 # denoise by regress out motion and physiological signal
                 denoised_img = denoise(subject, session, run, nuisance_path=nsd_timeseries_nuisance,
-                                        fmri_img=normalized_img, save=True, add_mean_back=False,
+                                        fmri_img=normalized_img, save=False, add_mean_back=False,
                                         save_path=os.path.join(output_path, "nsddata_timeseries_denoised"))
             elif data_type == "betas":
                 pass
@@ -75,7 +75,7 @@ for subject in subjects:
             if data_type == "resting-state":
                 downsampling(subject, session, run, denoised_img, data_type,
                               output_path, mni_template, mni_brain_mask,
-                              save_output=True, resolution=resolution, 
+                              save=True, resolution=resolution, 
                               interpmethod=interpmethod)
                 del denoised_img
 
@@ -87,6 +87,9 @@ for subject in subjects:
 #%%
 ### SANITY CHECK ###
 ####################
+
+#NOTE: For report for master thesis, run pipeline again for the test subject, with every between results exported + add mean back
+#CAVEAT: Save with other name so that it doesn overwrite the version wo mean 
 
 import nibabel as nib
 import matplotlib.pyplot as plt
