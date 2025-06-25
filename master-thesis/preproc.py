@@ -70,7 +70,7 @@ for subject in subjects:
             elif data_type == "task":
                 # create confound
                 confounds = denoise(subject, session, run, trim=True, #trim last row since task data has 1 redundant volume
-                                    nuisance_path=nsd_timeseries_nuisance,
+                                    base_path=nsd_timeseries_path,
                                     fmri_img=normalized_img, save=False, add_mean_back=False,
                                     save_path=os.path.join(output_path, "nsddata_confounds"))
                 

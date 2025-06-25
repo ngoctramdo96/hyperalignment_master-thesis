@@ -51,7 +51,7 @@ def mni_normalize_NSD(subject, session, run, data_path, save=False, output_path=
     
     return  normalized_nifti
 
-def denoise(subject, session, run, nuisance_path, fmri_img, output_type="cleaned_data", 
+def denoise(subject, session, run, base_path, fmri_img, output_type="cleaned_data", 
             save=False, save_path=None, add_mean_back=False, trim=False):
     """
     This function is used to regress out the physiological signal, motion, and filter resting state fMRI
@@ -66,8 +66,8 @@ def denoise(subject, session, run, nuisance_path, fmri_img, output_type="cleaned
     ###############################
 
     # Step 1: Load raw physiological signals:
-    puls = np.loadtxt(os.path.join(nuisance_path, f'subj{subject:02d}', "physio", f"physio_session{session:02d}_run{run:02d}_puls.tsv"))
-    resp = np.loadtxt(os.path.join(nuisance_path, f'subj{subject:02d}', "physio", f"physio_session{session:02d}_run{run:02d}_resp.tsv"))
+    puls = np.loadtxt(os.path.join(base_path, f'subj{subject:02d}', "physio", f"physio_session{session:02d}_run{run:02d}_puls.tsv"))
+    resp = np.loadtxt(os.path.join(base_path, f'subj{subject:02d}', "physio", f"physio_session{session:02d}_run{run:02d}_resp.tsv"))
 
     #check sample length
     # print(len(puls))
@@ -118,7 +118,7 @@ def denoise(subject, session, run, nuisance_path, fmri_img, output_type="cleaned
     ### MOTION REGRESSOR ##########
     ###############################
 
-    motion_regs = np.loadtxt(os.path.join(nuisance_path, 
+    motion_regs = np.loadtxt(os.path.join(base_path, 
                                         f'subj{subject:02d}',
                                         'func1mm', 'motion', 
                                         f'motion_session{session:02d}_run{run:02d}.tsv'))
