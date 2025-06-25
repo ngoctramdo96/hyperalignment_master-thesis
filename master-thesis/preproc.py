@@ -27,9 +27,9 @@ nsd_timeseries_nuisance = os.path.join(base_path, "nsddata_timeseries","ppdata")
 output_path = os.path.join(base_path, "nsddata_preproc")
 
 # general:
-subjects = range(1,2)
-sessions = range(24,25)       # include session 21 to 30 where all participants have resting-state data
-data_type = "resting-state" # "betas" for betas data or "resting-state" for resting state data
+subjects = range(1,4)
+sessions = range(21,24)       # include session 21 to 30 where all participants have resting-state data
+data_type = "resting-state" # "task" for task data or "resting-state" for resting state data
 
 # for downsampling
 resolution = 5 # desired reoslution for downsampling 
@@ -42,9 +42,9 @@ mni_brain_mask = datasets.load_mni152_brain_mask(resolution=resolution)
 ######################
 
 if data_type == "resting-state":
-    runs = [1]       # 1 and 14 are resting state, the others are task
-elif data_type == "betas":
-    runs = range(2, 14)       # 1 and 14 are resting state, the others are task
+    runs = [1, 14]       # 1 and 14 are resting state, the others are task
+elif data_type == "task":
+    runs = range(2, 14)
 
 for subject in subjects:
     for session in sessions:
@@ -65,7 +65,7 @@ for subject in subjects:
                 print("Denoising...")
                 # denoise by regress out motion and physiological signal
                 denoised_img = denoise(subject, session, run, nuisance_path=nsd_timeseries_nuisance,
-                                        fmri_img=normalized_img, save=True,
+                                        fmri_img=normalized_img, save=True, add_mean_back=False,
                                         save_path=os.path.join(output_path, "nsddata_timeseries_denoised"))
             elif data_type == "betas":
                 pass
