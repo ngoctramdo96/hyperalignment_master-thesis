@@ -223,7 +223,7 @@ def extract_data(train_set, test_set, nifti_folder, subjects, output_folder):
 base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset" #if use LaptopLinux
 
 exp_des = scipy.io.loadmat(os.path.join(base_path, 'nsddata', 'experiments', 'nsd', 'nsd_expdesign.mat'))
-session_range = range(21, 30)
+session_range = range(21, 25)
 subjects = range(1,4)
 
 # Extract stimulus exp_des and common images
@@ -234,6 +234,7 @@ stimulus_indices_dict, common_images = extract_session_stimuli(
 train_set, test_set = create_train_test_dict(
     stimulus_indices_dict, common_images, subjects)
 
+#%%
 # Take data
 nifti_folder = os.path.join(base_path, "nsddata_preproc", "nsddata_betas")
 output_folder = os.path.join(nifti_folder, "train_test")

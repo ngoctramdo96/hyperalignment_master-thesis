@@ -18,10 +18,6 @@ from nsdcode.utils import makeimagestack
 def mni_normalize_NSD(subject, session, run, data_path, save=False, output_path=None):
 
     """
-    NOTE BY NSD AUTHORS:
-    When using nsd_mapdata to map to MNI space, note that the output variable is returned to the workspace in RPI ordering. 
-    But notice that if you ask nsd_mapdata to write out a NIFTI file, that file has data stored in LPI ordering.
-    
     NOTE BY ME:
     Since normalized_data is in LPI as original image, I turned it into Nifti image with the same affine and header as the original image
     This will not disturb the workflow since the downsampling process later will downsample everything to a proper MNI template provided by nilearn
