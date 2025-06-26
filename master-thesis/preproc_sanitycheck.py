@@ -6,6 +6,7 @@
 #CAVEAT: Save with other name so that it doesn overwrite the version wo mean 
 
 import nibabel as nib
+from nilearn import plotting, image, datasets
 import matplotlib.pyplot as plt
 import os
 import numpy as np
@@ -21,61 +22,102 @@ output_path = os.path.join(base_path, "nsddata_preproc")
 
 #%%
 ### BETA MAPS ###
-import numpy as np
-import nibabel as nib
-from nilearn import plotting, image, datasets
 
-# Load beta and template
-beta_img = nib.load(f'{output_path}/quality_control/nsddata_betas/subj{subject:02d}_betas_session{session:02d}_run{run:02d}.nii.gz')
-template = datasets.load_mni152_template()
+# ONE TRIAL PLOT 
+
+beta_img_bef = nib.load(f'{output_path}/quality_control/nsddata_betas/subj{subject:02d}_betas_session{session:02d}_run{run:02d}_1mm.nii.gz')
+beta_img_aft = nib.load(f'{output_path}/subj{subject:02d}_betas_session{session:02d}_run{run:02d}_5mm.nii.gz')
+
+template1mm = datasets.load_mni152_template(resolution=1)
+template5mm = datasets.load_mni152_template(resolution=5)
 
 # Fix affine: copy MNI affine onto beta image (dangerous for analysis, fine for plotting)
-fixed_beta_img = nib.Nifti1Image(beta_img.get_fdata(), affine=template.affine)
+# fixed_beta_img_bef = nib.Nifti1Image(beta_img_bef.get_fdata(), affine=template1mm.affine)
+# fixed_beta_img_aft = nib.Nifti1Image(beta_img_aft.get_fdata(), affine=template5mm.affine)
 
-# Get one trial
-trial_img = image.index_img(fixed_beta_img, 0)
+# trial_img_bef = image.index_img(fixed_beta_img_bef, 0)
+# trial_img_aft = image.index_img(fixed_beta_img_aft, 0)
 
-# Plot with background
-plotting.plot_stat_map(trial_img, bg_img=template, threshold=2.0,
+trial_img_bef = image.index_img(beta_img_bef, 0)
+trial_img_aft = image.index_img(beta_img_aft, 0)
+
+plotting.plot_stat_map(trial_img_bef, bg_img=template1mm, threshold=2.0,
                        display_mode='ortho', cut_coords=(0, 0, 0),
-                       colorbar=True, black_bg=False,
-                       title="Trial 0 (affine fixed for display)")
+                       colorbar=True, black_bg=False)
 plotting.show()
-#%%
-# mean 
-mean_beta = image.mean_img(beta_img)
 
-# Plot mean (no background avoids affine issues)
-plotting.plot_stat_map(mean_beta, bg_img=None, threshold=None,
+plotting.plot_stat_map(trial_img_aft, bg_img=template5mm, threshold=2.0,
+                       display_mode='ortho', cut_coords=(0, 0, 0),
+                       colorbar=True, black_bg=False)
+plotting.show()
+
+# MEAN
+mean_beta_bef = image.mean_img(beta_img_bef)
+mean_beta_aft = image.mean_img(beta_img_aft)
+
+
+data_bef = mean_beta_bef.get_fdata()
+vmin_bef, vmax_bef = np.percentile(data_bef, [1, 99]) 
+
+plotting.plot_stat_map(mean_beta_bef, bg_img=template1mm, threshold=None,
                        display_mode='ortho', colorbar=True,
-                       title="Mean Beta (across trials)", black_bg=False)
+                       title="Mean Beta",
+                       black_bg=False, cut_coords=(0, 0, 0), alpha=0.7)#, vmax=vmax, vmin=vmin)
 plt.show()
 
-#%%
-#var 
-beta_data = beta_img.get_fdata()
-beta_var = np.var(beta_data, axis=3)
+data_aft = mean_beta_aft.get_fdata()
+vmin_aft, vmax_aft = np.percentile(data_aft, [1, 99]) 
+
+plotting.plot_stat_map(mean_beta_aft, bg_img=template5mm, threshold=None,
+                       display_mode='ortho', colorbar=True,
+                       title="Mean Beta",
+                       black_bg=False, cut_coords=(0, 0, 0), cmap="cold_hot", alpha=0.7) #, vmax=vmax, vmin=vmin)
+plt.show()
+
+# VARIANCE
+beta_data_bef = beta_img_bef.get_fdata()
+beta_var_bef = np.var(beta_data_bef, axis=3)
 
 from nibabel import Nifti1Image
-var_img = Nifti1Image(beta_var, beta_img.affine)
+var_img = Nifti1Image(beta_var_bef, beta_img_bef.affine)
+vmin, vmax = np.percentile(beta_var_bef, [1, 99]) 
 
-# Plot it
 plotting.plot_stat_map(var_img, bg_img=None, display_mode='ortho',
                        colorbar=True, title='Voxel-wise Beta Variance',
-                       black_bg=False)
+                       black_bg=False, alpha=0.7)#, vmin=vmin, vmax=vmax)
 plt.show()
 
-#%%
-# outlier detection
-masked_data = beta_data[beta_data != 0]
+beta_data_aft = beta_img_aft.get_fdata()
+beta_var_aft = np.var(beta_data_aft, axis=3)
 
-# Trial-wise mean activation
-trial_means = beta_data.mean(axis=(0, 1, 2))  # shape: (n_trials,)
+from nibabel import Nifti1Image
+var_img = Nifti1Image(beta_var_aft, beta_img_aft.affine)
+vmin, vmax = np.percentile(beta_var_aft, [1, 99]) 
 
-# Quick plot
+plotting.plot_stat_map(var_img, bg_img=None, display_mode='ortho',
+                       colorbar=True, title='Voxel-wise Beta Variance',
+                       black_bg=False, alpha=0.7)#, vmin=vmin, vmax=vmax)
+plt.show()
+
+# OUTLIER DETECTION
+
+trial_means_bef = beta_data_bef.mean(axis=(0, 1, 2))  # shape: (n_trials,)
+
 plt.figure(figsize=(10, 4))
-plt.plot(trial_means, marker='o')
-plt.axhline(np.mean(trial_means), color='gray', linestyle='--')
+plt.plot(trial_means_bef, marker='o')
+plt.axhline(np.mean(trial_means_bef), color='gray', linestyle='--')
+plt.title("Mean Beta per Trial")
+plt.xlabel("Trial")
+plt.ylabel("Mean Beta")
+plt.grid(True)
+plt.show()
+
+
+trial_means_aft = beta_data_aft.mean(axis=(0, 1, 2))  # shape: (n_trials,)
+
+plt.figure(figsize=(10, 4))
+plt.plot(trial_means_aft, marker='o')
+plt.axhline(np.mean(trial_means_aft), color='gray', linestyle='--')
 plt.title("Mean Beta per Trial")
 plt.xlabel("Trial")
 plt.ylabel("Mean Beta")
@@ -83,7 +125,7 @@ plt.grid(True)
 plt.show()
 
 #%%
-# CHECK STD 
+# CHECK STD OF PREPROCESSED IMAGE 
 cleaned_img = nib.load(f'{output_path}/subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}.nii.gz')
 data = cleaned_img.get_fdata()
 

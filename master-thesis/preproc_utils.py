@@ -5,6 +5,7 @@ import neurokit2 as nk
 import pandas as pd
 import os
 import nibabel as nib
+from nibabel.orientations import io_orientation, axcodes2ornt, ornt_transform, apply_orientation
 from nilearn import image, masking
 import gc
 np.float = float 
@@ -23,7 +24,7 @@ from nsdcode.utils import makeimagestack
 #################################
 
 
-def mni_normalize_NSD(subject, session, run, base_path, save=False):
+def mni_normalize_NSD(subject, session, run, base_path):
 
     """
     NOTE BY ME:
@@ -45,21 +46,27 @@ def mni_normalize_NSD(subject, session, run, base_path, save=False):
         targetspace,
         sourcedata,
         interptype=interpmethod,
-        badval=0)
+        badval=0,
+        outputfile=f'{base_path}/nsddata_preproc/quality_control/nsddata_timeseries_MNI/subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}.nii.gz')
 
-    source_img = nib.load(sourcedata)
-    affine = source_img.affine
-    header = source_img.header
-    normalized_nifti = nib.Nifti1Image(normalized_data, affine, header)
+    return normalized_data
 
-    if save:
-        save_path=os.path.join(base_path, "nsddata_preproc", "quality_control", "nsddata_timeseries_MNI")
-        file_name=os.path.join(save_path, f"subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}.nii.gz")
-        if not os.path.exists(save_path):
-            os.makedirs(save_path)
-        nib.save(normalized_nifti, file_name)
+#############################
+####### REORIENTATION #######
+#############################
+
+def reorient_to_ras(img):
+    orig_ornt = io_orientation(img.affine)               # current orientation
+    target_ornt = axcodes2ornt(('R', 'A', 'S'))          # desired orientation RAS
+    transform = ornt_transform(orig_ornt, target_ornt)   # transform from current to RAS
     
-    return  normalized_nifti
+    data = img.get_fdata()
+    reoriented_data = apply_orientation(data, transform) # reorder + flip data array
+    
+    new_affine = nib.orientations.inv_ornt_aff(transform, img.shape)
+    new_affine = new_affine @ img.affine                   # adjust affine accordingly
+    
+    return nib.Nifti1Image(reoriented_data, new_affine)
 
 #######################
 ####### DENOISE #######
@@ -208,30 +215,28 @@ def glm(subject, session, run, base_path, fmri_img, confounds,
     glm = glm.fit(fmri_img, events=events_df, confounds=confounds)
 
     # Compute betas
+    def clip_img_percentile(img, lower=1, upper=99):
+        data = img.get_fdata()
+        vmin, vmax = np.percentile(data, [lower, upper])
+        clipped_data = np.clip(data, vmin, vmax)
+        return image.new_img_like(img, clipped_data)
+
+    # Compute and clip beta maps
     beta_maps = [
-        glm.compute_contrast(trial, output_type="effect_size")
+        clip_img_percentile(glm.compute_contrast(trial, output_type="effect_size"))
         for trial in events_df['trial_type']
     ]
     beta_img = image.concat_imgs(beta_maps)
-
+    
     # Save betas
     if save_beta:
         save_path = os.path.join(base_path, "nsddata_preproc", "quality_control", "nsddata_betas")
-        file_name = os.path.join(save_path, f"subj{subject:02d}_betas_session{session:02d}_run{run:02d}.nii.gz")
+        file_name = os.path.join(save_path, f"subj{subject:02d}_betas_session{session:02d}_run{run:02d}_1mm.nii.gz")
         if not os.path.exists(save_path):
             os.makedirs(save_path)
         beta_img.to_filename(file_name)
 
-    if plot_design_matrix:
-        # frame_times = np.arange(len(design)) * tr
-        # design_matrix = make_first_level_design_matrix(
-        #     frame_times,
-        #     events=events_df,
-        #     hrf_model="glover",
-        #     drift_model="cosine",
-        #     add_regs=confounds
-        # )
-        
+    if plot_design_matrix:        
         plot_design_matrix(glm.design_matrices_)
     
     return beta_img, events_df
@@ -244,27 +249,28 @@ def glm(subject, session, run, base_path, fmri_img, confounds,
 def downsampling(subject, session, run, base_path,
                  fmri_img, data_type, 
                  mni_template, mni_brain_mask, 
-                 save=True, resolution=5, interpmethod="nearest"):
+                 save=True, interpmethod="nearest",qc_check=False):
 
-    # load data and define output
+    save_path = os.path.join(base_path, "nsddata_preproc")
+    if qc_check:
+        save_path = os.path.join(base_path, "nsddata_preproc", "quality_control")
+
+    os.makedirs(save_path, exist_ok=True)
+
+
     if data_type == "resting-state":
-        save_path = os.path.join(base_path, "nsddata_preproc")
         output_filename = os.path.join(save_path, f"subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}_prep.nii.gz")
-        os.makedirs(save_path, exist_ok=True)
 
-    # #FIX ME if needed
-    # elif data_type == "betas":
-    #     beta_img = nib.load(os.path.join(
-    #         data_path, "nsddata_betas", "ppdata", f"subj{subj:02d}", "MNI", "betas_fithrf",f"betas_session{session:02d}.nii.gz"
-    #     ))
-
-    #     output_dir = os.path.join(base_path, "nsddata_preproc", "nsddata_betas")
-    #     os.makedirs(output_dir, exist_ok=True)
-    #     output_filename = os.path.join(output_dir,
-    #                                 f"subj{subj:02d}_betas_session{session:02d}_MNI{resolution}mm_masked.nii.gz")
+    elif data_type == "task":
+        output_filename = os.path.join(save_path, f"subj{subject:02d}_betas_session{session:02d}_run{run:02d}_5mm.nii.gz")
 
     # downsample
-    func = image.resample_to_img(fmri_img, mni_template, interpolation=interpmethod)
+    target_affine = mni_template.affine
+    target_shape = mni_template.shape[:3]
+    func = image.resample_img(fmri_img, 
+                             target_affine=target_affine, 
+                             target_shape=target_shape, 
+                             interpolation=interpmethod)
     del fmri_img
 
     # mask data
@@ -278,5 +284,7 @@ def downsampling(subject, session, run, base_path,
         nib.save(masked_img, output_filename)
         print(f"Saved {output_filename} with shape: {masked_img.shape}")
 
-    del masked_data, masked_img
+    del masked_data
     gc.collect()
+
+    return masked_img
