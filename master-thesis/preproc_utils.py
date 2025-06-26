@@ -184,7 +184,7 @@ def glm(subject, session, run, base_path, fmri_img, confounds,
 
     # Load design vector (volumes with stimulus IDs, 0 = no stimulus)
     design = np.loadtxt(os.path.join(design_path, f"subj{subject:02d}", "func1mm", "design",  
-                                     f'design_session{session:02d}_run{run:02d}.tsv', delimiter='\t'))
+                                     f'design_session{session:02d}_run{run:02d}.tsv'), delimiter='\t')
     tr = 1.0
     stimulus_vols = np.where(design != 0)[0]
     onsets = stimulus_vols * tr
@@ -217,7 +217,7 @@ def glm(subject, session, run, base_path, fmri_img, confounds,
     # Save betas
     if save_beta:
         save_path = os.path.join(base_path, "nsddata_preproc", "quality_control", "nsddata_betas")
-        file_name = os.path.join(save_path, f"subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}.nii.gz")
+        file_name = os.path.join(save_path, f"subj{subject:02d}_betas_session{session:02d}_run{run:02d}.nii.gz")
         if not os.path.exists(save_path):
             os.makedirs(save_path)
         beta_img.to_filename(file_name)
