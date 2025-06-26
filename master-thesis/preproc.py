@@ -23,12 +23,11 @@ from preproc_utils import *
 
 # base_path = "D:/nsd_tram/natural-scenes-dataset" #if use WindowPC
 base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset" #if use LaptopLinux
-nsd_timeseries_path = os.path.join(base_path, "nsddata_timeseries","ppdata")
-output_path = os.path.join(base_path, "nsddata_preproc")
+# output_path = os.path.join(base_path, "nsddata_preproc")
 
 # general:
-subjects = range(1,4)
-sessions = range(21,24)       # include session 21 to 30 where all participants have resting-state data
+subjects = range(2,3)
+sessions = range(24, 25)       # include session 21 to 30 where all participants have resting-state data
 data_type = "resting-state" # "task" for task data or "resting-state" for resting state data
 
 # for downsampling
@@ -41,10 +40,13 @@ mni_brain_mask = datasets.load_mni152_brain_mask(resolution=resolution)
 ##### PRERPOCESS #####
 ######################
 
+beta_test = []
+event_test = []
+
 if data_type == "resting-state":
     runs = [1]       # 1 and 14 are resting state, the others are task
 elif data_type == "task":
-    runs = range(2, 14)
+    runs = range(2, 3)
 
 for subject in subjects:
     for session in sessions:
@@ -61,33 +63,49 @@ for subject in subjects:
             # # Step 1: MNI1mm normalization
             print("Normalizing...")
             normalized_img = mni_normalize_NSD(subject, session, run, 
-                                               data_path=base_path, save=False, 
-                                               output_path=os.path.join(output_path, "nsddata_timeseries_MNI"))
+                                               base_path=base_path, save=True)
 
             # Step 2: Denoise + GLM 
             if data_type == "resting-state":
                 print("Denoising...")
                 # denoise by regress out motion and physiological signal
-                denoised_img = denoise(subject, session, run, base_path=nsd_timeseries_path,
-                                        fmri_img=normalized_img, save=False, add_mean_back=False,
-                                        save_path=os.path.join(output_path, "nsddata_timeseries_denoised"))
+                denoised_img = denoise(subject, session, run, trim=False,
+                                       output_type="cleaned_data",
+                                       base_path=base_path,
+                                       fmri_img=normalized_img, 
+                                       save=False, add_mean_back=False)
+            
             elif data_type == "task":
                 # create confound
                 confounds = denoise(subject, session, run, trim=True, #trim last row since task data has 1 redundant volume
-                                    base_path=nsd_timeseries_path,
-                                    fmri_img=normalized_img, save=False, add_mean_back=False,
-                                    save_path=os.path.join(output_path, "nsddata_confounds"))
-                
+                                    output_type="confounds",
+                                    base_path=base_path,
+                                    fmri_img=normalized_img, 
+                                    save=True, add_mean_back=False)
+                              
                 # GLM
-                betas = 0
+                beta, event = glm(subject, session, run, 
+                            base_path=base_path, 
+                            fmri_img=normalized_img, 
+                            confounds=confounds, 
+                            plot_design_matrix=False, 
+                            save_beta = True)
+                
+                beta_test.append(beta)
+                
         
             # Step 3: Downsampling
             print("Downsampling...")
             if data_type == "resting-state":
-                downsampling(subject, session, run, denoised_img, data_type,
-                              output_path, mni_template, mni_brain_mask,
-                              save=True, resolution=resolution, 
-                              interpmethod=interpmethod)
+                downsampling(subject, session, run,
+                             base_path=base_path,
+                             fmri_img=denoised_img, 
+                             data_type=data_type,
+                             mni_template=mni_template, 
+                             mni_brain_mask=mni_brain_mask,
+                             save=True, resolution=resolution,
+                             interpmethod=interpmethod)
+                
                 del denoised_img
 
             elif data_type == "task":
@@ -103,7 +121,7 @@ for subject in subjects:
         # beta_session = np.stack(beta_runs, axis=3) # Combine along the last axis (trials with images)
 
 
-
+#%%
 
 
 
