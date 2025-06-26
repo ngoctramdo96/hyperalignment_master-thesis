@@ -51,10 +51,6 @@ for subject in subjects:
         
         # store all betas of one session for task data 
         session_betas_list = []
-        
-        # prepare to concat betas of multiple runs to one session beta map
-        if data_type == "task":
-            beta_runs = []
 
         for run in runs:
             print('Subject: ', subject)
@@ -63,53 +59,54 @@ for subject in subjects:
 
             # # Step 1: MNI1mm normalization
             print("Normalizing...")
-            mni_normalize_NSD(subject, session, run, base_path=base_path)
+            # mni_normalize_NSD(subject, session, run, base_path=base_path)
             normalized_img = nib.load(os.path.join(base_path, "nsddata_preproc", "quality_control", "nsddata_timeseries_MNI", F"subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}.nii.gz"))
 
             # Step 2: Denoise + GLM 
-            if data_type == "resting-state":
-                print("Denoising...")
-                # denoise by regress out motion and physiological signal
-                denoised_img = denoise(subject, session, run, trim=False,
-                                       output_type="cleaned_data",
-                                       base_path=base_path,
-                                       fmri_img=normalized_img, 
-                                       save=False, add_mean_back=False)
+            # if data_type == "resting-state":
+            #     print("Denoising...")
+            #     # denoise by regress out motion and physiological signal
+            #     denoised_img = denoise(subject, session, run, trim=False,
+            #                            output_type="cleaned_data",
+            #                            base_path=base_path,
+            #                            fmri_img=normalized_img, 
+            #                            save=True, add_mean_back=True)
             
-            elif data_type == "task":
-                # create confound
-                confounds = denoise(subject, session, run, trim=True, #trim last row since task data has 1 redundant volume
-                                    output_type="confounds",
-                                    base_path=base_path,
-                                    fmri_img=normalized_img, 
-                                    save=False)
+            # elif data_type == "task":
+            #     # create confound
+            #     confounds = denoise(subject, session, run, trim=True, #trim last row since task data has 1 redundant volume
+            #                         output_type="confounds",
+            #                         base_path=base_path,
+            #                         fmri_img=normalized_img, 
+            #                         save=False)
                               
-                # GLM
-                beta = glm(subject, session, run, 
-                            base_path=base_path, 
-                            fmri_img=normalized_img, 
-                            confounds=confounds, 
-                            plot_design_matrix=False, 
-                            save_beta = True)                
-        
+            #     # GLM
+            #     beta = glm(subject, session, run, 
+            #                 base_path=base_path, 
+            #                 fmri_img=normalized_img, 
+            #                 confounds=confounds, 
+            #                 plot_design_matrix=False, 
+            #                 save_beta = True)                
+
+            denoised_img = nib.load(os.path.join(base_path, "nsddata_preproc", "quality_control", "nsddata_timeseries_denoised", f"subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}.nii.gz"))
             # Step 3: Downsampling
             print("Downsampling...")
             ds_img = downsampling(subject, session, run,
-                             base_path=os.path.base_path,
+                             base_path=base_path,
                              fmri_img=denoised_img if data_type=="resting-state" else beta,
                              data_type=data_type,
                              mni_template=mni_template, 
                              mni_brain_mask=mni_brain_mask,
                              save=True if data_type=="resting-state" else False, #since task data from multiple run will be concatenated in session
                              interpmethod=interpmethod,
-                             qc_check=False) #save somewhere else if run qc check - version with mean added back after denoise image
+                             qc_check=True) #save somewhere else if run qc check - version with mean added back after denoise image
             
-            session_betas_list.append(ds_img)
+            # session_betas_list.append(ds_img)
 
         # Step 4 (only for task): Concatenate data in session for further steps
-        session_betas = np.concatenate(session_betas_list, axis=-1)
-        session_img = nib.Nifti1Image(session_betas, affine=session_betas_list[0].affine)
-        nib.save(session_img, os.path.join(base_path, "nsddata_preproc", f"subj{subject:02d}_betas_session{session:02d}.nii.gz"))
+        # session_betas = np.concatenate(session_betas_list, axis=-1)
+        # session_img = nib.Nifti1Image(session_betas, affine=session_betas_list[0].affine)
+        # nib.save(session_img, os.path.join(base_path, "nsddata_preproc", f"subj{subject:02d}_betas_session{session:02d}.nii.gz"))
         
 
 #%%

@@ -26,7 +26,7 @@ base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset" #if use Lapto
 # output_path = os.path.join(base_path, "nsddata_preproc")
 
 # general:
-subjects = range(1,2)
+subjects = range(1, 2)
 sessions = range(21, 22)       # include session 21 to 30 where all participants have resting-state data
 data_type = "task" # "task" for task data or "resting-state" for resting state data
 
@@ -36,20 +36,25 @@ interpmethod = "nearest"
 mni_template = datasets.load_mni152_template(resolution=resolution)
 mni_brain_mask = datasets.load_mni152_brain_mask(resolution=resolution)
 
+
 #%%
 ##### PRERPOCESS #####
 ######################
 
-beta_test = []
-event_test = []
-
 if data_type == "resting-state":
-    runs = [1]       # 1 and 14 are resting state, the others are task
+    runs = [14]       # 1 and 14 are resting state, the others are task
 elif data_type == "task":
-    runs = range(2, 3)
+    runs = range(3, 5)
 
 for subject in subjects:
     for session in sessions:
+        
+        # store all betas of one session for task data 
+        session_betas_list = []
+        
+        # prepare to concat betas of multiple runs to one session beta map
+        if data_type == "task":
+            beta_runs = []
 
         for run in runs:
             print('Subject: ', subject)
@@ -58,9 +63,8 @@ for subject in subjects:
 
             # # Step 1: MNI1mm normalization
             print("Normalizing...")
-            # mni_normalize_NSD(subject, session, run, base_path=base_path)
-            normalized_img = nib.load(os.path.join(base_path, "nsddata_preproc", "quality_control", "nsddata_timeseries_MNI", f"subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}.nii.gz"))
-
+            mni_normalize_NSD(subject, session, run, base_path=base_path)
+            normalized_img = nib.load(os.path.join(base_path, "nsddata_preproc", "quality_control", "nsddata_timeseries_MNI", F"subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}.nii.gz"))
 
             # Step 2: Denoise + GLM 
             if data_type == "resting-state":
@@ -78,38 +82,46 @@ for subject in subjects:
                                     output_type="confounds",
                                     base_path=base_path,
                                     fmri_img=normalized_img, 
-                                    save=True, add_mean_back=False)
+                                    save=False)
                               
                 # GLM
-                print("Running GLM...")
-                beta, event = glm(subject, session, run, 
+                beta = glm(subject, session, run, 
                             base_path=base_path, 
                             fmri_img=normalized_img, 
                             confounds=confounds, 
                             plot_design_matrix=False, 
-                            save_beta = True)
-
-            # path = os.path.join(base_path, "nsddata_preproc", "quality_control", "nsddata_betas", f"subj{subject:02d}_betas_session{session:02d}_run{run:02d}_1mm.nii.gz") 
-            # beta = nib.load(path)
-
-            # # Step 3: Downsampling
+                            save_beta = True)                
+        
+            # Step 3: Downsampling
             print("Downsampling...")
             ds_img = downsampling(subject, session, run,
-                             base_path=base_path,
-                             fmri_img=beta, 
+                             base_path=os.path.base_path,
+                             fmri_img=denoised_img if data_type=="resting-state" else beta,
                              data_type=data_type,
                              mni_template=mni_template, 
                              mni_brain_mask=mni_brain_mask,
-                             save=True,
-                             interpmethod=interpmethod)
+                             save=True if data_type=="resting-state" else False, #since task data from multiple run will be concatenated in session
+                             interpmethod=interpmethod,
+                             qc_check=False) #save somewhere else if run qc check - version with mean added back after denoise image
+            
+            session_betas_list.append(ds_img)
 
-        # concat task data runs and export as nifti
-        # beta_session = np.stack(beta_runs, axis=3) # Combine along the last axis (trials with images)
-
+        # Step 4 (only for task): Concatenate data in session for further steps
+        session_betas = np.concatenate(session_betas_list, axis=-1)
+        session_img = nib.Nifti1Image(session_betas, affine=session_betas_list[0].affine)
+        nib.save(session_img, os.path.join(base_path, "nsddata_preproc", f"subj{subject:02d}_betas_session{session:02d}.nii.gz"))
+        
 
 #%%
-############################################################################################
-############################################################################################
-############################################################################################
-############################################################################################
-############################################################################################
+###### STEP 5 (only for task): EXTRACT NEURAL RESPONSE TO COMMON IMAGES ######
+##############################################################################
+
+exp_des = scipy.io.loadmat(os.path.join(base_path, 'nsddata', 'experiments', 'nsd', 'nsd_expdesign.mat'))
+
+# Extract stimulus exp_des and common images
+stimulus_indices_dict, common_images = extract_session_stimuli(
+    exp_des, sessions, subjects, min_occurrences=2)
+
+# Create training and test exp_des dictionary
+train_set, test_set = create_train_test_dict(
+    stimulus_indices_dict, common_images, subjects)
