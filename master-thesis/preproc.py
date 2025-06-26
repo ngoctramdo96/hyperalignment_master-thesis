@@ -36,6 +36,7 @@ interpmethod = "nearest"
 mni_template = datasets.load_mni152_template(resolution=resolution)
 mni_brain_mask = datasets.load_mni152_brain_mask(resolution=resolution)
 
+
 #%%
 ##### PRERPOCESS #####
 ######################
@@ -47,6 +48,9 @@ elif data_type == "task":
 
 for subject in subjects:
     for session in sessions:
+        
+        # store all betas of one session for task data 
+        session_betas_list = []
         
         # prepare to concat betas of multiple runs to one session beta map
         if data_type == "task":
@@ -81,7 +85,7 @@ for subject in subjects:
                                     save=False)
                               
                 # GLM
-                beta, event = glm(subject, session, run, 
+                beta = glm(subject, session, run, 
                             base_path=base_path, 
                             fmri_img=normalized_img, 
                             confounds=confounds, 
@@ -99,17 +103,25 @@ for subject in subjects:
                              save=True if data_type=="resting-state" else False, #since task data from multiple run will be concatenated in session
                              interpmethod=interpmethod,
                              qc_check=False) #save somewhere else if run qc check - version with mean added back after denoise image
+            
+            session_betas_list.append(ds_img)
 
-        # Step 4 (only for task): Extract responses to common images
-
-        # combine session betas
-        # extraction 
-
-
-                # beta_runs.append(downsampled_img)
-                # concat them all and export as nifti 
-
-        # concat task data runs and export as nifti
-        # beta_session = np.stack(beta_runs, axis=3) # Combine along the last axis (trials with images)
+        # Step 4 (only for task): Concatenate data in session for further steps
+        session_betas = np.concatenate(session_betas_list, axis=-1)
+        session_img = nib.Nifti1Image(session_betas, affine=session_betas_list[0].affine)
+        nib.save(session_img, os.path.join(base_path, "nsddata_preproc", f"subj{subject:02d}_betas_session{session:02d}.nii.gz"))
+        
 
 #%%
+###### STEP 5 (only for task): EXTRACT NEURAL RESPONSE TO COMMON IMAGES ######
+##############################################################################
+
+exp_des = scipy.io.loadmat(os.path.join(base_path, 'nsddata', 'experiments', 'nsd', 'nsd_expdesign.mat'))
+
+# Extract stimulus exp_des and common images
+stimulus_indices_dict, common_images = extract_session_stimuli(
+    exp_des, sessions, subjects, min_occurrences=2)
+
+# Create training and test exp_des dictionary
+train_set, test_set = create_train_test_dict(
+    stimulus_indices_dict, common_images, subjects)
