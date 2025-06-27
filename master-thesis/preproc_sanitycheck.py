@@ -13,7 +13,7 @@ import numpy as np
 
 subject = 1
 session = 21
-run = 14
+run = 2
 resolution=5
 
 # base_path = "D:/nsd_tram/natural-scenes-dataset" #if use WindowPC
@@ -24,19 +24,11 @@ output_path = os.path.join(base_path, "nsddata_preproc")
 ### BETA MAPS ###
 
 # ONE TRIAL PLOT 
-
 beta_img_bef = nib.load(f'{output_path}/quality_control/nsddata_betas/subj{subject:02d}_betas_session{session:02d}_run{run:02d}_1mm.nii.gz')
 beta_img_aft = nib.load(f'{output_path}/subj{subject:02d}_betas_session{session:02d}_run{run:02d}_5mm.nii.gz')
 
 template1mm = datasets.load_mni152_template(resolution=1)
 template_lower_res = datasets.load_mni152_template(resolution=resolution)
-
-# Fix affine: copy MNI affine onto beta image (dangerous for analysis, fine for plotting)
-# fixed_beta_img_bef = nib.Nifti1Image(beta_img_bef.get_fdata(), affine=template1mm.affine)
-# fixed_beta_img_aft = nib.Nifti1Image(beta_img_aft.get_fdata(), affine=template_lower_res.affine)
-
-# trial_img_bef = image.index_img(fixed_beta_img_bef, 0)
-# trial_img_aft = image.index_img(fixed_beta_img_aft, 0)
 
 trial_img_bef = image.index_img(beta_img_bef, 0)
 trial_img_aft = image.index_img(beta_img_aft, 0)
@@ -125,6 +117,8 @@ plt.grid(True)
 plt.show()
 
 #%%
+# FOR RESTING STATE DATA 
+
 # CHECK STD OF PREPROCESSED IMAGE 
 cleaned_img = nib.load(f'{output_path}/quality_control/subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}_prep.nii.gz')
 data = cleaned_img.get_fdata()
