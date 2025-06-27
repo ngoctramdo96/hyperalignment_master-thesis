@@ -3,7 +3,7 @@
 ####################
 
 #NOTE: For report for master thesis, run pipeline again for the test subject, with every between results exported + add mean back
-#CAVEAT: Save with other name so that it doesn overwrite the version wo mean 
+#CAVEAT: Set qc=true to prevent overwrite file with add mean back
 
 import nibabel as nib
 from nilearn import plotting, image, datasets
@@ -13,7 +13,7 @@ import numpy as np
 
 subject = 1
 session = 21
-run = 2
+run = 14
 resolution=5
 
 # base_path = "D:/nsd_tram/natural-scenes-dataset" #if use WindowPC
@@ -29,11 +29,11 @@ beta_img_bef = nib.load(f'{output_path}/quality_control/nsddata_betas/subj{subje
 beta_img_aft = nib.load(f'{output_path}/subj{subject:02d}_betas_session{session:02d}_run{run:02d}_5mm.nii.gz')
 
 template1mm = datasets.load_mni152_template(resolution=1)
-template5mm = datasets.load_mni152_template(resolution=5)
+template_lower_res = datasets.load_mni152_template(resolution=resolution)
 
 # Fix affine: copy MNI affine onto beta image (dangerous for analysis, fine for plotting)
 # fixed_beta_img_bef = nib.Nifti1Image(beta_img_bef.get_fdata(), affine=template1mm.affine)
-# fixed_beta_img_aft = nib.Nifti1Image(beta_img_aft.get_fdata(), affine=template5mm.affine)
+# fixed_beta_img_aft = nib.Nifti1Image(beta_img_aft.get_fdata(), affine=template_lower_res.affine)
 
 # trial_img_bef = image.index_img(fixed_beta_img_bef, 0)
 # trial_img_aft = image.index_img(fixed_beta_img_aft, 0)
@@ -46,7 +46,7 @@ plotting.plot_stat_map(trial_img_bef, bg_img=template1mm, threshold=2.0,
                        colorbar=True, black_bg=False)
 plotting.show()
 
-plotting.plot_stat_map(trial_img_aft, bg_img=template5mm, threshold=2.0,
+plotting.plot_stat_map(trial_img_aft, bg_img=template_lower_res, threshold=2.0,
                        display_mode='ortho', cut_coords=(0, 0, 0),
                        colorbar=True, black_bg=False)
 plotting.show()
@@ -68,7 +68,7 @@ plt.show()
 data_aft = mean_beta_aft.get_fdata()
 vmin_aft, vmax_aft = np.percentile(data_aft, [1, 99]) 
 
-plotting.plot_stat_map(mean_beta_aft, bg_img=template5mm, threshold=None,
+plotting.plot_stat_map(mean_beta_aft, bg_img=template_lower_res, threshold=None,
                        display_mode='ortho', colorbar=True,
                        title="Mean Beta",
                        black_bg=False, cut_coords=(0, 0, 0), cmap="cold_hot", alpha=0.7) #, vmax=vmax, vmin=vmin)
@@ -126,7 +126,7 @@ plt.show()
 
 #%%
 # CHECK STD OF PREPROCESSED IMAGE 
-cleaned_img = nib.load(f'{output_path}/subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}.nii.gz')
+cleaned_img = nib.load(f'{output_path}/quality_control/subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}_prep.nii.gz')
 data = cleaned_img.get_fdata()
 
 from nilearn import plotting
@@ -214,14 +214,14 @@ plt.show()
 ### MORE QC METRICS ###
 from nilearn import datasets
 
-MNI1mm_img_path = os.path.join(output_path, "nsddata_timeseries_MNI", f'subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}.nii.gz')                                               
-denoised_img_path = os.path.join(output_path, "nsddata_timeseries_denoised", f'subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}.nii.gz')
-ds_img_path = os.path.join(output_path, f'subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}.nii.gz')
+MNI1mm_img_path = os.path.join(output_path, "quality_control", "nsddata_timeseries_MNI", f'subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}.nii.gz')                                               
+denoised_img_path = os.path.join(output_path, "quality_control", "nsddata_timeseries_denoised", f'subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}.nii.gz')
+ds_img_path = os.path.join(output_path, "quality_control", f'subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}_prep.nii.gz')
 
 brain_mask_MNI1mm_path = os.path.join(base_path, "nsddata", "templates", "MNI152_T1_1mm_brain_mask.nii.gz")
-brain_mask_MNI5mm = datasets.load_mni152_brain_mask(resolution=resolution)
-brain_mask_MNI5mm_path = os.path.join(base_path, "nsddata", "templates", "MNI152_T1_5mm_brain_mask.nii.gz")
-nib.save(brain_mask_MNI5mm, brain_mask_MNI5mm_path)
+brain_mask_lower_res = datasets.load_mni152_brain_mask(resolution=resolution)
+brain_mask_lower_res_path = os.path.join(base_path, "nsddata", "templates", f"MNI152_T1_{resolution}mm_brain_mask.nii.gz")
+nib.save(brain_mask_lower_res, brain_mask_lower_res_path)
 
 #%%
 ### DVARS ###
@@ -279,7 +279,7 @@ def compute_dvars(fmri_file, mask_file):
 
 dvars_values_mni = compute_dvars(MNI1mm_img_path, brain_mask_MNI1mm_path)
 dvars_values_denoised = compute_dvars(denoised_img_path, brain_mask_MNI1mm_path)
-dvars_values_ds = compute_dvars(ds_img_path, brain_mask_MNI5mm_path)
+dvars_values_ds = compute_dvars(ds_img_path, brain_mask_lower_res_path)
 
 
 from scipy.stats import zscore
@@ -397,3 +397,32 @@ plt.legend()
 print(np.mean(tsnr_mni))
 print(np.mean(tsnr_denoised))
 print(np.mean(tsnr_ds))
+
+# all positive tSNR after cleaning is expected because of masking out non-brain voxels
+#%%
+tsnr_mni_img = nib.Nifti1Image(tsnr_mni, affine=nib.load(brain_mask_MNI1mm_path).affine)
+tsnr_denoised_img = nib.Nifti1Image(tsnr_denoised, affine=nib.load(brain_mask_MNI1mm_path).affine)
+tsnr_ds_img = nib.Nifti1Image(tsnr_ds, affine=nib.load(brain_mask_lower_res_path).affine)
+
+#%%
+plotting.plot_stat_map(tsnr_mni_img,
+                      title='tSNR Map MNI',
+                      colorbar=True,
+                      cmap='viridis')
+
+plotting.show()
+
+
+plotting.plot_stat_map(tsnr_denoised_img,
+                      title='tSNR Map Denoised',
+                      colorbar=True,
+                      cmap='viridis')
+
+plotting.show()
+
+plotting.plot_stat_map(tsnr_ds_img,
+                      title='tSNR Map DS',
+                      colorbar=True,
+                      cmap='viridis')
+
+plotting.show()

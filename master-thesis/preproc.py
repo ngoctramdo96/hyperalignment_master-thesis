@@ -28,7 +28,7 @@ base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset" #if use Lapto
 # general:
 subjects = range(1, 2)
 sessions = range(21, 22)       # include session 21 to 30 where all participants have resting-state data
-data_type = "resting-state" # "task" for task data or "resting-state" for resting state data
+data_type = "task" # "task" for task data or "resting-state" for resting state data
 
 # for downsampling
 resolution = 5 # desired reoslution for downsampling 
@@ -44,7 +44,7 @@ mni_brain_mask = datasets.load_mni152_brain_mask(resolution=resolution)
 if data_type == "resting-state":
     runs = [14]       # 1 and 14 are resting state, the others are task
 elif data_type == "task":
-    runs = range(2, 3)
+    runs = range(3, 5)
 
 for subject in subjects:
     for session in sessions:
@@ -63,32 +63,33 @@ for subject in subjects:
             normalized_img = nib.load(os.path.join(base_path, "nsddata_preproc", "quality_control", "nsddata_timeseries_MNI", F"subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}.nii.gz"))
 
             # Step 2: Denoise + GLM 
-            # if data_type == "resting-state":
-            #     print("Denoising...")
-            #     # denoise by regress out motion and physiological signal
-            #     denoised_img = denoise(subject, session, run, trim=False,
-            #                            output_type="cleaned_data",
-            #                            base_path=base_path,
-            #                            fmri_img=normalized_img, 
-            #                            save=True, add_mean_back=True)
+            if data_type == "resting-state":
+                print("Denoising...")
+                # denoise by regress out motion and physiological signal
+                denoised_img = denoise(subject, session, run, trim=False,
+                                       output_type="cleaned_data",
+                                       base_path=base_path,
+                                       fmri_img=normalized_img, 
+                                       save=False, add_mean_back=False)
             
-            # elif data_type == "task":
-            #     # create confound
-            #     confounds = denoise(subject, session, run, trim=True, #trim last row since task data has 1 redundant volume
-            #                         output_type="confounds",
-            #                         base_path=base_path,
-            #                         fmri_img=normalized_img, 
-            #                         save=False)
+            elif data_type == "task":
+                # create confound
+                confounds = denoise(subject, session, run, trim=True, #trim last row since task data has 1 redundant volume
+                                    output_type="confounds",
+                                    base_path=base_path,
+                                    fmri_img=normalized_img, 
+                                    save=False)
                               
-            #     # GLM
-            #     beta = glm(subject, session, run, 
-            #                 base_path=base_path, 
-            #                 fmri_img=normalized_img, 
-            #                 confounds=confounds, 
-            #                 plot_design_matrix=False, 
-            #                 save_beta = True)                
-
-            denoised_img = nib.load(os.path.join(base_path, "nsddata_preproc", "quality_control", "nsddata_timeseries_denoised", f"subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}.nii.gz"))
+                # GLM
+                print("GLM running...")
+                beta = glm(subject, session, run, 
+                            base_path=base_path, 
+                            fmri_img=normalized_img, 
+                            confounds=confounds, 
+                            plot_design_matrix=False, 
+                            save_beta = True)
+                print(beta.shape)            
+            
             # Step 3: Downsampling
             print("Downsampling...")
             ds_img = downsampling(subject, session, run,
@@ -97,18 +98,20 @@ for subject in subjects:
                              data_type=data_type,
                              mni_template=mni_template, 
                              mni_brain_mask=mni_brain_mask,
-                             save=True if data_type=="resting-state" else False, #since task data from multiple run will be concatenated in session
+                            #  save=True if data_type=="resting-state" else False, #task data from multiple runs within session will be concatenated later
+                             save=True,
                              interpmethod=interpmethod,
                              qc_check=True) #save somewhere else if run qc check - version with mean added back after denoise image
             
-            # session_betas_list.append(ds_img)
+            if data_type == "task":
+                session_betas_list.append(ds_img)
 
         # Step 4 (only for task): Concatenate data in session for further steps
-        # session_betas = np.concatenate(session_betas_list, axis=-1)
-        # session_img = nib.Nifti1Image(session_betas, affine=session_betas_list[0].affine)
-        # nib.save(session_img, os.path.join(base_path, "nsddata_preproc", f"subj{subject:02d}_betas_session{session:02d}.nii.gz"))
-        
-
+        if data_type == "task":
+            session_img = nib.concat_images(session_betas_list, check_affines=True)
+            print(session_img.shape)
+            nib.save(session_img, os.path.join(base_path, "nsddata_preproc", f"subj{subject:02d}_betas_session{session:02d}_run{runs[0]}-{runs[-1]}.nii.gz"))
+            
 #%%
 ###### STEP 5 (only for task): EXTRACT NEURAL RESPONSE TO COMMON IMAGES ######
 ##############################################################################
