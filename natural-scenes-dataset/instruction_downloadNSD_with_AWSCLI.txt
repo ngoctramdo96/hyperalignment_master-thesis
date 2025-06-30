@@ -59,4 +59,9 @@ aws s3 cp s3://natural-scenes-dataset/nsddata/ppdata/subj03/  "D:\nsd_tram\natur
 --include "transforms/*"
 
 
-
+aws s3 cp s3://natural-scenes-dataset/nsddata_timeseries/ppdata/subj03/func1mm/motion/  "D:\nsd_tram\natural-scenes-dataset\nsddata_timeseries\ppdata\subj03\func1mm\motion" --recursive --no-sign-request ^
+--exclude "*" ^
+--include "motion_session2[1-9]_run0[1-9].tsv" ^
+--include "motion_session2[1-9]_run1[0-4].tsv" ^
+--include "motion_session30_run1[0-4].tsv" ^
+--include "motion_session30_run0[1-9].tsv"
