@@ -26,9 +26,9 @@ base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset" #if use Lapto
 # output_path = os.path.join(base_path, "nsddata_preproc")
 
 # general:
-subjects = range(1, 2)
-sessions = range(21, 22)       # include session 21 to 30 where all participants have resting-state data
-data_type = "task" # "task" for task data or "resting-state" for resting state data
+subjects = range(1, 4)
+sessions = range(22, 24)       # include session 21 to 30 where all participants have resting-state data
+data_type = "resting-state" # "task" for task data or "resting-state" for resting state data
 
 # for downsampling
 resolution = 5 # desired reoslution for downsampling 
@@ -42,9 +42,9 @@ mni_brain_mask = datasets.load_mni152_brain_mask(resolution=resolution)
 ######################
 
 if data_type == "resting-state":
-    runs = [14]       # 1 and 14 are resting state, the others are task
+    runs = [1, 14]       # 1 and 14 are resting state, the others are task
 elif data_type == "task":
-    runs = range(3, 5)
+    runs = range(2, 14)
 
 for subject in subjects:
     for session in sessions:
@@ -57,9 +57,9 @@ for subject in subjects:
             print('Session: ', session)
             print("Run: ", run)
 
-            # # Step 1: MNI1mm normalization
+            # Step 1: MNI1mm normalization
             print("Normalizing...")
-            # mni_normalize_NSD(subject, session, run, base_path=base_path)
+            mni_normalize_NSD(subject, session, run, base_path=base_path)
             normalized_img = nib.load(os.path.join(base_path, "nsddata_preproc", "quality_control", "nsddata_timeseries_MNI", F"subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}.nii.gz"))
 
             # Step 2: Denoise + GLM 
@@ -82,14 +82,14 @@ for subject in subjects:
                               
                 # GLM
                 print("GLM running...")
-                # beta = glm(subject, session, run, 
-                #             base_path=base_path, 
-                #             fmri_img=normalized_img, 
-                #             confounds=confounds, 
-                #             plot_design_matrix=False, 
-                #             save_beta = True)
-                beta = nib.load(os.path.join(base_path, "nsddata_preproc", "quality_control", "nsddata_betas", F"subj{subject:02d}_betas_session{session:02d}_run{run:02d}_1mm.nii.gz"))
-                print(beta.shape)            
+                beta = glm(subject, session, run, 
+                            base_path=base_path, 
+                            fmri_img=normalized_img, 
+                            confounds=confounds, 
+                            plot_design_matrix=False, 
+                            save_beta = False)
+                # beta = nib.load(os.path.join(base_path, "nsddata_preproc", "quality_control", "nsddata_betas", F"subj{subject:02d}_betas_session{session:02d}_run{run:02d}_1mm.nii.gz"))
+                print("Run", run, ": ", beta.shape)            
             
             # Step 3: Downsampling
             print("Downsampling...")
@@ -101,8 +101,8 @@ for subject in subjects:
                              mni_brain_mask=mni_brain_mask,
                              save=True if data_type=="resting-state" else False, #task data from multiple runs within session will be concatenated later
                              interpmethod=interpmethod,
-                             qc_check=True) #save somewhere else if run qc check - version with mean added back after denoise image
-                                            #for resting only
+                             qc_check=False) #save somewhere else if run qc check - version with mean added back after denoise image
+                                             #for resting only
             
             if data_type == "task":
                 session_betas_list.append(ds_img)
