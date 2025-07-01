@@ -294,6 +294,8 @@ def calculate_transmat(data, reference, method='Procrustes'):
     ValueError
         If `data` or `reference` is not a 2D array, contains NaNs, or has incompatible shapes.
     """
+    from sklearn.utils.extmath import randomized_svd
+
     if not isinstance(data, np.ndarray) or data.ndim != 2:
         raise ValueError("data must be a 2D NumPy array")
     if not isinstance(reference, np.ndarray) or reference.ndim != 2:
@@ -303,7 +305,10 @@ def calculate_transmat(data, reference, method='Procrustes'):
     if data.shape != reference.shape:
         raise ValueError("data and reference must have the same shape")
 
-    U, _, Vt = np.linalg.svd(data.T @ reference, full_matrices=False)
+    # U, _, Vt = np.linalg.svd(data.T @ reference, full_matrices=False)
+
+    U, _, Vt = randomized_svd(data.T @reference , n_components=30, n_iter=5, random_state=42)
+    
     return U @ Vt
 
 def calculate_isc(data_list, isc_type="row"):

@@ -426,31 +426,6 @@ class SL_HyperAlign(HyperAlign):
     def __init__(self, data_list, reference, stride, radius, alignment_method="Procrustes", hyp_mode="spatial", brain_mask=None, atlas=None, image_shape=None):
         """
         Initialize the SL_HyperAlign class.
-
-        Parameters
-        ----------
-        data_list : list or object
-            A list of 4D NumPy arrays or an object with a `data_list` attribute containing
-            such arrays. Each array represents fMRI data with shape (x, y, z, t).
-        reference : str or int
-            The reference for alignment: 'common' for iterative common model or an integer
-            index for a specific subject's data.
-        stride : int
-            Step size for selecting searchlight centers (must be positive).
-        radius : int
-            Radius of the searchlight cube in voxel units (must be non-negative).
-        alignment_method : str, optional
-            The hyperalignment method to use (e.g., 'Procrustes'). Default is 'Procrustes'.
-        brain_mask : ndarray, optional
-            A 3D or 1D NumPy array where non-zero values indicate brain voxels. Default is None.
-        hyp_mode : str, optional
-        Alignment input format:
-        - 'spatial': Reshape to (timepoints, voxels) for spatial alignment.
-        - 'temporal': Reshape to (voxels, timepoints) for temporal alignment.
-        - 'parcellation': Reshape to (timepoints, voxels) then calculate connectivity matrix between targets and voxels 
-        - "voxel_correlation': Reshape to (timepoints, voxels) then calculate connectivity matrix between voxels
-        Default is 'spatial'.
-
         Raises
         ------
         ValueError
