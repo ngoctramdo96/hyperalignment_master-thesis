@@ -425,33 +425,20 @@ def extract_data(train_set, test_set, nifti_folder, subjects, output_folder):
     Extracts data from NIfTI files based on the provided training and test sets.
     Checks if all subjects have the same image IDs in their training and test sets.
     Combines the extracted data along the trial dimension for each subject.
-
-    Parameters:
-        train_test_dict (dict): A dictionary containing the training and test
-            sets for each subject, structured as:
-            {subject: {'training': {image_id: [(session, trial), ...]},
-                       'test': {image_id: [(session, trial), ... ]}}}
-        nifti_folder (str): Path to the folder containing the NIfTI files.
-        subjects (list): List of subject IDs.
-
-    Returns:
-        dict: A dictionary where keys are subject IDs, and values are dictionaries
-              containing 'training_data' and 'test_data'.  Each of these
-              'training_data' and 'test_data' is a 4D numpy array (x, y, z, num_trials).
     """
     train_data = {}
     test_data = {}
 
     # for test common key only
-    train_ids = train_set[subjects[0]].keys()
-    test_ids = test_set[subjects[0]].keys()
+    train_ids = list(train_set[subjects[0]].keys())
+    test_ids = list(test_set[subjects[0]].keys())
 
     for subj in subjects:
         train_data[subj] = {}
         test_data[subj] = {}
         
-        subj_train_ids = train_set[subj].keys()
-        subj_test_ids = test_set[subj].keys()
+        subj_train_ids = list(train_set[subj].keys())
+        subj_test_ids = list(test_set[subj].keys())
         
         if subj_train_ids != train_ids:
             raise ValueError(f"Subject {subj} has different training image order than subject {subjects[0]}")
@@ -466,12 +453,20 @@ def extract_data(train_set, test_set, nifti_folder, subjects, output_folder):
 
         for _, sessions_trials in train_set[subj].items():
             for session, trial in sessions_trials:
-                nifti_file = os.path.join(nifti_folder,
-                                          f"subj{subj:02d}_betas_session{session:02d}.nii.gz")
-                img = nib.load(nifti_file)
+                nifti_files = [
+                    os.path.join(
+                        nifti_folder,
+                        f"subj{subj:02d}_betas_session{session:02d}_run{run:02d}_5mm.nii.gz"
+                    )
+                    for run in range(2, 14)
+                ]
+                img = nib.concat_images(nifti_files)
+                print(f"Session {session} has image shape:", img.shape)
+
                 if example_affine is None:
                     example_affine = img.affine
-                img_data = img.slicer[:, :, :, trial].get_fdata()
+
+                img_data = np.asanyarray(img.dataobj[:, :, :, trial])
                 trial_data_list_train.append(img_data)
 
         train_data[subj] = np.stack(trial_data_list_train, axis=3) # Combine along the last axis (time/trials)
@@ -481,10 +476,18 @@ def extract_data(train_set, test_set, nifti_folder, subjects, output_folder):
         for _, sessions_trials in test_set[subj].items():
             
             for session, trial in sessions_trials:
-                nifti_file = os.path.join(nifti_folder,
-                                          f"subj{subj:02d}_betas_session{session:02d}_MNI5mm_masked.nii.gz")
-                img = nib.load(nifti_file)
-                trial_data_list_test.append(img.slicer[:, :, :, trial].get_fdata())
+                nifti_files = [
+                    os.path.join(
+                        nifti_folder,
+                        f"subj{subj:02d}_betas_session{session:02d}_run{run:02d}_5mm.nii.gz"
+                    )
+                    for run in range(2, 14)
+                ]
+                img = nib.concat_images(nifti_files)
+                print(f"Session {session} has image shape:", img.shape)
+
+                img_data = np.asanyarray(img.dataobj[:, :, :, trial])
+                trial_data_list_test.append(img_data)
         
         test_data[subj] = np.stack(trial_data_list_test, axis=3)  # Combine along the last axis (time/trials)
 

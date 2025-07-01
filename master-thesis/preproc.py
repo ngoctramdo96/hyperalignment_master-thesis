@@ -26,9 +26,9 @@ base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset" #if use Lapto
 # output_path = os.path.join(base_path, "nsddata_preproc")
 
 # general:
-subjects = range(1, 4)
-sessions = range(22, 23)       # include session 21 to 30 where all participants have resting-state data
-data_type = "resting-state" # "task" for task data or "resting-state" for resting state data
+subjects = range(1, 2)
+sessions = range(21, 22)       # include session 21 to 30 where all participants have resting-state data
+data_type = "task" # "task" for task data or "resting-state" for resting state data
 
 # for downsampling
 resolution = 5 # desired reoslution for downsampling 
@@ -42,16 +42,12 @@ mni_brain_mask = datasets.load_mni152_brain_mask(resolution=resolution)
 ######################
 
 if data_type == "resting-state":
-    runs = [1]       # 1 and 14 are resting state, the others are task
+    runs = [1, 14]       # 1 and 14 are resting state, the others are task
 elif data_type == "task":
-    runs = range(2, 14)
+    runs = range(5, 14)
 
 for subject in subjects:
     for session in sessions:
-        
-        # store all betas of one session for task data 
-        session_betas_list = []
-
         for run in runs:
             print('Subject: ', subject)
             print('Session: ', session)
@@ -89,7 +85,7 @@ for subject in subjects:
                             plot_design_matrix=False, 
                             save_beta = False)
                 # beta = nib.load(os.path.join(base_path, "nsddata_preproc", "quality_control", "nsddata_betas", F"subj{subject:02d}_betas_session{session:02d}_run{run:02d}_1mm.nii.gz"))
-                print("Run", run, ": ", beta.shape)            
+                # print("Run", run, ": ", beta.shape)            
             
             # Step 3: Downsampling
             print("Downsampling...")
@@ -99,20 +95,11 @@ for subject in subjects:
                              data_type=data_type,
                              mni_template=mni_template, 
                              mni_brain_mask=mni_brain_mask,
-                             save=True if data_type=="resting-state" else False, #task data from multiple runs within session will be concatenated later
+                             save=True,
                              interpmethod=interpmethod,
-                             qc_check=False) #save somewhere else if run qc check - version with mean added back after denoise image
-                                             #for resting only
+                             qc_check=False) #save somewhere else if run qc check - e.g. version with mean added back after denoise image
             
-            if data_type == "task":
-                session_betas_list.append(ds_img)
-
-    # Step 4 (only for task): Concatenate data in session for further steps
-    if data_type == "task":
-        session_img = nib.concat_images(session_betas_list, check_affines=True, axis=3)
-        print(session_img.shape)
-        nib.save(session_img, os.path.join(base_path, "nsddata_preproc", f"subj{subject:02d}_betas_session{session:02d}_run{runs[0]}-{runs[-1]}.nii.gz"))
-        
+   
 #%%
 ###### STEP 5 (only for task): EXTRACT NEURAL RESPONSE TO COMMON IMAGES ######
 ##############################################################################

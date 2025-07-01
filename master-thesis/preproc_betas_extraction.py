@@ -189,6 +189,7 @@ def extract_data(train_set, test_set, nifti_folder, subjects, output_folder):
 
         for _, sessions_trials in train_set[subj].items():
             for session, trial in sessions_trials:
+                #fix me - allow loading all runs and concatenate runs
                 nifti_file = os.path.join(nifti_folder,
                                           f"subj{subj:02d}_betas_session{session:02d}.nii.gz")
                 img = nib.load(nifti_file)
