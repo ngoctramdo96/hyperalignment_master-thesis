@@ -5,17 +5,17 @@ import neurokit2 as nk
 import pandas as pd
 import os
 import nibabel as nib
-from nibabel.orientations import io_orientation, axcodes2ornt, ornt_transform, apply_orientation
 from nilearn import image, masking
 import gc
 np.float = float 
-from nilearn.glm.first_level import make_first_level_design_matrix, FirstLevelModel
+from nilearn.glm.first_level import FirstLevelModel
 from nilearn.plotting import plot_design_matrix
-
 from nsdcode.nsd_mapdata import NSDmapdata
 from nsdcode.nsd_datalocation import nsd_datalocation
 from nsdcode.nsd_output import nsd_write_fs
 from nsdcode.utils import makeimagestack
+import scipy.io
+from collections import Counter
 
 #%%
 
@@ -27,9 +27,7 @@ from nsdcode.utils import makeimagestack
 def mni_normalize_NSD(subject, session, run, base_path):
 
     """
-    NOTE BY ME:
-    Since normalized_data is in LPI as original image, I turned it into Nifti image with the same affine and header as the original image
-    This will not disturb the workflow since the downsampling process later will downsample everything to a proper MNI template provided by nilearn
+    Tools provided by NSD authors
     """
 
     sourcedata = f'{base_path}/nsddata_timeseries/ppdata/subj{subject:02d}/func1mm/timeseries/timeseries_session{session:02d}_run{run:02d}.nii.gz' 
@@ -104,7 +102,7 @@ def denoise(subject, session, run, base_path, fmri_img, output_type="cleaned_dat
 
     # Step 3: Downsample phases to fMRI TR:
     # raw_fmri_times = np.arange(188) * 1.6  # for raw fMRI volumes
-    fmri_times_func1mm = np.arange(301) * 0.999878  # for fMRI volume upsampled func1mm
+    fmri_times_func1mm = np.arange(301) * 0.999878  # for fMRI volume upsampled to func1mm (spatial + temporal upsample)
 
     puls_phase_at_tr = np.interp(fmri_times_func1mm, puls_times, puls_phase)
     resp_phase_at_tr = np.interp(fmri_times_func1mm,resp_times, resp_phase)
@@ -130,7 +128,7 @@ def denoise(subject, session, run, base_path, fmri_img, output_type="cleaned_dat
 
     if output_type == "cleaned_data":
         cleaned_img = image.clean_img(fmri_img, confounds=confounds, low_pass=0.25, high_pass=0.01, t_r=1, 
-                    #preferably upperbound of 0.5 but Nyquist for original TR=1.6 would be 0.3125 Hz, so choose 0.25 for stability
+                    # preferably upperbound of 0.5 but Nyquist for original TR=1.6 would be 0.3125 Hz, so choose 0.25 for stability
                     # note from nsd author
                     # The final result of pre-processing was volumetric fMRI time-series data in subject-native space. Two versions were
                     # generated: the standard-resolution version was prepared at a spatial resolution of 1.8 mm and a temporal resolution of
@@ -169,11 +167,10 @@ def denoise(subject, session, run, base_path, fmri_img, output_type="cleaned_dat
 ###################
     
 def glm(subject, session, run, base_path, fmri_img, confounds, 
-        plot_design_matrix=False, save_beta=False):
+        plot_designmat=False, save_beta=False):
     
-    design_path = os.path.join(base_path, "nsddata_timeseries","ppdata")
-
     # Load design vector (volumes with stimulus IDs, 0 = no stimulus)
+    design_path = os.path.join(base_path, "nsddata_timeseries","ppdata")
     design = np.loadtxt(os.path.join(design_path, f"subj{subject:02d}", "func1mm", "design",  
                                      f'design_session{session:02d}_run{run:02d}.tsv'), delimiter='\t')
     tr = 1.0
@@ -220,7 +217,7 @@ def glm(subject, session, run, base_path, fmri_img, confounds,
             os.makedirs(save_path)
         beta_img.to_filename(file_name)
 
-    if plot_design_matrix:        
+    if plot_designmat:        
         plot_design_matrix(glm.design_matrices_)
     
     return beta_img
@@ -235,6 +232,7 @@ def downsampling(subject, session, run, base_path,
                  mni_template, mni_brain_mask, 
                  save=True, interpmethod="nearest",qc_check=False):
 
+    # define output path and file name 
     save_path = os.path.join(base_path, "nsddata_preproc")
     if qc_check:
         save_path = os.path.join(base_path, "nsddata_preproc", "quality_control")
@@ -290,14 +288,6 @@ Without this alignment, applying transformations across participants who viewed 
 """
 
 #%%
-### PACKAGES AND FUNCTIONS ####
-
-import scipy.io
-import numpy as np
-from collections import Counter
-import os
-import nibabel as nib
-
 def extract_session_stimuli(mat_data_or_path, session_list, subjects, min_occurrences=2):
     """
     Extracts stimulus sequences for the given sessions across selected subjects,

@@ -26,7 +26,7 @@ base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset" #if use Lapto
 # output_path = os.path.join(base_path, "nsddata_preproc")
 
 # general:
-subjects = range(1, 2)
+subjects = range(2, 3)
 sessions = range(21, 22)       # include session 21 to 30 where all participants have resting-state data
 data_type = "task" # "task" for task data or "resting-state" for resting state data
 
@@ -44,7 +44,7 @@ mni_brain_mask = datasets.load_mni152_brain_mask(resolution=resolution)
 if data_type == "resting-state":
     runs = [1, 14]       # 1 and 14 are resting state, the others are task
 elif data_type == "task":
-    runs = range(5, 14)
+    runs = range(2, 14)
 
 for subject in subjects:
     for session in sessions:
