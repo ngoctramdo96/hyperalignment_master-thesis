@@ -26,19 +26,19 @@ os.makedirs(os.path.join(test_dir, "resting_derived"), exist_ok=True)
 # LOAD DATA #
 #############
 sess = 21
-run_resting_train = 1
-run_task = 2
-subj0 = 1
-subj1 = 2
+run_train = 1
+run_test = 14
+subject_list = range(3)
 
 # load resting data in numpy format
-resting_train_0 = nib.load(
-        os.path.join(input_path, f"subj{subj0:02d}_timeseries_session{sess:02d}_run{run_resting_train:02d}_prep.nii.gz")
-    ).get_fdata()
-
-resting_train_1= nib.load(
-        os.path.join(input_path, f"subj{subj1:02d}_timeseries_session{sess:02d}_run{run_resting_train:02d}_prep.nii.gz")
-    ).get_fdata()
+train_data = [nib.load(
+        os.path.join(input_path, 
+                     f"subj{subject:02d}_timeseries_session{sess:02d}_run{run_train:02d}_prep.nii.gz")
+                     ).get_fdata() for subject in subject_list]
+test_data = [nib.load(
+        os.path.join(input_path, 
+                     f"subj{subject:02d}_timeseries_session{sess:02d}_run{run_test:02d}_prep.nii.gz")
+                     ).get_fdata() for subject in subject_list]
 
 
 brain_mask = datasets.load_mni152_brain_mask(resolution=5).get_fdata()
@@ -47,14 +47,14 @@ atlas = np.load(os.path.join(template_dir,"harvard_oxford_atlas_5mm.npy"))
 #%% 
 ### ALIGNMENT FOR RESTING DATA ###
 reference = 0
-aligner = SL_HyperAlign([resting_train_0, resting_train_1],
+aligner = SL_HyperAlign(train_data,
                         reference=reference, 
                         hyp_mode="parcellation",
                         stride=200,
                         radius=10,
                         brain_mask=brain_mask, 
                         atlas=atlas)
-aligner.preprocess_inputs_CHA(normalize_method="zscore")
+aligner.preprocess_inputs_CHA(normalize_method="fisher_z")
 results = aligner.sl_align(cal_perf_metric=True, output_dir=test_dir)
 
 #%%
@@ -62,12 +62,8 @@ results = aligner.sl_align(cal_perf_metric=True, output_dir=test_dir)
 data_bef_train = aligner.preprocessed_data_list
 data_aft_train = results['aligned_data_list']
 
-# ISC before and after alignment
-isc_before = [np.corrcoef(data_bef_train[0][i, :], data_bef_train[1][i, :])[0,1]
-              for i in range(data_bef_train[0].shape[0])]
-
-isc_after= [np.corrcoef(data_aft_train[0][i, :], data_aft_train[1][i, :])[0,1]
-              for i in range(data_aft_train[0].shape[0])]
+isc_before = calculate_isc(data_bef_train, isc_type="row", ref_subject = "common", fisher_z=True)
+isc_after = calculate_isc(data_aft_train, isc_type="row", ref_subject = "common", fisher_z=True)
 
 plt.figure(figsize=(10, 6))
 plt.scatter(isc_before, isc_after, label='Before vs After', color='purple', marker='o', s=1)
@@ -102,16 +98,7 @@ for v in voxel_to_draw:
     
 #%%
 ###### CROSS-VALIDATION
-run_resting_test = 14
-resting_test_0 = nib.load(
-        os.path.join(input_path, f"subj{subj0:02d}_timeseries_session{sess:02d}_run{run_resting_test:02d}_prep.nii.gz")
-    ).get_fdata()
-
-resting_test_1= nib.load(
-        os.path.join(input_path, f"subj{subj1:02d}_timeseries_session{sess:02d}_run{run_resting_test:02d}_prep.nii.gz")
-    ).get_fdata()
-
-preprocessed_test_data = HyperAlign([resting_test_0, resting_test_1], 
+preprocessed_test_data = HyperAlign(test_data, 
                                     reference=reference, 
                                     hyp_mode="parcellation", 
                                     brain_mask=brain_mask,
@@ -122,16 +109,12 @@ aligned_data_list_test = [preprocessed_test_data[subj] @ transmat[subj] for subj
 
 ############
 # ISC before and after alignment
-
 data_bef_test = preprocessed_test_data
 data_aft_test = aligned_data_list_test
 
-num_rows = preprocessed_test_data[0].shape[0]
-isc_before = [np.corrcoef(data_bef_test[0][i, :], data_bef_test[1][i, :])[0,1]
-              for i in range(num_rows)]
+isc_before = calculate_isc(data_bef_test, isc_type="row", ref_subject = "common", fisher_z=True)
+isc_after = calculate_isc(data_aft_test, isc_type="row", ref_subject = "common", fisher_z=True)
 
-isc_after= [np.corrcoef(data_aft_test[0][i, :], data_aft_test[1][i, :])[0,1]
-              for i in range(num_rows)]
 
 plt.figure(figsize=(10, 6))
 plt.scatter(isc_before, isc_after, label='Before vs After', color='purple', marker='o', s=1)
@@ -148,5 +131,6 @@ print("Mean ISC after", np.mean(isc_after))
 
 #%%
 # Check correlation between train and test
-isc_train_test_1 = calculate_isc([data_bef_train[1], data_bef_test[1]], isc_type="row")
-isc_train_test_0 = calculate_isc([data_bef_train[0], data_bef_test[0]], isc_type="row")
+for subject in subject_list:
+    isc_train_test = calculate_isc([train_data[subject], test_data[subject]], isc_type="row")
+    print(f"ISC between train and test data of subject {subject}: ", isc_train_test)
