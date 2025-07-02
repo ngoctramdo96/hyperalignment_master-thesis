@@ -1,62 +1,14 @@
 import numpy as np
 
-def reshape_data(data_list, output_shape="tpxvoxel"):
-    """
-    Reshape 4D fMRI data into a 2D matrix for each dataset in the input.
-
-    Parameters
-    ----------
-    data_list : list or object
-        A list of 4D NumPy arrays or an object with a `data_list` attribute containing
-        such arrays. Each array has shape (x, y, z, t), where t is the number of time points.
-    output_shape : str, optional
-        The desired output shape of the reshaped data:
-        - 'tpxvoxel': Shape (t, x*y*z), rows are time points, columns are voxels.
-        - 'voxelxtp': Shape (x*y*z, t), rows are voxels, columns are time points.
-        Default is 'tpxvoxel'.
-
-    Returns
-    -------
-    list
-        A list of 2D NumPy arrays, each reshaped according to `output_shape`.
-
-    Raises
-    ------
-    TypeError
-        If `data_list` is neither a list nor an object with a `data_list` attribute.
-    ValueError
-        If `output_shape` is invalid, any data item is not a 4D NumPy array, or contains NaNs.
-    """
-    if hasattr(data_list, 'data_list'):
-        data_iter = data_list.data_list
-    else:
-        data_iter = data_list
-
-    if not isinstance(data_iter, (list, tuple)):
-        raise TypeError("data_list must be a list or have a data_list attribute")
-    if not data_iter:
-        raise ValueError("data_list cannot be empty")
-
-    valid_shapes = {"tpxvoxel", "voxelxtp"}
-    if output_shape not in valid_shapes:
-        raise ValueError(f"output_shape must be one of {valid_shapes}")
-
+def reshape_data(data_list):
     data_reshaped_list = []
-    for data in data_iter:
-        if not isinstance(data, np.ndarray) or data.ndim != 4:
-            raise ValueError("Each data item must be a 4D NumPy array")
-        if np.any(np.isnan(data)):
-            raise ValueError("Input data contains NaN values")
-        
-        # Reshape to (voxels, timepoints) or (timepoints, voxels)
+    for data in data_list:
+        # Reshape to (voxels, timepoints)
         reshaped = data.reshape(-1, data.shape[3])  # Shape (x*y*z, t)
-        if output_shape == "tpxvoxel":
-            reshaped = reshaped.T  # Shape (t, x*y*z)
         data_reshaped_list.append(reshaped.copy())  # Copy to ensure no view issues
-
     return data_reshaped_list
 
-def brain_masking(data_list, brain_mask, input_shape="tpxvoxel"):
+def brain_masking(data_list, brain_mask):
     """
     Apply a brain mask to 2D fMRI data to exclude non-brain voxels.
 
@@ -68,38 +20,8 @@ def brain_masking(data_list, brain_mask, input_shape="tpxvoxel"):
     brain_mask : ndarray
         A 3D or 1D NumPy array where non-zero values indicate brain voxels.
         If 3D, it is flattened to 1D.
-    input_shape : str, optional
-        The shape of the input data:
-        - 'tpxvoxel': Shape (t, x*y*z), columns are voxels.
-        - 'voxelxtp': Shape (x*y*z, t), rows are voxels.
-        Default is 'tpxvoxel'.
 
-    Returns
-    -------
-    list
-        A list of 2D NumPy arrays with non-brain voxels excluded.
-
-    Raises
-    ------
-    TypeError
-        If `data_list` is neither a list nor an object with a `data_list` attribute.
-    ValueError
-        If `input_shape` is invalid, `brain_mask` is not 3D or 1D, dimensions are incompatible,
-        or brain mask has no non-zero values.
     """
-    if hasattr(data_list, 'data_list'):
-        data_iter = data_list.data_list
-    else:
-        data_iter = data_list
-
-    if not isinstance(data_iter, (list, tuple)):
-        raise TypeError("data_list must be a list or have a data_list attribute")
-    if not data_iter:
-        raise ValueError("data_list cannot be empty")
-
-    valid_shapes = {"tpxvoxel", "voxelxtp"}
-    if input_shape not in valid_shapes:
-        raise ValueError(f"input_shape must be one of {valid_shapes}")
 
     # Convert brain_mask to 1D boolean array
     brain_mask = np.asarray(brain_mask)
@@ -109,25 +31,19 @@ def brain_masking(data_list, brain_mask, input_shape="tpxvoxel"):
         raise ValueError("brain_mask must be a 3D or 1D array")
 
     masked_data_list = []
-    for data in data_iter:
+    for data in data_list:
         if not isinstance(data, np.ndarray) or data.ndim != 2:
             raise ValueError("Each data item must be a 2D NumPy array")
         
-        # Apply mask based on input shape
-        if input_shape == "tpxvoxel":
-            if data.shape[1] != brain_mask.size:
-                raise ValueError("brain_mask size does not match data voxel dimension")
-            masked_data = data[:, brain_mask]
-        else:  # voxelxtp
-            if data.shape[0] != brain_mask.size:
-                raise ValueError("brain_mask size does not match data voxel dimension")
-            masked_data = data[brain_mask, :]
+        if data.shape[0] != brain_mask.size:
+            raise ValueError("brain_mask size does not match data voxel dimension")
+        masked_data = data[brain_mask, :]
         
         masked_data_list.append(masked_data)
 
     return masked_data_list
 
-def normalize(data_list, method='zscore', axis=0):
+def normalize(data_list, method='zscore', axis=1):
     """
     Normalize each 2D data matrix in the input using the specified method.
 
@@ -140,34 +56,10 @@ def normalize(data_list, method='zscore', axis=0):
         Normalization method:
         - 'zscore': Divide by standard deviation after centering (default).
         - 'euclidean': Divide by Euclidean norm after centering.
-        Default is 'zscore'.
-    axis : int, optional
-        Axis for normalization (0 or 1). For 'tpxvoxel', axis=0 normalizes across
-        time points; for 'voxelxtp', axis=1 normalizes across time points. Default is 0.
-
-    Returns
-    -------
-    list
-        A list of normalized 2D NumPy arrays.
-
-    Raises
-    ------
-    TypeError
-        If `data_list` is neither a list nor an object with a `data_list` attribute.
-    ValueError
-        If `method` is invalid, `axis` is not 0 or 1, or data is not 2D.
+        - 'fisher_z': only for correlation coefficients. 
     """
-    if hasattr(data_list, 'data_list'):
-        data_iter = data_list.data_list
-    else:
-        data_iter = data_list
 
-    if not isinstance(data_iter, (list, tuple)):
-        raise TypeError("data_list must be a list or have a data_list attribute")
-    if not data_iter:
-        raise ValueError("data_list cannot be empty")
-
-    valid_methods = {"euclidean", "zscore"}
+    valid_methods = {"euclidean", "zscore", "fisher_z"}
     if method not in valid_methods:
         raise ValueError(f"method must be one of {valid_methods}")
 
@@ -175,24 +67,28 @@ def normalize(data_list, method='zscore', axis=0):
         raise ValueError("axis must be 0 or 1")
 
     normalized_data_list = []
-    for data in data_iter:
-        if not isinstance(data, np.ndarray) or data.ndim != 2:
-            raise ValueError("Each data item must be a 2D NumPy array")
 
+    for data in data_list:
         # Center the data
         data_centered = data - np.mean(data, axis=axis, keepdims=True)
 
         # Compute normalization factor
         if method == 'euclidean':
             data_norm = np.linalg.norm(data_centered, axis=axis, keepdims=True)
-        else:  # zscore
-            data_norm = np.std(data_centered, axis=axis, keepdims=True)
+            # Avoid division by zero
+            data_norm = np.where(data_norm == 0, 1e-10, data_norm)
+            normalized_data = data_centered / data_norm
 
-        # Avoid division by zero with a small epsilon
-        data_norm = np.where(data_norm == 0, 1e-10, data_norm)
+        elif method == "zscore":
+            data_norm = np.std(data_centered, axis=axis, keepdims=True)
+            data_norm = np.where(data_norm == 0, 1e-10, data_norm)
+            normalized_data = data_centered / data_norm
+
+        elif method == "fisher_z":
+            print("Please note that fisher_z is meant for correlation coefficients only")
+            normalized_data = np.arctanh(data)
 
         # Normalize
-        normalized_data = data_centered / data_norm
         normalized_data_list.append(normalized_data)
 
     return normalized_data_list
@@ -209,20 +105,6 @@ def calculate_connectivity_matrix(data_list, target_list=None):
     targets : ndarray, optional
         Target matrix of shape (timepoints, num_targets). If None, computes
         voxel-to-voxel correlations. Default is None.
-
-    Returns
-    -------
-    list
-        A list of correlation matrices:
-        - If targets is None: Each matrix has shape (voxels, voxels).
-        - If targets is provided: Each matrix has shape (num_targets, voxels).
-
-    Raises
-    ------
-    TypeError
-        If `data_list` is neither a list nor an object with a `data_list` attribute.
-    ValueError
-        If data is not 2D, contains NaNs, targets is not 1D or 2D, or timepoints mismatch.
     """
     # VALIDATE INPUTS
     if hasattr(data_list, 'data_list'):
