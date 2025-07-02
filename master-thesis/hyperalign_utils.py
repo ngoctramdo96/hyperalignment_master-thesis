@@ -1,5 +1,27 @@
 import numpy as np
 
+import numpy as np
+
+def calculate_matrix_correlation(data1, data2, mode):
+    if mode == "column":
+        # Correlate each column (voxel) across timepoints
+        correlations = []
+        for k in range(data1.shape[1]):
+            corr = np.corrcoef(data1[:, k], data2[:, k])[0, 1]
+            correlations.append(corr)
+
+    elif mode == "row":
+        # Correlate each row (timepoint) across voxels
+        correlations = []
+        for k in range(data1.shape[0]):
+            corr = np.corrcoef(data1[k, :], data2[k, :])[0, 1]
+            correlations.append(corr)
+
+    # Replace NaNs with zero
+    correlations = np.nan_to_num(correlations, nan=0.0)
+
+    return np.array(correlations)
+
 def reshape_data(data_list):
     data_reshaped_list = []
     for data in data_list:
@@ -107,16 +129,6 @@ def calculate_connectivity_matrix(data_list, target_list=None):
         voxel-to-voxel correlations. Default is None.
     """
     # VALIDATE INPUTS
-    if hasattr(data_list, 'data_list'):
-        data_iter = data_list.data_list
-    else:
-        data_iter = data_list
-
-    if not isinstance(data_iter, (list, tuple)):
-        raise TypeError("data_list must be a list or have a data_list attribute")
-    if not data_iter:
-        raise ValueError("data_list cannot be empty")
-
     if target_list is not None:
         for target in target_list:
             target = np.asarray(target)
@@ -128,27 +140,15 @@ def calculate_connectivity_matrix(data_list, target_list=None):
         num_timepoints_targets, num_targets = target_list[0].shape
 
     conn_mats = []
-    for subj in range(len(data_iter)):
-        if not isinstance(data_iter[subj], np.ndarray) or data_iter[subj].ndim != 2:
-            raise ValueError("Each data item must be a 2D NumPy array")
-        if np.any(np.isnan(data_iter[subj])):
-            raise ValueError("Input data contains NaN values")
-
-        num_timepoints_data, num_voxels = data_iter[subj].shape
-
+    for subj in range(len(data_list)):
         if target_list is None:
             # Voxel-to-Voxel Correlation
-            conn_mat = np.corrcoef(data_iter[subj], rowvar=False)
+            conn_mat = np.corrcoef(data_list[subj], rowvar=False)
             conn_mat = np.nan_to_num(conn_mat, nan=0.0)
             np.fill_diagonal(conn_mat, 1.0)
         else:
             # Target-to-Voxel Correlation
-            if num_timepoints_data != num_timepoints_targets:
-                raise ValueError(
-                    f"Data ({num_timepoints_data} timepoints) and targets "
-                    f"({num_timepoints_targets} timepoints) must have the same number of timepoints"
-                )
-            conn_mat = np.corrcoef(target_list[subj], data_iter[subj], rowvar=False)[:num_targets, num_targets:]
+            conn_mat = np.corrcoef(target_list[subj], data_list[subj], rowvar=False)[:num_targets, num_targets:]
             conn_mat = np.nan_to_num(conn_mat, nan=0.0)
 
         conn_mats.append(conn_mat)
@@ -210,13 +210,7 @@ def calculate_isc(data_list, isc_type="row", ref_subject = "common", fisher_z=Tr
 
     isc = []
     for subject_data in data_list:
-        if isc_type == "column":
-            isc_vals = [np.corrcoef(subject_data[:, k], ref_data[:, k])[0, 1]
-                        for k in range(subject_data.shape[1])]
-        elif isc_type == "row":
-            isc_vals = [np.corrcoef(subject_data[k, :], ref_data[k, :])[0, 1]
-                        for k in range(subject_data.shape[0])]
-        
+        isc_vals = calculate_matrix_correlation(subject_data, ref_data, mode=isc_type)
         isc.append(np.nanmean(isc_vals))
 
     if fisher_z:
