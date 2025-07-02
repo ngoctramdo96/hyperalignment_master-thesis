@@ -317,7 +317,6 @@ def calculate_isc(data_list, isc_type="row", ref_subject = "common", fisher_z=Tr
     if isc_type not in valid_types:
         raise ValueError(f"isc_type must be one of {valid_types}")
 
-    n_subjects = len(data_list)
     for data in data_list:
         if not isinstance(data, np.ndarray) or data.ndim != 2:
             raise ValueError("Each data item must be a 2D NumPy array")
@@ -327,8 +326,8 @@ def calculate_isc(data_list, isc_type="row", ref_subject = "common", fisher_z=Tr
     else:
         ref_data = data_list[ref_subject]
 
-    isc_mat = np.zeros((1, n_subjects))
-    for i, subject_data in enumerate(data_list):
+    isc = []
+    for subject_data in data_list:
         if isc_type == "column":
             isc_vals = [np.corrcoef(subject_data[:, k], ref_data[:, k])[0, 1]
                         for k in range(subject_data.shape[1])]
@@ -336,12 +335,12 @@ def calculate_isc(data_list, isc_type="row", ref_subject = "common", fisher_z=Tr
             isc_vals = [np.corrcoef(subject_data[k, :], ref_data[k, :])[0, 1]
                         for k in range(subject_data.shape[0])]
         
-        isc_mat[0, i] = np.nanmean(isc_vals)
+        isc.append(np.nanmean(isc_vals))
 
     if fisher_z:
-        isc_mat = np.arctanh(isc_mat)
+        isc = np.arctanh(isc)
         
-    return isc_mat
+    return isc
 
 
 def calculate_isc_rep_geometry(data_list, ref_subject="common", fisher_z=True):
@@ -349,32 +348,31 @@ def calculate_isc_rep_geometry(data_list, ref_subject="common", fisher_z=True):
     Calculate the representational geometry of the data.
     """
 
-    rep_geom_mats = []
+    targets = []
     for data in data_list:
-        rep_geom_mats.append(np.corrcoef(data))
+        targets.append(np.corrcoef(data))
 
     if ref_subject == "common":
-        ref_rep_geom_mat = np.mean(rep_geom_mats, axis=0)
+        ref = np.mean(targets, axis=0)
     else:
-        ref_rep_geom_mat = rep_geom_mats[ref_subject]
+        ref = targets[ref_subject]
 
-    isc_mat = np.zeros((1, len(data_list)))
-
-    for i, rep_geom_mat in enumerate(rep_geom_mats):
+    isc = []
+    for target in targets:
         # Get upper triangle indices once
-        triu_indices = np.triu_indices_from(ref_rep_geom_mat, k=1)
+        triu_indices = np.triu_indices_from(ref, k=1)
         
-        # Vectorize upper triangle for mean and subject i
-        ref_rep_geom_mat_vectorized = ref_rep_geom_mat[triu_indices]
-        rep_geom_mat_subj_vectorized = rep_geom_mat[triu_indices]
+        # Vectorize upper triangle for reference and subject i
+        ref_vectorized = ref[triu_indices]
+        target_vectorized = target[triu_indices]
         
         # Compute ISC as correlation of vectorized upper triangles
-        isc_mat[0, i] = np.corrcoef(ref_rep_geom_mat_vectorized, rep_geom_mat_subj_vectorized)[0,1]
+        isc.append(np.corrcoef(ref_vectorized, target_vectorized)[0,1])
     
     if fisher_z:
-        isc_mat = np.arctanh(isc_mat)
+        isc = np.arctanh(isc)
     
-    return isc_mat
+    return isc
 
 
 def calculate_disparity_matrix(data_list):

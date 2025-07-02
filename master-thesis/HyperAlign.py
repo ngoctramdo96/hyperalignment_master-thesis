@@ -246,7 +246,7 @@ class HyperAlign:
         
         return self.preprocessed_data_list
 
-    def align(self, cal_perf_metric=True, preprocessed_data_list=[]):
+    def align(self, cal_perf_metrics=True, preprocessed_data_list=[]):
         """
         Perform hyperalignment on preprocessed fMRI data.
 
@@ -255,7 +255,7 @@ class HyperAlign:
 
         Parameters
         ----------
-        cal_perf_metric : bool, optional
+        cal_perf_metrics : bool, optional
             If True, calculates inter-subject correlation (ISC) and disparity matrices
             before and after alignment. Default is True.
 
@@ -266,16 +266,7 @@ class HyperAlign:
             - 'aligned_data_list': List of aligned 2D NumPy arrays.
             - 'transformation_matrices': List of transformation matrices.
             - 'common_model': The reference model (None if reference is 'common', reference data otherwise).
-            - 'initial_disparity_mat': Initial disparity matrix (None if cal_perf_metric=False).
-            - 'final_disparity_mat': Final disparity matrix (None if cal_perf_metric=False).
-            - 'initial_isc': Initial ISC matrix (None if cal_perf_metric=False).
-            - 'final_isc': Final ISC matrix (None if cal_perf_metric=False).
 
-        Raises
-        ------
-        ValueError
-            If preprocessing has not been performed, `cal_perf_metric` is not a boolean,
-            or `data_list` is invalid.
         """
         # VALIDATION data_list
         if preprocessed_data_list is None:
@@ -288,8 +279,8 @@ class HyperAlign:
             if not isinstance(data, np.ndarray) or data.ndim != 2:
                 raise ValueError("Each item in preprocessed_data_list must be a 2D NumPy array")
         
-        if not isinstance(cal_perf_metric, bool):
-            raise ValueError("cal_perf_metric must be a boolean")
+        if not isinstance(cal_perf_metrics, bool):
+            raise ValueError("cal_perf_metrics must be a boolean")
 
         # Initialize variables
         initial_isc_mat = None
@@ -335,18 +326,18 @@ class HyperAlign:
         
         # CALCULATE PERFORMANCE METRICS
         perf_metrics = {}
-        if cal_perf_metric:
+        if cal_perf_metrics:
             # disparity 
-            perf_metrics["initial_disparity_mat"] = calculate_disparity_matrix(preprocessed_data_list)   
-            perf_metrics["final_disparity_mat"] = calculate_disparity_matrix(aligned_data_list)
+            perf_metrics["initial_disparity"] = calculate_disparity_matrix(preprocessed_data_list)   
+            perf_metrics["final_disparity"] = calculate_disparity_matrix(aligned_data_list)
 
             # isc
-            perf_metrics["initial_isc_mat"] = calculate_isc(preprocessed_data_list, isc_type="row", ref_subject=self.reference)
-            perf_metrics["final_isc_mat"] = calculate_isc(aligned_data_list, isc_type="row", ref_subject=self.reference)
+            perf_metrics["initial_isc"] = calculate_isc(preprocessed_data_list, isc_type="row", ref_subject=self.reference, fisher_z=True)
+            perf_metrics["final_isc"] = calculate_isc(aligned_data_list, isc_type="row", ref_subject=self.reference, fisher_z=True)
             
             if self.hyp_mode == "spatial":
-                perf_metrics["inital_isc_rep_geo"] = calculate_isc_rep_geometry(preprocessed_data_list, isc_type="representational_geometry", ref_subject=self.reference)
-                perf_metrics["inital_isc_rep_geo"] = calculate_isc_rep_geometry(preprocessed_data_list, isc_type="representational_geometry", ref_subject=self.reference)
+                perf_metrics["inital_isc_rep_geo"] = calculate_isc_rep_geometry(preprocessed_data_list, ref_subject=self.reference, fisher_z=True)
+                perf_metrics["inital_isc_rep_geo"] = calculate_isc_rep_geometry(preprocessed_data_list, ref_subject=self.reference, fisher_z=True)
 
         return {
             'aligned_data_list': aligned_data_list,
@@ -406,7 +397,7 @@ class SL_HyperAlign(HyperAlign):
         self.stride = stride 
         self.radius = radius
             
-    def sl_align(self, output_dir, correct_transmat="zscore", cal_perf_metric=True):
+    def sl_align(self, output_dir, correct_transmat="zscore", cal_perf_metrics=True):
         """
         Perform searchlight-based hyperalignment on preprocessed fMRI data.
 
@@ -420,7 +411,7 @@ class SL_HyperAlign(HyperAlign):
         correct_transmat : str, optional
             Normalization method for transformation matrices: 'zscore' or 'euclidean'.
             Default is 'zscore'.
-        cal_perf_metric : bool, optional
+        cal_perf_metrics : bool, optional
             If True, calculates inter-subject correlation (ISC) and disparity metrics for each
             searchlight. Default is True.
 
@@ -431,11 +422,6 @@ class SL_HyperAlign(HyperAlign):
             - 'aligned_data_list': List of aligned 2D NumPy arrays.
             - 'transformation_matrices': List of aggregated transformation matrices.
             - 'common_model': The common model (mean of aligned data).
-            - 'initial_local_disparity': List of initial disparity means (if cal_perf_metric=True).
-            - 'final_local_disparity': List of final disparity means (if cal_perf_metric=True).
-            - 'initial_local_isc': List of initial ISC means (if cal_perf_metric=True).
-            - 'final_local_isc': List of final ISC means (if cal_perf_metric=True).
-
         Raises
         ------
         OSError
@@ -460,11 +446,8 @@ class SL_HyperAlign(HyperAlign):
         transformation_matrices = [np.eye(self.n_voxels) for _ in range(self.n_subject)]
           
         # SET UP PERFORMANCE METRICS STORAGE
-        initial_local_disparity = []
-        final_local_disparity = []
-        initial_local_isc = []
-        final_local_isc = []
-        
+        perf_metrics = {}
+
         # SEARCHLIGHT ALIGNMENT
         # Generate all searchlight centers
         x, y, z = np.meshgrid(np.arange(self.image_shape[0]), 
@@ -505,7 +488,7 @@ class SL_HyperAlign(HyperAlign):
                                     for data in preprocessed_data_list]
 
             # Perform local hyperalignment
-            local_results = self.align(preprocessed_data_list=local_image_data, cal_perf_metric=cal_perf_metric)
+            local_results = self.align(preprocessed_data_list=local_image_data, cal_perf_metrics=cal_perf_metrics)
             
             # Update transformation matrices
             for subj in range(self.n_subject):
@@ -515,12 +498,16 @@ class SL_HyperAlign(HyperAlign):
 
                 
             # Store performance metrics
-            if cal_perf_metric: 
-                mask = ~np.eye(local_results['initial_disparity_mat'].shape[0], dtype=bool)
-                initial_local_disparity.append(local_results['initial_disparity_mat'][mask].mean())
-                final_local_disparity.append(local_results['final_disparity_mat'][mask].mean())
-                initial_local_isc.append(local_results['initial_isc'][mask].mean())
-                final_local_isc.append(local_results['final_isc'][mask].mean())
+            if cal_perf_metrics: 
+                mask = ~np.eye(local_results['perf_metrics']['initial_disparity'].shape[0], dtype=bool)
+
+                for key in ['initial_local_disparity', 'final_local_disparity']:
+                    base_key = key.replace('local_', '')
+                    perf_metrics[key] = local_results['perf_metrics'][base_key][mask].mean()
+
+                for key in ['initial_local_isc', 'final_local_isc', 'initial_local_isc_rep_geo', 'final_local_isc_rep_geo']:
+                    base_key = key.replace('local_', '')
+                    perf_metrics[key] = local_results['perf_metrics'][base_key].mean()
 
             # Print progress
             progress = (center_idx + 1) / total_centers * 100
@@ -551,13 +538,12 @@ class SL_HyperAlign(HyperAlign):
                 f.create_dataset('aligned_data', data=aligned_data)
 
         # SAVE PERFORMANCE METRICS
-        if cal_perf_metric:
+        if cal_perf_metrics:
             metrics_file_path = os.path.join(output_dir, f'performance_metrics_{self.hyp_mode}.h5')
             with h5py.File(metrics_file_path, 'w') as f:
-                f.create_dataset('initial_local_disparity', data=initial_local_disparity)
-                f.create_dataset('final_local_disparity', data=final_local_disparity)
-                f.create_dataset('initial_local_isc', data=initial_local_isc)
-                f.create_dataset('final_local_isc', data=final_local_isc)
+                perf_group = f.create_group('perf_metrics')
+                for key, value in perf_metrics.items():
+                    perf_group.create_dataset(key, data=value)
 
         # SAVE COMMON MODEL
         common_model = np.mean(aligned_data_list, axis=0)
@@ -569,8 +555,5 @@ class SL_HyperAlign(HyperAlign):
             'aligned_data_list': aligned_data_list,
             'transformation_matrices': transformation_matrices,
             'common_model': common_model,
-            'initial_local_disparity': initial_local_disparity if cal_perf_metric else [],
-            'final_local_disparity': final_local_disparity if cal_perf_metric else [],
-            'initial_local_isc': initial_local_isc if cal_perf_metric else [],
-            'final_local_isc': final_local_isc if cal_perf_metric else [],
+            'perf_metrics': perf_metrics if cal_perf_metrics else []
         }
