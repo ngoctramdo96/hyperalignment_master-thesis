@@ -348,31 +348,28 @@ def calculate_isc_rep_geometry(data_list, ref_subject="common", fisher_z=True):
     """
     Calculate the representational geometry of the data.
     """
-    n_subjects = len(data_list)
-
-
 
     rep_geom_mats = []
-    for i in range(n_subjects):
-        rep_geom_mats.append(np.corrcoef(data_list[i]))
+    for data in data_list:
+        rep_geom_mats.append(np.corrcoef(data))
 
     if ref_subject == "common":
         ref_rep_geom_mat = np.mean(rep_geom_mats, axis=0)
     else:
         ref_rep_geom_mat = rep_geom_mats[ref_subject]
 
-    isc_mat = np.zeros((1, n_subjects))
+    isc_mat = np.zeros((1, len(data_list)))
 
-    for i in range(n_subjects):
+    for i, rep_geom_mat in enumerate(rep_geom_mats):
         # Get upper triangle indices once
         triu_indices = np.triu_indices_from(ref_rep_geom_mat, k=1)
         
         # Vectorize upper triangle for mean and subject i
-        rep_geom_mat_mean_vectorized = ref_rep_geom_mat[triu_indices]
-        rep_geom_mat_subj_vectorized = ref_rep_geom_mat[i][triu_indices]
+        ref_rep_geom_mat_vectorized = ref_rep_geom_mat[triu_indices]
+        rep_geom_mat_subj_vectorized = rep_geom_mat[triu_indices]
         
         # Compute ISC as correlation of vectorized upper triangles
-        isc_mat[0, i] = np.corrcoef(rep_geom_mat_mean_vectorized, rep_geom_mat_subj_vectorized)[0,1]
+        isc_mat[0, i] = np.corrcoef(ref_rep_geom_mat_vectorized, rep_geom_mat_subj_vectorized)[0,1]
     
     if fisher_z:
         isc_mat = np.arctanh(isc_mat)
