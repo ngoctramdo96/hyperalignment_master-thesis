@@ -311,75 +311,32 @@ def calculate_transmat(data, reference, method='Procrustes'):
     
     return U @ Vt
 
-def calculate_isc(data_list, isc_type="row", level="subject", fisher_z=True):
-    """
-    Calculate inter-subject correlation (ISC) between all pairs of subjects.
-
-    Parameters
-    ----------
-    data_list : list
-        A list of 2D NumPy arrays, each with shape (timepoints, voxels) or (voxels, timepoints) or (voxels, voxels) or (rois, voxels).
-    isc_type : str, optional
-        Correlation type:
-        - 'column': correlation between corresponding column vectors of the two matrices
-        - 'row': correlation between corresponding row vectors of the two matrices
-    level : str, optional
-        - 'subject': calculate ISC between all pairs of subjects
-        - 'group': calculate ISC between each subject and the group average
-    fisher_z : bool, optional
-        If True, apply Fisher's z-transformation to the ISC values. Default is True.
-    """
-
-    if not isinstance(data_list, (list, tuple)):
-        raise TypeError("data_list must be a list")
-    if not data_list:
-        raise ValueError("data_list cannot be empty")
+def calculate_isc(data_list, isc_type="row", ref_subject = "common", fisher_z=True):
 
     valid_types = {"column", "row"}
-    valid_levels = {"subject", "group"}
     if isc_type not in valid_types:
         raise ValueError(f"isc_type must be one of {valid_types}")
-    if level not in valid_levels:
-        raise ValueError(f"level must be one of {valid_levels}")
 
     n_subjects = len(data_list)
     for data in data_list:
         if not isinstance(data, np.ndarray) or data.ndim != 2:
             raise ValueError("Each data item must be a 2D NumPy array")
 
-    if level == "subject":
-        isc_mat = np.eye(n_subjects)
-        for i in range(n_subjects):
-            for j in range(i + 1, n_subjects):  # Skip i==j
-                subj_i = data_list[i]
-                subj_j = data_list[j]
+    if ref_subject == "common":
+        ref_data = np.mean(data_list, axis=0)
+    else:
+        ref_data = data_list[ref_subject]
 
-                if isc_type == "column":
-                    # correlate over time, per voxel
-                    isc_vals = [np.corrcoef(subj_i[:, k], subj_j[:, k])[0, 1]
-                                for k in range(subj_i.shape[1])]
-                elif isc_type == "row":
-                    # correlate over voxels, per row
-                    isc_vals = [np.corrcoef(subj_i[k, :], subj_j[k, :])[0, 1]
-                                for k in range(subj_i.shape[0])]
-
-                isc_mat[i, j] = np.nanmean(isc_vals)
-                isc_mat[j, i] = isc_mat[i, j]
-
-    elif level == "group":
-        group_avg = np.mean(data_list, axis=0)
-        isc_mat = np.zeros((1, n_subjects))
-        for i in range(n_subjects):
-            subj_i = data_list[i]
-            subj_j = data_list[j]
-
-            if isc_type == "column":
-                isc_vals = [np.corrcoef(subj_i[:, k], group_avg[:, k])[0, 1]
-                            for k in range(subj_i.shape[1])]
-            elif isc_type == "row":
-                isc_vals = [np.corrcoef(subj_i[k, :], group_avg[k, :])[0, 1]
-                            for k in range(subj_i.shape[0])]
-            isc_mat[0, i] = np.nanmean(isc_vals)
+    isc_mat = np.zeros((1, n_subjects))
+    for i, subject_data in enumerate(data_list):
+        if isc_type == "column":
+            isc_vals = [np.corrcoef(subject_data[:, k], ref_data[:, k])[0, 1]
+                        for k in range(subject_data.shape[1])]
+        elif isc_type == "row":
+            isc_vals = [np.corrcoef(subject_data[k, :], ref_data[k, :])[0, 1]
+                        for k in range(subject_data.shape[0])]
+        
+        isc_mat[0, i] = np.nanmean(isc_vals)
 
     if fisher_z:
         isc_mat = np.arctanh(isc_mat)
@@ -387,27 +344,32 @@ def calculate_isc(data_list, isc_type="row", level="subject", fisher_z=True):
     return isc_mat
 
 
-def calculate_isc_rep_geometry(data_list, fisher_z=True):
+def calculate_isc_rep_geometry(data_list, ref_subject="common", fisher_z=True):
     """
     Calculate the representational geometry of the data.
     """
     n_subjects = len(data_list)
-    print("This is meant for task-based data with shape (timepoints, voxels) only.")
+
+
+
     rep_geom_mats = []
     for i in range(n_subjects):
         rep_geom_mats.append(np.corrcoef(data_list[i]))
 
-    rep_geom_mat_mean = np.mean(rep_geom_mats, axis=0)
+    if ref_subject == "common":
+        ref_rep_geom_mat = np.mean(rep_geom_mats, axis=0)
+    else:
+        ref_rep_geom_mat = rep_geom_mats[ref_subject]
 
     isc_mat = np.zeros((1, n_subjects))
 
     for i in range(n_subjects):
         # Get upper triangle indices once
-        triu_indices = np.triu_indices_from(rep_geom_mat_mean, k=1)
+        triu_indices = np.triu_indices_from(ref_rep_geom_mat, k=1)
         
         # Vectorize upper triangle for mean and subject i
-        rep_geom_mat_mean_vectorized = rep_geom_mat_mean[triu_indices]
-        rep_geom_mat_subj_vectorized = rep_geom_mats[i][triu_indices]
+        rep_geom_mat_mean_vectorized = ref_rep_geom_mat[triu_indices]
+        rep_geom_mat_subj_vectorized = ref_rep_geom_mat[i][triu_indices]
         
         # Compute ISC as correlation of vectorized upper triangles
         isc_mat[0, i] = np.corrcoef(rep_geom_mat_mean_vectorized, rep_geom_mat_subj_vectorized)[0,1]

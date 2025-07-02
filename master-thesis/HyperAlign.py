@@ -334,26 +334,25 @@ class HyperAlign:
             common_model = reference
         
         # CALCULATE PERFORMANCE METRICS
+        perf_metrics = {}
         if cal_perf_metric:
-            if common_model == "common":
-                level = "group"
-            else:
-                level = "subject"
+            # disparity 
+            perf_metrics["initial_disparity_mat"] = calculate_disparity_matrix(preprocessed_data_list)   
+            perf_metrics["final_disparity_mat"] = calculate_disparity_matrix(aligned_data_list)
 
-            initial_isc_mat = calculate_isc(preprocessed_data_list, isc_type="row", level=level)
-            final_isc_mat = calculate_isc(aligned_data_list, isc_type="row", level=level)
+            # isc
+            perf_metrics["initial_isc_mat"] = calculate_isc(preprocessed_data_list, isc_type="row", ref_subject=self.reference)
+            perf_metrics["final_isc_mat"] = calculate_isc(aligned_data_list, isc_type="row", ref_subject=self.reference)
+            
+            if self.hyp_mode == "spatial":
+                perf_metrics["inital_isc_rep_geo"] = calculate_isc_rep_geometry(preprocessed_data_list, isc_type="representational_geometry", ref_subject=self.reference)
+                perf_metrics["inital_isc_rep_geo"] = calculate_isc_rep_geometry(preprocessed_data_list, isc_type="representational_geometry", ref_subject=self.reference)
 
-            initial_disparity_mat = calculate_disparity_matrix(preprocessed_data_list)   
-            final_disparity_mat = calculate_disparity_matrix(aligned_data_list)
-                
         return {
             'aligned_data_list': aligned_data_list,
             'transformation_matrices': transformation_matrices,
             'common_model': common_model,
-            'initial_disparity_mat': initial_disparity_mat,
-            'final_disparity_mat': final_disparity_mat,
-            'initial_isc': initial_isc_mat,
-            'final_isc': final_isc_mat,
+            'perf_metrics': perf_metrics
         }
 
 class SL_HyperAlign(HyperAlign):
