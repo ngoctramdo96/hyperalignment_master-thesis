@@ -27,7 +27,6 @@ class HyperAlign:
     hyp_mode : str, optional
         Alignment input format:
         - 'spatial': Reshape to (timepoints, voxels) for spatial alignment.
-        - 'temporal': Reshape to (voxels, timepoints) for temporal alignment.
         - 'parcellation': Reshape to (timepoints, voxels) then calculate connectivity matrix between targets and voxels 
         - "voxel_correlation': Reshape to (timepoints, voxels) then calculate connectivity matrix between voxels
         Default is 'spatial'.
@@ -43,38 +42,7 @@ class HyperAlign:
         Number of voxels (total or masked, depending on brain_mask).
     """
     def __init__(self, data_list, reference, alignment_method="Procrustes", hyp_mode="spatial", brain_mask=None, image_shape=None, atlas = None, preprocessed_data_list=[]):
-        """
-        Initialize the HyperAlign class.
 
-        Parameters
-        ----------
-        data_list : list or object
-            A list of 4D NumPy arrays or an object with a `data_list` attribute containing
-            such arrays. Each array represents fMRI data with shape (x, y, z, t).
-        reference : str or int
-            The reference for alignment: 'common' for iterative common model or an integer
-            index for a specific subject's data.
-        alignment_method : str, optional
-            The hyperalignment method to use (e.g., 'Procrustes'). Default is 'Procrustes'.
-        brain_mask : ndarray, optional
-            A 3D or 1D NumPy array where non-zero values indicate brain voxels. Default is None.
-        hyp_mode : str, optional
-            Alignment input format:
-            - 'spatial': Reshape to (timepoints, voxels) for spatial alignment.
-            - 'temporal': Reshape to (voxels, timepoints) for temporal alignment.
-            - 'parcellation': Reshape to (timepoints, voxels) then calculate connectivity matrix between targets and voxels 
-            - "voxel_correlation': Reshape to (timepoints, voxels) then calculate connectivity matrix between voxels
-            Default is 'spatial'.
-
-        Raises
-        ------
-        TypeError
-            If `data_list` is neither a list nor an object with a `data_list` attribute, or
-            if elements are not NumPy arrays.
-        ValueError
-            If `alignment_method` is not a string, `reference` is invalid, `data_list` contains
-            non-4D arrays, or arrays have inconsistent shapes.
-        """
         # VALIDATION INPUTS #
         if hasattr(data_list, 'data_list'):
             data_iter = data_list.data_list
@@ -123,7 +91,7 @@ class HyperAlign:
             if atlas.ndim not in (1, 3):
                 raise ValueError("atlas must be a 1D or 3D array")
         
-        valid_modes = {"spatial", "temporal", "voxel_correlation", "parcellation"}
+        valid_modes = {"spatial", "voxel_correlation", "parcellation"}
         if hyp_mode not in valid_modes:
             raise ValueError(f"hyp_mode must be one of {valid_modes}")
 
@@ -159,8 +127,7 @@ class HyperAlign:
         -------
         list
             A list of preprocessed 2D NumPy arrays, each reshaped, masked (if applicable),
-            and normalized, with shape (timepoints, voxels) for 'spatial' or
-            (voxels, timepoints) for 'temporal'.
+            and normalized, with shape (timepoints, voxels)
 
         Raises
         ------
@@ -170,7 +137,7 @@ class HyperAlign:
             If inputs are of incorrect type or format.
         """
         # VALIDATE INPUTS #
-        valid_modes = {"spatial", "temporal"}
+        valid_modes = {"spatial"}
         if self.hyp_mode not in valid_modes:
             raise ValueError(f"hyp_mode must be one of {valid_modes} for RHA")
         
@@ -186,11 +153,6 @@ class HyperAlign:
             # Step 1: Reshape data only if 4D
             data_reshaped = reshape_data(self.data_list, output_shape=output_shape)
         else:
-            # Use data as-is if 2D
-            if self.hyp_mode == "spatial":
-                print("Please make sure the input data has shape time x voxel")
-            elif self.hyp_mode == "temporal":
-                print("Please make sure the input data has shape voxel x time")
             data_reshaped = self.data_list
 
         # Step 2: Apply brain mask
@@ -373,8 +335,14 @@ class HyperAlign:
         
         # CALCULATE PERFORMANCE METRICS
         if cal_perf_metric:
-            initial_isc_mat = calculate_isc(preprocessed_data_list, isc_type="row")
-            final_isc_mat = calculate_isc(aligned_data_list, isc_type="row")
+            if common_model == "common":
+                level = "group"
+            else:
+                level = "subject"
+
+            initial_isc_mat = calculate_isc(preprocessed_data_list, isc_type="row", level=level)
+            final_isc_mat = calculate_isc(aligned_data_list, isc_type="row", level=level)
+
             initial_disparity_mat = calculate_disparity_matrix(preprocessed_data_list)   
             final_disparity_mat = calculate_disparity_matrix(aligned_data_list)
                 
@@ -414,7 +382,6 @@ class SL_HyperAlign(HyperAlign):
         - 'spatial': Reshape to (timepoints, voxels) for spatial alignment.
         - 'parcellation': Reshape to (timepoints, voxels) then calculate connectivity matrix between targets and voxels 
         - "voxel_correlation': Reshape to (timepoints, voxels) then calculate connectivity matrix between voxels
-        - 'temporal': Reshape to (voxels, timepoints) for temporal alignment.
         Default is 'spatial'.
     preprocessed_data_list : list, optional
         A list of preprocessed 2D NumPy arrays, set by preprocessing methods or manually. 
@@ -491,11 +458,8 @@ class SL_HyperAlign(HyperAlign):
         os.makedirs(output_dir, exist_ok=True)
 
         # SET UP TRANSFORMATION MATRICES STORAGE
-        if self.hyp_mode in ["spatial", "parcellation", "voxel_correlation"]:
-            transformation_matrices = [np.eye(self.n_voxels) for _ in range(self.n_subject)]
-        elif self.hyp_mode == "temporal":
-            transformation_matrices = [np.eye(self.n_timepoints) for _ in range(self.n_subject)]
-                   
+        transformation_matrices = [np.eye(self.n_voxels) for _ in range(self.n_subject)]
+          
         # SET UP PERFORMANCE METRICS STORAGE
         initial_local_disparity = []
         final_local_disparity = []
@@ -531,12 +495,6 @@ class SL_HyperAlign(HyperAlign):
                 else:
                     continue
                 
-            elif self.hyp_mode == "temporal":
-                if len(local_image_indices) < self.n_timepoints:
-                    local_image_data = [data[local_image_indices, :] for data in preprocessed_data_list]
-                else:
-                    continue
-                
             elif self.hyp_mode == "parcellation":
                 if len(local_image_indices) > len(np.unique(self.atlas)):
                     local_image_data = [data[:, local_image_indices] for data in preprocessed_data_list]
@@ -551,14 +509,11 @@ class SL_HyperAlign(HyperAlign):
             local_results = self.align(preprocessed_data_list=local_image_data, cal_perf_metric=cal_perf_metric)
             
             # Update transformation matrices
-            if self.hyp_mode in ["spatial", "parcellation", "voxel_correlation"]:
-                for subj in range(self.n_subject):
-                    for i, idx in enumerate(local_image_indices):
-                        for j, jdx in enumerate(local_image_indices):
-                            transformation_matrices[subj][idx, jdx] += local_results['transformation_matrices'][subj][i, j]
-            elif self.hyp_mode == "temporal":
-                for subj in range(self.n_subject):
-                    transformation_matrices[subj] += local_results['transformation_matrices'][subj]
+            for subj in range(self.n_subject):
+                for i, idx in enumerate(local_image_indices):
+                    for j, jdx in enumerate(local_image_indices):
+                        transformation_matrices[subj][idx, jdx] += local_results['transformation_matrices'][subj][i, j]
+
                 
             # Store performance metrics
             if cal_perf_metric: 
