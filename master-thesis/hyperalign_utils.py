@@ -186,13 +186,19 @@ def calculate_isc(data_list, isc_type="row", ref_subject = "common", fisher_z=Tr
         if not isinstance(data, np.ndarray) or data.ndim != 2:
             raise ValueError("Each data item must be a 2D NumPy array")
 
-    if ref_subject == "common":
-        ref_data = np.mean(data_list, axis=0)
-    else:
-        ref_data = data_list[ref_subject]
-
     isc = []
-    for subject_data in data_list:
+    n_subjects = len(data_list)
+
+    for i, subject_data in enumerate(data_list):
+        if ref_subject != "common" and i == ref_subject:
+                continue
+        if ref_subject == "common":
+            # Compute mean of all *other* subjects (leave-one-out)
+            others = [data_list[j] for j in range(n_subjects) if j != i]
+            ref_data = np.mean(others, axis=0)
+        else:
+            ref_data = data_list[ref_subject]
+
         isc_vals = calculate_matrix_correlation(subject_data, ref_data, mode=isc_type)
         isc.append(np.nanmean(isc_vals))
 
@@ -211,22 +217,28 @@ def calculate_isc_rep_geometry(data_list, ref_subject="common", fisher_z=True):
     for data in data_list:
         targets.append(np.corrcoef(data))
 
-    if ref_subject == "common":
-        ref = np.mean(targets, axis=0)
-    else:
-        ref = targets[ref_subject]
-
     isc = []
-    for target in targets:
-        # Get upper triangle indices once
-        triu_indices = np.triu_indices_from(ref, k=1)
-        
+    n_subjects = len(targets)
+
+    triu_indices = np.triu_indices_from(targets[0], k=1)
+
+    for i, target in enumerate(targets):
+        if ref_subject != "common" and i == ref_subject:
+                continue
+        if ref_subject == "common":
+            # Leave-one-out mean reference
+            others = [targets[j] for j in range(n_subjects) if j != i]
+            ref = np.mean(others, axis=0)
+        else:
+            ref = targets[ref_subject]
+
         # Vectorize upper triangle for reference and subject i
         ref_vectorized = ref[triu_indices]
         target_vectorized = target[triu_indices]
-        
+
         # Compute ISC as correlation of vectorized upper triangles
         isc.append(np.corrcoef(ref_vectorized, target_vectorized)[0,1])
+
     
     if fisher_z:
         isc = np.arctanh(isc)
@@ -247,13 +259,6 @@ def calculate_disparity_matrix(data_list):
     -------
     ndarray
         A matrix of shape (n_subjects, n_subjects) containing Frobenius norm disparities.
-
-    Raises
-    ------
-    TypeError
-        If `data_list` is not a list.
-    ValueError
-        If `data_list` is empty, data is not 2D, or matrices have different shapes.
     """
     if not isinstance(data_list, (list, tuple)):
         raise TypeError("data_list must be a list")

@@ -219,6 +219,7 @@ class HyperAlign:
         # HYPERALIGNMENT TO COMMON MODEL
         if self.reference == "common":
             # FIRST ITERATION: Iteratively align each subject to mean of previously aligned data
+            print('First iter')
             aligned_data_list = [preprocessed_data_list[0]] 
             for data in preprocessed_data_list[1:]:
                 reference = np.mean(aligned_data_list, axis=0)
@@ -228,6 +229,7 @@ class HyperAlign:
             # SUBSEQUENT ITERATIONS: Refine alignment by aligning each subject to the mean of all previously aligned data
             transformation_matrices = []
             for iter in range(2):
+                print(f'Iter{iter+2}')
                 reference = np.mean(aligned_data_list, axis=0)
                 aligned_data_list = []
                 for data in preprocessed_data_list:
@@ -433,8 +435,8 @@ class SL_HyperAlign(HyperAlign):
 
             # Print progress
             progress = (center_idx + 1) / total_centers * 100
-            if progress - last_printed >= 25:
-                last_printed += 25
+            if progress - last_printed >= 5:
+                last_printed += 5
                 print(f"Processed {progress:.2f}% searchlights")
         
         # NORMALIZE TRANSFORMATION MATRICES 

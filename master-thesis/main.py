@@ -31,11 +31,6 @@ train_data = [nib.load(
         os.path.join(input_path, 
                      f"subj{subject+1:02d}_timeseries_session{sess:02d}_run{run_train:02d}_prep.nii.gz")
                      ).get_fdata() for subject in subject_list]
-test_data = [nib.load(
-        os.path.join(input_path, 
-                     f"subj{subject+1:02d}_timeseries_session{sess:02d}_run{run_test:02d}_prep.nii.gz")
-                     ).get_fdata() for subject in subject_list]
-
 
 brain_mask = datasets.load_mni152_brain_mask(resolution=5).get_fdata()
 atlas = np.load(os.path.join(template_dir,"harvard_oxford_atlas_5mm.npy"))
@@ -44,18 +39,15 @@ atlas = np.load(os.path.join(template_dir,"harvard_oxford_atlas_5mm.npy"))
 ### ALIGNMENT FOR RESTING DATA ###
 reference = "common"
 hyp_mode = "parcellation"
-stride = 200 
-radius = 10 
+stride = 4000
+radius = 20
 normalize_method = "fisher_z"
 svd_mode = "truncated"
-svd_components = 30
+svd_components = 10
 isc = "new"
 
 test_dir_name = f'test_hyp-{hyp_mode}_stride{stride}_radius{radius}_{normalize_method}_{svd_mode}svd-{svd_components}_{isc}isc'
-
 test_dir = os.path.join(base_path, test_dir_name)
-os.makedirs(os.path.join(test_dir, "task_derived"), exist_ok=True)
-os.makedirs(os.path.join(test_dir, "resting_derived"), exist_ok=True)
 
 aligner = SL_HyperAlign(train_data,
                         reference=reference, 
@@ -110,6 +102,11 @@ for v in voxel_to_draw:
     
 #%%
 ###### CROSS-VALIDATION
+test_data = [nib.load(
+        os.path.join(input_path, 
+                     f"subj{subject+1:02d}_timeseries_session{sess:02d}_run{run_test:02d}_prep.nii.gz")
+                     ).get_fdata() for subject in subject_list]
+
 preprocessed_test_data = HyperAlign(test_data, 
                                     reference=reference, 
                                     hyp_mode="parcellation", 
