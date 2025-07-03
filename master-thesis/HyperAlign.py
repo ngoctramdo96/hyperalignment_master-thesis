@@ -198,7 +198,7 @@ class HyperAlign:
         
         return self.preprocessed_data_list
 
-    def align(self, cal_perf_metrics=True, preprocessed_data_list=[], svd_mode="truncated", svd_components=30):
+    def align(self, cal_perf_metrics=True, preprocessed_data_list=[], svd_mode="truncated", svd_components=30, svd_variance_threshold=0.8):
         """
         Perform hyperalignment on preprocessed fMRI data.
         Aligns data to a common model (iterative mean) or a specific subject's data,
@@ -219,11 +219,14 @@ class HyperAlign:
         # HYPERALIGNMENT TO COMMON MODEL
         if self.reference == "common":
             # FIRST ITERATION: Iteratively align each subject to mean of previously aligned data
-            print('First iter')
+            print('Iter1')
             aligned_data_list = [preprocessed_data_list[0]] 
             for data in preprocessed_data_list[1:]:
                 reference = np.mean(aligned_data_list, axis=0)
-                R = calculate_transmat(data, reference, svd_mode, svd_components)
+                R = calculate_transmat(data, reference, svd_mode, 
+                                       n_components=svd_components, 
+                                       variance_threshold=svd_variance_threshold, 
+                                       max_components=200)
                 aligned_data_list.append(data @ R)
                 
             # SUBSEQUENT ITERATIONS: Refine alignment by aligning each subject to the mean of all previously aligned data
@@ -233,7 +236,10 @@ class HyperAlign:
                 reference = np.mean(aligned_data_list, axis=0)
                 aligned_data_list = []
                 for data in preprocessed_data_list:
-                    R = calculate_transmat(data, reference, svd_mode, svd_components)
+                    R = calculate_transmat(data, reference, svd_mode,
+                                           n_components=svd_components, 
+                                           variance_threshold=svd_variance_threshold, 
+                                           max_components=200)
                     aligned_data_list.append(data @ R)
                     
                     # Store transformation matrix if last iteration
@@ -249,7 +255,10 @@ class HyperAlign:
             aligned_data_list = []
             transformation_matrices = []
             for data in preprocessed_data_list:
-                R = calculate_transmat(data, reference, svd_mode, svd_components)
+                R = calculate_transmat(data, reference, svd_mode,
+                                       n_components=svd_components, 
+                                       variance_threshold=svd_variance_threshold, 
+                                       max_components=200)
                 aligned_data_list.append(data @ R)
                 transformation_matrices.append(R)
             common_model = reference
@@ -325,7 +334,7 @@ class SL_HyperAlign(HyperAlign):
         self.stride = stride 
         self.radius = radius
             
-    def sl_align(self, output_dir, correct_transmat="zscore", cal_perf_metrics=True, svd_mode="truncated", svd_components=30):
+    def sl_align(self, output_dir, correct_transmat="zscore", cal_perf_metrics=True, svd_mode="truncated", svd_components=30, svd_variance_threshold=0.8):
         """
         Perform searchlight-based hyperalignment on preprocessed fMRI data.
 
@@ -407,7 +416,8 @@ class SL_HyperAlign(HyperAlign):
             local_results = self.align(preprocessed_data_list=local_image_data, 
                                        cal_perf_metrics=cal_perf_metrics,
                                        svd_mode=svd_mode,
-                                       svd_components=svd_components)
+                                       svd_components=svd_components,
+                                       svd_variance_threshold=svd_variance_threshold)
             
             # Update transformation matrices
             for subj in range(self.n_subject):

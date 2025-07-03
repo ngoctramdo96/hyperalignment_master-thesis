@@ -147,9 +147,12 @@ def calculate_connectivity_matrix(data_list, target_list=None):
 
     return conn_mats
 
-def calculate_transmat(data, reference, svd_mode="truncated", n_components=30):
+import numpy as np
+from sklearn.utils.extmath import randomized_svd
+
+def calculate_transmat(data, reference, svd_mode="truncated", n_components=30, variance_threshold=None, max_components=200):
     """
-    Compute the orthogonal Procrustes transformation matrix.
+    Compute the orthogonal Procrustes transformation matrix with optional variance-based component selection.
 
     Parameters
     ----------
@@ -157,24 +160,36 @@ def calculate_transmat(data, reference, svd_mode="truncated", n_components=30):
         2D NumPy array of shape (timepoints, voxels) to be transformed.
     reference : ndarray
         2D NumPy array of shape (timepoints, voxels) as the reference matrix.
+    svd_mode : str
+        'truncated' or 'full'
+    n_components : int
+        Number of components to use (default 30, ignored if variance_threshold is set).
+    variance_threshold : float or None
+        Desired explained variance ratio (0 < threshold <= 1). If set, overrides n_components.
+    max_components : int
+        Maximum components to compute in randomized SVD to approximate variance-based selection.
     """
-    from sklearn.utils.extmath import randomized_svd
+    X = data.T @ reference
 
-    if not isinstance(data, np.ndarray) or data.ndim != 2:
-        raise ValueError("data must be a 2D NumPy array")
-    if not isinstance(reference, np.ndarray) or reference.ndim != 2:
-        raise ValueError("reference must be a 2D NumPy array")
-    if np.any(np.isnan(data)) or np.any(np.isnan(reference)):
-        raise ValueError("data or reference contains NaN values")
-    if data.shape != reference.shape:
-        raise ValueError("data and reference must have the same shape")
-
-    if svd_mode == "truncated":
-        U, _, Vt = randomized_svd(data.T @reference , n_components=n_components, n_iter=5, random_state=42)
-    elif svd_mode == "full":
-        U, _, Vt = np.linalg.svd(data.T @ reference, full_matrices=False)
+    if svd_mode == "full":
+        U, S, Vt = np.linalg.svd(X, full_matrices=False)
+    elif svd_mode == "truncated":
+        # If variance_threshold is set, compute a larger number of components to estimate explained variance
+        if variance_threshold is not None:
+            _, S_temp, _ = randomized_svd(X, n_components=max_components, n_iter=5, random_state=42)
+            explained_variance_ratio = (S_temp ** 2) / np.sum(S_temp ** 2)
+            cumulative_variance = np.cumsum(explained_variance_ratio)
+            n_components = np.searchsorted(cumulative_variance, variance_threshold) + 1
+            
+            # Re-run randomized_svd with final n_components
+            U, S, Vt = randomized_svd(X, n_components=n_components, n_iter=5, random_state=42)
+        else:
+            U, S, Vt = randomized_svd(X, n_components=n_components, n_iter=5, random_state=42)
+    else:
+        raise ValueError("svd_mode must be 'truncated' or 'full'.")
 
     return U @ Vt
+
 
 def calculate_isc(data_list, isc_type="row", ref_subject = "common", fisher_z=True):
 
@@ -431,3 +446,20 @@ def create_index_mapping(mask):
 def map_indices(old_indices, index_mapping):
     """Returns the new index for a given old index, or None if removed."""
     return [index_mapping[old_idx] for old_idx in old_indices]
+
+import h5py
+
+def load_h5py_data(file_path):
+    data = {}
+    with h5py.File(file_path, 'r') as f:
+        def recursive_load(name, obj):
+            if isinstance(obj, h5py.Dataset):
+                data[name] = obj[:]
+        
+        f.visititems(recursive_load)
+
+    if len(data) == 1:
+        return next(iter(data.values()))
+    else:
+        return data
+
