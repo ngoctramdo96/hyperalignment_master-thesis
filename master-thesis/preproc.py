@@ -26,7 +26,7 @@ base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset" #if use Lapto
 # output_path = os.path.join(base_path, "nsddata_preproc")
 
 # general:
-subjects = range(2, 3)
+subjects = range(3, 4)
 sessions = range(21, 22)       # include session 21 to 30 where all participants have resting-state data
 data_type = "task" # "task" for task data or "resting-state" for resting state data
 
