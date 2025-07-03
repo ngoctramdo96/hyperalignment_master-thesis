@@ -27,7 +27,7 @@ def reshape_data(data_list):
     for data in data_list:
         # Reshape to (voxels, timepoints)
         reshaped = data.reshape(-1, data.shape[3])  # Shape (x*y*z, t)
-        data_reshaped_list.append(reshaped.copy())  # Copy to ensure no view issues
+        data_reshaped_list.append(reshaped.T.copy())  # Copy to ensure no view issues
     return data_reshaped_list
 
 def brain_masking(data_list, brain_mask):
@@ -37,8 +37,6 @@ def brain_masking(data_list, brain_mask):
     Parameters
     ----------
     data_list : list or object
-        A list of 2D NumPy arrays or an object with a `data_list` attribute containing
-        such arrays. Arrays must match `input_shape`.
     brain_mask : ndarray
         A 3D or 1D NumPy array where non-zero values indicate brain voxels.
         If 3D, it is flattened to 1D.
@@ -54,12 +52,9 @@ def brain_masking(data_list, brain_mask):
 
     masked_data_list = []
     for data in data_list:
-        if not isinstance(data, np.ndarray) or data.ndim != 2:
-            raise ValueError("Each data item must be a 2D NumPy array")
-        
-        if data.shape[0] != brain_mask.size:
+        if data.shape[1] != brain_mask.size:
             raise ValueError("brain_mask size does not match data voxel dimension")
-        masked_data = data[brain_mask, :]
+        masked_data = data[:, brain_mask]
         
         masked_data_list.append(masked_data)
 
@@ -316,25 +311,7 @@ def define_targets(data_list, atlas, brain_mask):
     list of ndarray
         A list of 2D arrays of shape (timepoints, n_regions), with mean time series
         per region for each dataset.
-
-    Raises
-    ------
-    TypeError
-        If `data_list` is not a list or doesn't have a `data_list` attribute.
-    ValueError
-        If any data item is not 2D, if shapes mismatch, or no valid regions exist.
     """
-    # Handle input: get list of 2D arrays
-    if hasattr(data_list, 'data_list'):
-        data_iter = data_list.data_list
-    else:
-        data_iter = data_list
-
-    if not isinstance(data_iter, (list, tuple)):
-        raise TypeError("data_list must be a list or have a data_list attribute")
-    if not data_iter:
-        raise ValueError("data_list cannot be empty")
-
     # Flatten atlas and brain_mask if 3D
     atlas = np.asarray(atlas)
     brain_mask = np.asarray(brain_mask)
@@ -357,7 +334,7 @@ def define_targets(data_list, atlas, brain_mask):
         raise ValueError("No valid regions found in the atlas after masking.")
 
     target_ts_list = []
-    for data in data_iter:
+    for data in data_list:
         if not isinstance(data, np.ndarray) or data.ndim != 2:
             raise ValueError("Each data item must be a 2D NumPy array (timepoints x voxels)")
 

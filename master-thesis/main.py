@@ -33,11 +33,11 @@ subject_list = range(3)
 # load resting data in numpy format
 train_data = [nib.load(
         os.path.join(input_path, 
-                     f"subj{subject:02d}_timeseries_session{sess:02d}_run{run_train:02d}_prep.nii.gz")
+                     f"subj{subject+1:02d}_timeseries_session{sess:02d}_run{run_train:02d}_prep.nii.gz")
                      ).get_fdata() for subject in subject_list]
 test_data = [nib.load(
         os.path.join(input_path, 
-                     f"subj{subject:02d}_timeseries_session{sess:02d}_run{run_test:02d}_prep.nii.gz")
+                     f"subj{subject+1:02d}_timeseries_session{sess:02d}_run{run_test:02d}_prep.nii.gz")
                      ).get_fdata() for subject in subject_list]
 
 
@@ -46,7 +46,7 @@ atlas = np.load(os.path.join(template_dir,"harvard_oxford_atlas_5mm.npy"))
 
 #%% 
 ### ALIGNMENT FOR RESTING DATA ###
-reference = 0
+reference = "common"
 aligner = SL_HyperAlign(train_data,
                         reference=reference, 
                         hyp_mode="parcellation",
@@ -134,3 +134,5 @@ print("Mean ISC after", np.mean(isc_after))
 for subject in subject_list:
     isc_train_test = calculate_isc([train_data[subject], test_data[subject]], isc_type="row")
     print(f"ISC between train and test data of subject {subject}: ", isc_train_test)
+
+#%%

@@ -169,14 +169,14 @@ class HyperAlign:
         # Step 1: Reshape data
         if self.data_list[0].ndim == 4:
             # Step 1: Reshape data only if 4D
-            data_reshaped = reshape_data(self.data_list, output_shape="tpxvoxel")
+            data_reshaped = reshape_data(self.data_list)
         else:
             print("Please make sure the input data has shape time x voxel")
 
         # Step 2: Apply brain mask
         data_processed = data_reshaped
         if self.brain_mask is not None:
-            data_processed = brain_masking(data_reshaped, self.brain_mask, input_shape="tpxvoxel")
+            data_processed = brain_masking(data_reshaped, self.brain_mask)
 
         # Step 3: Normalize data
         data_normalized = normalize(
