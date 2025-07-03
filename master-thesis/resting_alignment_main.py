@@ -44,10 +44,13 @@ radius = 20
 normalize_method = "fisher_z"
 svd_mode = "truncated"
 svd_components = 10
-svd_variance_threshold = 0.8
-isc = "new"
+svd_variance_threshold = None
 
-output_dir_name = f'test_hyp-{hyp_mode}_stride{stride}_radius{radius}_{normalize_method}_{svd_mode}svd-{svd_variance_threshold}_{isc}isc'
+if svd_variance_threshold is not None:
+    output_dir_name = f'test_hyp-{hyp_mode}_stride{stride}_radius{radius}_{normalize_method}_{svd_mode}svd-{svd_variance_threshold}'
+else:
+    output_dir_name = f'test_hyp-{hyp_mode}_stride{stride}_radius{radius}_{normalize_method}_{svd_mode}svd-{svd_components}'
+
 output_dir = os.path.join(base_path, output_dir_name)
 
 aligner = SL_HyperAlign(train_data,
@@ -59,10 +62,10 @@ aligner = SL_HyperAlign(train_data,
                         atlas=atlas)
 
 aligner.preprocess_inputs_CHA(normalize_method=normalize_method)
-aligner.sl_align(cal_perf_metrics=True, output_dir=output_dir, 
-                           svd_mode=svd_mode, 
-                           svd_components=svd_components, 
-                           svd_variance_threshold=svd_variance_threshold)
+# aligner.sl_align(cal_perf_metrics=True, output_dir=output_dir, 
+#                            svd_mode=svd_mode, 
+#                            svd_components=svd_components, 
+#                            svd_variance_threshold=svd_variance_threshold)
 
 #%%
 ##### CHECK WITHIN TRAINING DATA L#####
@@ -70,7 +73,12 @@ aligner.sl_align(cal_perf_metrics=True, output_dir=output_dir,
 # Load the file
 data_aft_train = []
 for i in subject_list:
-    file_path = os.path.join(output_dir, f'aligned_subj{i+1:02d}_{hyp_mode}_refsubj{reference+1:02d}.h5')
+    if reference == "common":
+        reference_str = reference
+    else:
+        reference = f'{reference+1:02d}'
+    
+    file_path = os.path.join(output_dir, f'aligned_subj{i+1:02d}_{hyp_mode}_refsubj{reference_str}.h5')
     data_aft_train.append(load_h5py_data(file_path))
 
 data_bef_train = aligner.preprocessed_data_list
@@ -119,8 +127,13 @@ for v in voxel_to_draw:
 #%%
 ###### CROSS-VALIDATION
 transmat = []
-for i in range(2):
-    file_path = os.path.join(output_dir, f'transmat_subj{i+1:02d}_parcellation_refsubj01.h5')
+for i in subject_list:
+    if reference == "common":
+        reference_str = reference
+    else:
+        reference = f'{reference+1:02d}'
+
+    file_path = os.path.join(output_dir, f'transmat_subj{i+1:02d}_parcellation_refsubj{reference_str}.h5')
     with h5py.File(file_path, 'r') as f:
         # print("Keys: %s" % f.keys())
         transmat.append(f['transmat'][:])
@@ -169,7 +182,8 @@ print("Mean ISC after", np.mean(isc_after))
 
 #%%
 # Check correlation between train and test
-for subject in subject_list:
-    isc_train_test = calculate_isc([data_bef_train[subject], data_bef_test[subject]], isc_type="row")
-    print(f"ISC between train and test data of subject {subject}: ", isc_train_test)
 
+for subject in subject_list:
+    isc_train_test = calculate_matrix_correlation(data_bef_train[subject], data_bef_test[subject], mode="row")
+
+print(f"ISC between train and test data of subject {subject}: ", np.mean(isc_train_test))

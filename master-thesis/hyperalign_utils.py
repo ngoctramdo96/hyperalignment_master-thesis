@@ -150,7 +150,7 @@ def calculate_connectivity_matrix(data_list, target_list=None):
 import numpy as np
 from sklearn.utils.extmath import randomized_svd
 
-def calculate_transmat(data, reference, svd_mode="truncated", n_components=30, variance_threshold=None, max_components=200):
+def calculate_transmat(data, reference, svd_mode="truncated", n_components=20, variance_threshold=None, max_components=100):
     """
     Compute the orthogonal Procrustes transformation matrix with optional variance-based component selection.
 
@@ -180,6 +180,16 @@ def calculate_transmat(data, reference, svd_mode="truncated", n_components=30, v
             explained_variance_ratio = (S_temp ** 2) / np.sum(S_temp ** 2)
             cumulative_variance = np.cumsum(explained_variance_ratio)
             n_components = np.searchsorted(cumulative_variance, variance_threshold) + 1
+            
+            # Handle case where threshold not met
+            if n_components > len(cumulative_variance):
+                n_components = len(cumulative_variance)
+                variance_captured = cumulative_variance[-1]
+            else:
+                variance_captured = cumulative_variance[n_components-1]
+
+            print('Final number of components used for SVD:', n_components,
+                'explains {:.4f} of variance.'.format(variance_captured))
             
             # Re-run randomized_svd with final n_components
             U, S, Vt = randomized_svd(X, n_components=n_components, n_iter=5, random_state=42)

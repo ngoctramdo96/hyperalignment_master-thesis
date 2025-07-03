@@ -226,7 +226,7 @@ class HyperAlign:
                 R = calculate_transmat(data, reference, svd_mode, 
                                        n_components=svd_components, 
                                        variance_threshold=svd_variance_threshold, 
-                                       max_components=200)
+                                       max_components=50)
                 aligned_data_list.append(data @ R)
                 
             # SUBSEQUENT ITERATIONS: Refine alignment by aligning each subject to the mean of all previously aligned data
@@ -239,7 +239,7 @@ class HyperAlign:
                     R = calculate_transmat(data, reference, svd_mode,
                                            n_components=svd_components, 
                                            variance_threshold=svd_variance_threshold, 
-                                           max_components=200)
+                                           max_components=50)
                     aligned_data_list.append(data @ R)
                     
                     # Store transformation matrix if last iteration
@@ -258,7 +258,7 @@ class HyperAlign:
                 R = calculate_transmat(data, reference, svd_mode,
                                        n_components=svd_components, 
                                        variance_threshold=svd_variance_threshold, 
-                                       max_components=200)
+                                       max_components=50)
                 aligned_data_list.append(data @ R)
                 transformation_matrices.append(R)
             common_model = reference
