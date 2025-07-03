@@ -44,9 +44,10 @@ radius = 20
 normalize_method = "fisher_z"
 svd_mode = "truncated"
 svd_components = 10
+svd_variance_threshold = 0.8
 isc = "new"
 
-output_dir_name = f'test_hyp-{hyp_mode}_stride{stride}_radius{radius}_{normalize_method}_{svd_mode}svd-{svd_components}_{isc}isc'
+output_dir_name = f'test_hyp-{hyp_mode}_stride{stride}_radius{radius}_{normalize_method}_{svd_mode}svd-{svd_variance_threshold}_{isc}isc'
 output_dir = os.path.join(base_path, output_dir_name)
 
 aligner = SL_HyperAlign(train_data,
@@ -59,7 +60,9 @@ aligner = SL_HyperAlign(train_data,
 
 aligner.preprocess_inputs_CHA(normalize_method=normalize_method)
 aligner.sl_align(cal_perf_metrics=True, output_dir=output_dir, 
-                           svd_mode=svd_mode, svd_components=svd_components)
+                           svd_mode=svd_mode, 
+                           svd_components=svd_components, 
+                           svd_variance_threshold=svd_variance_threshold)
 
 #%%
 ##### CHECK WITHIN TRAINING DATA L#####
