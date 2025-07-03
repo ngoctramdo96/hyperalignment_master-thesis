@@ -17,8 +17,6 @@ class HyperAlign:
     data_list : list or object
         A list of 4D NumPy arrays or an object with a `data_list` attribute containing
         such arrays, representing fMRI data with shape (x, y, z, t).
-    alignment_method : str
-        The hyperalignment method to use (e.g., 'Procrustes').
     reference : str or int
         The reference for alignment: 'common' for iterative common model or an integer
         index for a specific subject's data.
@@ -33,7 +31,7 @@ class HyperAlign:
     preprocessed_data_list : list, optional
         A list of preprocessed 2D NumPy arrays, set by preprocessing methods or empty
     """
-    def __init__(self, data_list, reference, alignment_method="Procrustes", hyp_mode="spatial", brain_mask=None, image_shape=None, atlas = None, preprocessed_data_list=[]):
+    def __init__(self, data_list, reference, hyp_mode="spatial", brain_mask=None, image_shape=None, atlas = None, preprocessed_data_list=[]):
 
         # VALIDATION INPUTS #
         if hasattr(data_list, 'data_list'):
@@ -62,9 +60,6 @@ class HyperAlign:
 
         if len(set(shapes)) > 1:
             raise ValueError("All arrays must have the same shape")
-
-        if not isinstance(alignment_method, str):
-            raise ValueError("alignment_method must be a string")
         
         if not (isinstance(reference, str) and reference == "common") and not (
             isinstance(reference, int) and reference >= 0
@@ -89,7 +84,6 @@ class HyperAlign:
 
         self.data_list = data_list
         self.preprocessed_data_list = preprocessed_data_list
-        self.alignment_method = alignment_method
         self.reference = reference
         self.brain_mask = brain_mask
         self.atlas = atlas
@@ -204,7 +198,7 @@ class HyperAlign:
         
         return self.preprocessed_data_list
 
-    def align(self, cal_perf_metrics=True, preprocessed_data_list=[]):
+    def align(self, cal_perf_metrics=True, preprocessed_data_list=[], svd_mode="truncated", svd_components=30):
         """
         Perform hyperalignment on preprocessed fMRI data.
         Aligns data to a common model (iterative mean) or a specific subject's data,
@@ -220,9 +214,6 @@ class HyperAlign:
         for data in preprocessed_data_list:
             if not isinstance(data, np.ndarray) or data.ndim != 2:
                 raise ValueError("Each item in preprocessed_data_list must be a 2D NumPy array")
-        
-        if not isinstance(cal_perf_metrics, bool):
-            raise ValueError("cal_perf_metrics must be a boolean")
 
 
         # HYPERALIGNMENT TO COMMON MODEL
@@ -231,7 +222,7 @@ class HyperAlign:
             aligned_data_list = [preprocessed_data_list[0]] 
             for data in preprocessed_data_list[1:]:
                 reference = np.mean(aligned_data_list, axis=0)
-                R = calculate_transmat(data, reference, method=self.alignment_method)
+                R = calculate_transmat(data, reference, svd_mode, svd_components)
                 aligned_data_list.append(data @ R)
                 
             # SUBSEQUENT ITERATIONS: Refine alignment by aligning each subject to the mean of all previously aligned data
@@ -240,7 +231,7 @@ class HyperAlign:
                 reference = np.mean(aligned_data_list, axis=0)
                 aligned_data_list = []
                 for data in preprocessed_data_list:
-                    R = calculate_transmat(data, reference, method=self.alignment_method)
+                    R = calculate_transmat(data, reference, svd_mode, svd_components)
                     aligned_data_list.append(data @ R)
                     
                     # Store transformation matrix if last iteration
@@ -256,7 +247,7 @@ class HyperAlign:
             aligned_data_list = []
             transformation_matrices = []
             for data in preprocessed_data_list:
-                R = calculate_transmat(data, reference, method=self.alignment_method)
+                R = calculate_transmat(data, reference, svd_mode, svd_components)
                 aligned_data_list.append(data @ R)
                 transformation_matrices.append(R)
             common_model = reference
@@ -297,8 +288,6 @@ class SL_HyperAlign(HyperAlign):
     data_list : list or object
         A list of 4D NumPy arrays or an object with a `data_list` attribute containing
         such arrays, representing fMRI data with shape (x, y, z, t).
-    alignment_method : str
-        The hyperalignment method to use (e.g., 'Procrustes').
     reference : str or int
         The reference for alignment: 'common' for iterative common model or an integer
         index for a specific subject's data.
@@ -317,7 +306,7 @@ class SL_HyperAlign(HyperAlign):
     radius : int
         Radius of the searchlight cube in voxel units.
     """     
-    def __init__(self, data_list, reference, stride, radius, alignment_method="Procrustes", hyp_mode="spatial", brain_mask=None, atlas=None, image_shape=None):
+    def __init__(self, data_list, reference, stride, radius, hyp_mode="spatial", brain_mask=None, atlas=None, image_shape=None):
         """
         Initialize the SL_HyperAlign class.
         Raises
@@ -325,7 +314,7 @@ class SL_HyperAlign(HyperAlign):
         ValueError
             If `stride` or `radius` is invalid, or if parent class initialization fails.
         """
-        super().__init__(data_list, reference=reference, alignment_method=alignment_method, hyp_mode=hyp_mode, brain_mask=brain_mask, atlas=atlas, image_shape=image_shape)
+        super().__init__(data_list, reference=reference, hyp_mode=hyp_mode, brain_mask=brain_mask, atlas=atlas, image_shape=image_shape)
 
         if not isinstance(stride, int) or stride <= 0:
             raise ValueError("stride must be a positive integer")
@@ -334,7 +323,7 @@ class SL_HyperAlign(HyperAlign):
         self.stride = stride 
         self.radius = radius
             
-    def sl_align(self, output_dir, correct_transmat="zscore", cal_perf_metrics=True):
+    def sl_align(self, output_dir, correct_transmat="zscore", cal_perf_metrics=True, svd_mode="truncated", svd_components=30):
         """
         Perform searchlight-based hyperalignment on preprocessed fMRI data.
 
@@ -413,7 +402,10 @@ class SL_HyperAlign(HyperAlign):
                                     for data in preprocessed_data_list]
 
             # Perform local hyperalignment
-            local_results = self.align(preprocessed_data_list=local_image_data, cal_perf_metrics=cal_perf_metrics)
+            local_results = self.align(preprocessed_data_list=local_image_data, 
+                                       cal_perf_metrics=cal_perf_metrics,
+                                       svd_mode=svd_mode,
+                                       svd_components=svd_components)
             
             # Update transformation matrices
             for subj in range(self.n_subject):
@@ -429,10 +421,15 @@ class SL_HyperAlign(HyperAlign):
                 for key in ['initial_local_disparity', 'final_local_disparity']:
                     base_key = key.replace('local_', '')
                     perf_metrics[key] = local_results['perf_metrics'][base_key][mask].mean()
-
-                for key in ['initial_local_isc', 'final_local_isc', 'initial_local_isc_rep_geo', 'final_local_isc_rep_geo']:
-                    base_key = key.replace('local_', '')
-                    perf_metrics[key] = local_results['perf_metrics'][base_key].mean()
+                
+                if self.hyp_mode == "parcellation":
+                    for key in ['initial_local_isc', 'final_local_isc']:
+                        base_key = key.replace('local_', '')
+                        perf_metrics[key] = local_results['perf_metrics'][base_key].mean()
+                else: 
+                    for key in ['initial_local_isc', 'final_local_isc', 'initial_local_isc_rep_geo', 'final_local_isc_rep_geo']:
+                        base_key = key.replace('local_', '')
+                        perf_metrics[key] = local_results['perf_metrics'][base_key].mean()
 
             # Print progress
             progress = (center_idx + 1) / total_centers * 100

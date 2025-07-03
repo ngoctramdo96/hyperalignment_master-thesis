@@ -18,10 +18,6 @@ base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset"
 input_path = os.path.join(base_path, "nsddata_preproc")
 template_dir = os.path.join(base_path, "nsddata", "templates" )
 
-test_dir = os.path.join(base_path, "test_hyperalignment")
-os.makedirs(os.path.join(test_dir, "task_derived"), exist_ok=True)
-os.makedirs(os.path.join(test_dir, "resting_derived"), exist_ok=True)
-
 #%%
 # LOAD DATA #
 #############
@@ -47,15 +43,31 @@ atlas = np.load(os.path.join(template_dir,"harvard_oxford_atlas_5mm.npy"))
 #%% 
 ### ALIGNMENT FOR RESTING DATA ###
 reference = "common"
+hyp_mode = "parcellation"
+stride = 200 
+radius = 10 
+normalize_method = "fisher_z"
+svd_mode = "truncated"
+svd_components = 30
+isc = "new"
+
+test_dir_name = f'test_hyp-{hyp_mode}_stride{stride}_radius{radius}_{normalize_method}_{svd_mode}svd-{svd_components}_{isc}isc'
+
+test_dir = os.path.join(base_path, test_dir_name)
+os.makedirs(os.path.join(test_dir, "task_derived"), exist_ok=True)
+os.makedirs(os.path.join(test_dir, "resting_derived"), exist_ok=True)
+
 aligner = SL_HyperAlign(train_data,
                         reference=reference, 
-                        hyp_mode="parcellation",
-                        stride=200,
-                        radius=10,
+                        hyp_mode=hyp_mode,
+                        stride=stride,
+                        radius=radius,
                         brain_mask=brain_mask, 
                         atlas=atlas)
-aligner.preprocess_inputs_CHA(normalize_method="fisher_z")
-results = aligner.sl_align(cal_perf_metric=True, output_dir=test_dir)
+
+aligner.preprocess_inputs_CHA(normalize_method=normalize_method)
+results = aligner.sl_align(cal_perf_metrics=True, output_dir=test_dir, 
+                           svd_mode=svd_mode, svd_components=svd_components)
 
 #%%
 ##### CHECK WITHIN TRAINING DATA L#####

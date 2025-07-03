@@ -1,7 +1,5 @@
 import numpy as np
 
-import numpy as np
-
 def calculate_matrix_correlation(data1, data2, mode):
     if mode == "column":
         # Correlate each column (voxel) across timepoints
@@ -102,7 +100,6 @@ def normalize(data_list, method='zscore', axis=1):
             normalized_data = data_centered / data_norm
 
         elif method == "fisher_z":
-            print("Please note that fisher_z is meant for correlation coefficients only")
             normalized_data = np.arctanh(data)
 
         # Normalize
@@ -150,7 +147,7 @@ def calculate_connectivity_matrix(data_list, target_list=None):
 
     return conn_mats
 
-def calculate_transmat(data, reference, method='Procrustes'):
+def calculate_transmat(data, reference, svd_mode="truncated", n_components=30):
     """
     Compute the orthogonal Procrustes transformation matrix.
 
@@ -160,16 +157,6 @@ def calculate_transmat(data, reference, method='Procrustes'):
         2D NumPy array of shape (timepoints, voxels) to be transformed.
     reference : ndarray
         2D NumPy array of shape (timepoints, voxels) as the reference matrix.
-
-    Returns
-    -------
-    ndarray
-        The orthogonal transformation matrix of shape (voxels, voxels).
-
-    Raises
-    ------
-    ValueError
-        If `data` or `reference` is not a 2D array, contains NaNs, or has incompatible shapes.
     """
     from sklearn.utils.extmath import randomized_svd
 
@@ -182,10 +169,11 @@ def calculate_transmat(data, reference, method='Procrustes'):
     if data.shape != reference.shape:
         raise ValueError("data and reference must have the same shape")
 
-    # U, _, Vt = np.linalg.svd(data.T @ reference, full_matrices=False)
+    if svd_mode == "truncated":
+        U, _, Vt = randomized_svd(data.T @reference , n_components=n_components, n_iter=5, random_state=42)
+    elif svd_mode == "full":
+        U, _, Vt = np.linalg.svd(data.T @ reference, full_matrices=False)
 
-    U, _, Vt = randomized_svd(data.T @reference , n_components=30, n_iter=5, random_state=42)
-    
     return U @ Vt
 
 def calculate_isc(data_list, isc_type="row", ref_subject = "common", fisher_z=True):
