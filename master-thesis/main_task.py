@@ -59,11 +59,14 @@ aligner = SL_HyperAlign(train_data,
                         brain_mask=brain_mask, 
                         atlas=atlas)
 
-aligner.preprocess_inputs_RHA(normalize_method=normalize_method)
-aligner.sl_align(cal_perf_metrics=True, output_dir=output_dir, 
-                           svd_mode=svd_mode, 
-                           svd_components=svd_components, 
-                           svd_variance_threshold=svd_variance_threshold)
+aligner.preprocess_inputs_RHA(normalize_method=normalize_method,
+                              output_dir=output_dir)
+
+aligner.sl_align(cal_perf_metrics=True, 
+                 output_dir=output_dir, 
+                 svd_mode=svd_mode, 
+                 svd_components=svd_components, 
+                 svd_variance_threshold=svd_variance_threshold)
 
 #%%
 ##### CHECK WITHIN TRAINING DATA L#####

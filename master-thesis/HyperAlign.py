@@ -100,7 +100,7 @@ class HyperAlign:
         else:
             self.n_voxels = prod(data_iter[0].shape[:-1])
 
-    def preprocess_inputs_RHA(self, normalize_method="zscore"):
+    def preprocess_inputs_RHA(self, normalize_method="zscore", output_dir=None):
         """
         Preprocess fMRI data for regular hyperalignment (RHA), returning timeseries.
 
@@ -136,10 +136,17 @@ class HyperAlign:
             axis=0
         )
 
+        # Save data
+        for subject in range(len(self.data_list)):
+            subj_str = subject+1
+            prep_path = os.path.join(output_dir, f'oriprep_subj{subj_str:02d}_{self.hyp_mode}.h5')
+            with h5py.File(prep_path, 'w') as f:
+                f.create_dataset('oriprep_data', data=data_normalized[subject])
+
         self.preprocessed_data_list = data_normalized
         return data_normalized
 
-    def preprocess_inputs_CHA(self, normalize_method="fisher_z"):
+    def preprocess_inputs_CHA(self, normalize_method="fisher_z", output_dir=None):
         """
         Preprocess fMRI data for connectivity-based hyperalignment (CHA), returning connectivity matrices.
 
@@ -193,8 +200,15 @@ class HyperAlign:
 
             preprocessed_data_list = calculate_connectivity_matrix(data_normalized, target_list)
 
-        # Normalize connectivity matrix 
+        # step 5: Normalize connectivity matrix 
         self.preprocessed_data_list = normalize(preprocessed_data_list, method=normalize_method, axis=0)
+
+        # Save data
+        for subject in range(len(self.data_list)):
+            subj_str = subject+1
+            prep_path = os.path.join(output_dir, f'oriprep_subj{subj_str:02d}_{self.hyp_mode}.h5')
+            with h5py.File(prep_path, 'w') as f:
+                f.create_dataset('oriprep_data', data=data_normalized[subject])
         
         return self.preprocessed_data_list
 
@@ -455,7 +469,7 @@ class SL_HyperAlign(HyperAlign):
             for subj in range(self.n_subject):
                 transformation_matrices = normalize(transformation_matrices, method=correct_transmat, axis=0)
         
-        # SAVE TRANSFORMATION MATRICES AND ALIGNED DATA
+        # SAVE TRANSFORMATION MATRICES, ALIGNED DATA AND PREPROCESSED DATA
         aligned_data_list = []
         for subj in range(self.n_subject):
             subj_str = subj + 1
