@@ -44,7 +44,7 @@ mni_brain_mask = datasets.load_mni152_brain_mask(resolution=resolution)
 if data_type == "resting-state":
     runs = [1, 14]       # 1 and 14 are resting state, the others are task
 elif data_type == "task":
-    runs = range(2, 14)
+    runs = range(3, 14)
 
 for subject in subjects:
     for session in sessions:
@@ -82,7 +82,7 @@ for subject in subjects:
                             base_path=base_path, 
                             fmri_img=normalized_img, 
                             confounds=confounds, 
-                            plot_design_matrix=False, 
+                            plot_designmat=False, 
                             save_beta = False)
                 # beta = nib.load(os.path.join(base_path, "nsddata_preproc", "quality_control", "nsddata_betas", F"subj{subject:02d}_betas_session{session:02d}_run{run:02d}_1mm.nii.gz"))
                 # print("Run", run, ": ", beta.shape)            
@@ -103,6 +103,9 @@ for subject in subjects:
 #%%
 ###### STEP 5 (only for task): EXTRACT NEURAL RESPONSE TO COMMON IMAGES ######
 ##############################################################################
+subjects = range(1,4)
+sessions = range(21, 22)
+runs = range(2, 14)
 
 exp_des = scipy.io.loadmat(os.path.join(base_path, 'nsddata', 'experiments', 'nsd', 'nsd_expdesign.mat'))
 
