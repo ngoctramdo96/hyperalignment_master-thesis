@@ -491,3 +491,27 @@ def extract_data(train_set, test_set, nifti_folder, subjects, output_folder):
     test_data = {k-1: v for k, v in test_data.items()}
 
     return train_data, test_data
+
+
+#%%
+# test
+# base_path = "D:/nsd_tram/natural-scenes-dataset" #if use WindowPC
+# base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset" #if use LaptopLinux
+
+# exp_des = scipy.io.loadmat(os.path.join(base_path, 'nsddata', 'experiments', 'nsd', 'nsd_expdesign.mat'))
+# session_range = range(1, 41)
+# subjects = range(1, 9)
+
+# stimulus_indices_dict, common_images = extract_session_stimuli(
+#     exp_des, session_range, subjects, min_occurrences=2)
+
+# assert len(common_images) == 1000, f"Expected 1000 common images, got {len(common_images)}"
+
+# print("Test passed: common_images has length 1000")
+
+
+# for session in session_range:
+#     shape = stimulus_indices_dict[1][session][0].shape
+#     assert shape == (750,), f"Session {session} has shape {shape}, expected (750,)"
+    
+# print("Test passed: common_images has length 1000 and all sessions have shape (750,)")
