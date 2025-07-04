@@ -131,21 +131,21 @@ for i in subject_list:
     else:
         reference = f'{reference+1:02d}'
 
-    file_path = os.path.join(output_dir, f'transmat_subj{i+1:02d}_parcellation_refsubj{reference_str}.h5')
+    file_path = os.path.join(output_dir, f'transmat_subj{i+1:02d}_{hyp_mode}_refsubj{reference_str}.h5')
     with h5py.File(file_path, 'r') as f:
         # print("Keys: %s" % f.keys())
         transmat.append(f['transmat'][:])
 
-test_data = [nib.load(
-        os.path.join(input_path, 
-                     f"subj{subject+1:02d}_timeseries_session{sess:02d}_run{run_test:02d}_prep.nii.gz")
-                     ).get_fdata() for subject in subject_list]
+test_data = [nib.load(os.path.join(input_path, 
+                                   f"subj{subject+1:02d}_task_test.nii.gz")
+                                   ).get_fdata() for subject in subject_list]
+
 
 preprocessed_test_data = HyperAlign(test_data, 
                                     reference=reference, 
                                     hyp_mode=hyp_mode, 
                                     brain_mask=brain_mask,
-                                    atlas=atlas).preprocess_inputs_CHA(normalize_method=normalize_method)
+                                    atlas=atlas).preprocess_inputs_RHA(normalize_method=normalize_method)
 
 aligned_data_list_test = [preprocessed_test_data[subj] @ transmat[subj] for subj in range(len(transmat))]
 
@@ -180,8 +180,9 @@ print("Mean ISC after", np.mean(isc_after))
 
 #%%
 # Check correlation between train and test
-
+all_isc = []
 for subject in subject_list:
     isc_train_test = calculate_matrix_correlation(data_bef_train[subject], data_bef_test[subject], mode="row")
+    all_isc.append(np.mean(isc_train_test))
 
-print(f"ISC between train and test data of subject {subject}: ", np.mean(isc_train_test))
+print(all_isc)

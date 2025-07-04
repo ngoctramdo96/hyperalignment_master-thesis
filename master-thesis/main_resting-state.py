@@ -47,9 +47,9 @@ svd_components = 10
 svd_variance_threshold = None
 
 if svd_variance_threshold is not None:
-    output_dir_name = f'test_hyp-{hyp_mode}_stride{stride}_radius{radius}_{normalize_method}_{svd_mode}svd-{svd_variance_threshold}'
+    output_dir_name = f'test_resting_hyp-{hyp_mode}_stride{stride}_radius{radius}_{normalize_method}_{svd_mode}svd-{svd_variance_threshold}'
 else:
-    output_dir_name = f'test_hyp-{hyp_mode}_stride{stride}_radius{radius}_{normalize_method}_{svd_mode}svd-{svd_components}'
+    output_dir_name = f'test_resting_hyp-{hyp_mode}_stride{stride}_radius{radius}_{normalize_method}_{svd_mode}svd-{svd_components}'
 
 output_dir = os.path.join(base_path, output_dir_name)
 
@@ -173,7 +173,6 @@ plt.plot([-1,1], [-1,1], color='red', linestyle='--')
 plt.title('ISC Before vs ISC After Alignment')
 plt.xlabel('ISC Before')
 plt.ylabel('ISC After')
-
 plt.legend()
 plt.show()
 
@@ -182,8 +181,7 @@ print("Mean ISC after", np.mean(isc_after))
 
 #%%
 # Check correlation between train and test
-
+all_isc = []
 for subject in subject_list:
     isc_train_test = calculate_matrix_correlation(data_bef_train[subject], data_bef_test[subject], mode="row")
-
-print(f"ISC between train and test data of subject {subject}: ", np.mean(isc_train_test))
+    all_isc.append(np.mean(isc_train_test))
