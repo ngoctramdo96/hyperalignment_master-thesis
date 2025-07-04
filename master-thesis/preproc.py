@@ -103,6 +103,9 @@ for subject in subjects:
 #%%
 ###### STEP 5 (only for task): EXTRACT NEURAL RESPONSE TO COMMON IMAGES ######
 ##############################################################################
+
+# assume task runs are always from 2 to 13 
+
 subjects = range(1,4)
 sessions = range(21, 22)
 runs = range(2, 14)
@@ -116,3 +119,7 @@ stimulus_indices_dict, common_images = extract_session_stimuli(
 # Create training and test exp_des dictionary
 train_set, test_set = create_train_test_dict(
     stimulus_indices_dict, common_images, subjects)
+
+# Create train and test sets
+nifti_folder = os.path.join(base_path, "nsddata_preproc")
+train_data, test_data = extract_data(train_set, test_set, nifti_folder, subjects, output_folder=nifti_folder)

@@ -450,8 +450,7 @@ def extract_data(train_set, test_set, nifti_folder, subjects, output_folder):
                     )
                     for run in range(2, 14)
                 ]
-                img = nib.concat_images(nifti_files)
-                print(f"Session {session} has image shape:", img.shape)
+                img = nib.concat_images(nifti_files, axis=3)
 
                 if example_affine is None:
                     example_affine = img.affine
@@ -459,7 +458,8 @@ def extract_data(train_set, test_set, nifti_folder, subjects, output_folder):
                 img_data = np.asanyarray(img.dataobj[:, :, :, trial])
                 trial_data_list_train.append(img_data)
 
-        train_data[subj] = np.stack(trial_data_list_train, axis=3) # Combine along the last axis (time/trials)
+        key = subj -1 
+        train_data[key] = np.stack(trial_data_list_train, axis=3) # Combine along the last axis (time/trials)
 
         # TEST DATA
         trial_data_list_test = []
@@ -473,8 +473,7 @@ def extract_data(train_set, test_set, nifti_folder, subjects, output_folder):
                     )
                     for run in range(2, 14)
                 ]
-                img = nib.concat_images(nifti_files)
-                print(f"Session {session} has image shape:", img.shape)
+                img = nib.concat_images(nifti_files, axis=3)
 
                 img_data = np.asanyarray(img.dataobj[:, :, :, trial])
                 trial_data_list_test.append(img_data)
@@ -486,7 +485,7 @@ def extract_data(train_set, test_set, nifti_folder, subjects, output_folder):
         test_nifti = nib.Nifti1Image(test_data[subj], affine=example_affine)
 
         os.makedirs(output_folder, exist_ok=True)
-        nib.save(train_nifti, os.path.join(output_folder, f"subj{subj:02d}_train.nii.gz"))
-        nib.save(test_nifti, os.path.join(output_folder, f"subj{subj:02d}_test.nii.gz"))
+        nib.save(train_nifti, os.path.join(output_folder, f"subj{subj:02d}_task_train.nii.gz"))
+        nib.save(test_nifti, os.path.join(output_folder, f"subj{subj:02d}_task_test.nii.gz"))
 
     return train_data, test_data
