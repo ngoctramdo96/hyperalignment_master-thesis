@@ -271,12 +271,12 @@ class HyperAlign:
             perf_metrics["final_disparity"] = calculate_disparity_matrix(aligned_data_list)
 
             # isc
-            perf_metrics["initial_isc"] = calculate_isc(preprocessed_data_list, isc_type="row", ref_subject=self.reference, fisher_z=True)
-            perf_metrics["final_isc"] = calculate_isc(aligned_data_list, isc_type="row", ref_subject=self.reference, fisher_z=True)
+            perf_metrics["initial_isc"] = calculate_isc(preprocessed_data_list, isc_type="row", ref_subject=self.reference, fisher_z=False)
+            perf_metrics["final_isc"] = calculate_isc(aligned_data_list, isc_type="row", ref_subject=self.reference, fisher_z=False)
             
             if self.hyp_mode == "spatial":
-                perf_metrics["inital_isc_rep_geo"] = calculate_isc_rep_geometry(preprocessed_data_list, ref_subject=self.reference, fisher_z=True)
-                perf_metrics["inital_isc_rep_geo"] = calculate_isc_rep_geometry(preprocessed_data_list, ref_subject=self.reference, fisher_z=True)
+                perf_metrics["initial_isc_rep_geo"] = calculate_isc_rep_geometry(preprocessed_data_list, ref_subject=self.reference, fisher_z=False)
+                perf_metrics["final_isc_rep_geo"] = calculate_isc_rep_geometry(aligned_data_list, ref_subject=self.reference, fisher_z=False)
 
         return {
             'aligned_data_list': aligned_data_list,
@@ -429,7 +429,7 @@ class SL_HyperAlign(HyperAlign):
             # Store performance metrics
             if cal_perf_metrics: 
                 mask = ~np.eye(local_results['perf_metrics']['initial_disparity'].shape[0], dtype=bool)
-
+                
                 for key in ['initial_local_disparity', 'final_local_disparity']:
                     base_key = key.replace('local_', '')
                     perf_metrics[key] = local_results['perf_metrics'][base_key][mask].mean()
@@ -437,11 +437,12 @@ class SL_HyperAlign(HyperAlign):
                 if self.hyp_mode == "parcellation":
                     for key in ['initial_local_isc', 'final_local_isc']:
                         base_key = key.replace('local_', '')
-                        perf_metrics[key] = local_results['perf_metrics'][base_key].mean()
-                else: 
+                        perf_metrics[key] = np.mean(local_results['perf_metrics'][base_key])
+                
+                elif self.hyp_mode == "spatial": 
                     for key in ['initial_local_isc', 'final_local_isc', 'initial_local_isc_rep_geo', 'final_local_isc_rep_geo']:
                         base_key = key.replace('local_', '')
-                        perf_metrics[key] = local_results['perf_metrics'][base_key].mean()
+                        perf_metrics[key] = np.mean(local_results['perf_metrics'][base_key])
 
             # Print progress
             progress = (center_idx + 1) / total_centers * 100
