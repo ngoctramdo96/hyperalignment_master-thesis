@@ -384,7 +384,7 @@ def create_train_test_dict(stimulus_indices_dict, common_images, subjects):
 
             for trial, image_id in enumerate(session_stimuli):
 
-                if image_id in common_images and image_id != 0:
+                if image_id in common_images:
                     common_images_location.append(
                         (image_id, session, trial))
 
@@ -396,16 +396,12 @@ def create_train_test_dict(stimulus_indices_dict, common_images, subjects):
             ]
 
             # Separate into training and test.
-            num_occurrences = len(image_occurrences)
-            if num_occurrences > 0:
-                train_items = image_occurrences[:1]
-                test_items = image_occurrences[1:2]
+            train_items = image_occurrences[:1]
+            test_items = image_occurrences[1:2]
 
-                # Store with image_id as key
-                train_set[subj][image_id] = [(session, trial) for _, session, trial in train_items]
-                test_set[subj][image_id] = [(session, trial) for _, session, trial in test_items]
-            else:
-                print(f"Warning: Image {image_id} not found for subject {subj}")
+            # Store with image_id as key
+            train_set[subj][image_id] = [(session, trial) for _, session, trial in train_items]
+            test_set[subj][image_id] = [(session, trial) for _, session, trial in test_items]
 
     return train_set, test_set
 
@@ -419,23 +415,9 @@ def extract_data(train_set, test_set, nifti_folder, subjects, output_folder):
     train_data = {}
     test_data = {}
 
-    # for test common key only
-    train_ids = list(train_set[subjects[0]].keys())
-    test_ids = list(test_set[subjects[0]].keys())
-
     for subj in subjects:
         train_data[subj] = {}
         test_data[subj] = {}
-        
-        subj_train_ids = list(train_set[subj].keys())
-        subj_test_ids = list(test_set[subj].keys())
-        
-        if subj_train_ids != train_ids:
-            raise ValueError(f"Subject {subj} has different training image order than subject {subjects[0]}")
-        if subj_test_ids != test_ids:
-            raise ValueError(f"Subject {subj} has different test image order than subject {subjects[0]}")
-        if train_ids != test_ids:
-            raise ValueError(f"Please reorder the image IDs so that the train and test set have the same image order.")
         
         # TRAIN DATA
         trial_data_list_train = []
@@ -491,7 +473,6 @@ def extract_data(train_set, test_set, nifti_folder, subjects, output_folder):
     test_data = {k-1: v for k, v in test_data.items()}
 
     return train_data, test_data
-
 
 #%%
 # test
