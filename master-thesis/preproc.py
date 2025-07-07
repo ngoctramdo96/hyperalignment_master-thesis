@@ -55,7 +55,7 @@ for subject in subjects:
 
             # Step 1: MNI1mm normalization
             print("Normalizing...")
-            mni_normalize_NSD(subject, session, run, base_path=base_path)
+            # mni_normalize_NSD(subject, session, run, base_path=base_path)
             normalized_img = nib.load(os.path.join(base_path, "nsddata_preproc", "quality_control", "nsddata_timeseries_MNI", F"subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}.nii.gz"))
 
             # Step 2: Denoise + GLM 

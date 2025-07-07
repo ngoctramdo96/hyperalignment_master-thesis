@@ -252,8 +252,7 @@ def downsampling(subject, session, run, base_path,
     func = image.resample_img(fmri_img, 
                              target_affine=target_affine, 
                              target_shape=target_shape, 
-                             interpolation=interpmethod,
-                             n_jobs=-1)
+                             interpolation=interpmethod)
     del fmri_img
 
     # mask data
