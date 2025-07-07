@@ -134,12 +134,12 @@ def denoise(subject, session, run, base_path, fmri_img, output_type="cleaned_dat
                     # generated: the standard-resolution version was prepared at a spatial resolution of 1.8 mm and a temporal resolution of
                     # 1.333 s, whereas the high-resolution version was prepared at a spatial resolution of 1 mm and a temporal resolution of
                     # 1.000 s - which is the version in used now, so t_r=1 
-                    detrend=True, standardize=False)
+                    detrend=True, standardize=False, n_jobs=-1)
         
         # add mean back to be able to calculate tSNR if you wish to check for it
         if add_mean_back:
-            voxel_mean_img = image.math_img("img.mean(-1, keepdims=True)", img=fmri_img)
-            cleaned_img = image.math_img("cleaned + mean_img", cleaned=cleaned_img, mean_img=voxel_mean_img)
+            voxel_mean_img = image.math_img("img.mean(-1, keepdims=True)", img=fmri_img, njobs=-1)
+            cleaned_img = image.math_img("cleaned + mean_img", cleaned=cleaned_img, mean_img=voxel_mean_img, njob=-1)
     
     ### SAVE RESULTS ###
         if save:
@@ -192,7 +192,7 @@ def glm(subject, session, run, base_path, fmri_img, confounds,
         fmri_img = image.index_img(fmri_img, slice(0, len(design)))
     
     # Set up and fit GLM
-    glm = FirstLevelModel(t_r=1, hrf_model="glover", high_pass=0.01, drift_model="cosine")
+    glm = FirstLevelModel(t_r=1, hrf_model="glover", high_pass=0.01, drift_model="cosine", n_jobs=-1)
     glm = glm.fit(fmri_img, events=events_df, confounds=confounds)
 
     # Compute betas
@@ -252,7 +252,8 @@ def downsampling(subject, session, run, base_path,
     func = image.resample_img(fmri_img, 
                              target_affine=target_affine, 
                              target_shape=target_shape, 
-                             interpolation=interpmethod)
+                             interpolation=interpmethod,
+                             n_jobs=-1)
     del fmri_img
 
     # mask data
