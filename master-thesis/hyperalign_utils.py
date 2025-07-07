@@ -120,16 +120,8 @@ def calculate_connectivity_matrix(data_list, target_list=None):
         Target matrix of shape (timepoints, num_targets). If None, computes
         voxel-to-voxel correlations. Default is None.
     """
-    # VALIDATE INPUTS
-    if target_list is not None:
-        for target in target_list:
-            target = np.asarray(target)
-            if target.ndim == 1:
-                target = target.reshape(-1, 1)
-            if target.ndim != 2:
-                raise ValueError("targets must be a 1D or 2D array")
 
-        num_timepoints_targets, num_targets = target_list[0].shape
+    num_targets = target_list[0].shape[1]
 
     conn_mats = []
     for subj in range(len(data_list)):
@@ -285,11 +277,6 @@ def calculate_disparity_matrix(data_list):
     ndarray
         A matrix of shape (n_subjects, n_subjects) containing Frobenius norm disparities.
     """
-    if not isinstance(data_list, (list, tuple)):
-        raise TypeError("data_list must be a list")
-    if not data_list:
-        raise ValueError("data_list cannot be empty")
-
     n_subjects = len(data_list)
     for data in data_list:
         if not isinstance(data, np.ndarray) or data.ndim != 2:
@@ -366,6 +353,8 @@ def define_targets(data_list, atlas, brain_mask):
             if not np.any(region_voxel_indices):
                 continue  # Skip empty regions
             region_data = data[:, region_voxel_indices]
+            if region_data.ndim == 1:
+                region_data = region_data[:, np.newaxis]
             target_ts[:, i] = np.mean(region_data, axis=1)
 
         target_ts_list.append(target_ts)
