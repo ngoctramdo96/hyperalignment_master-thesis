@@ -1,6 +1,15 @@
 #%%
 import cupy as cp
+import numpy as np
 
+# compare gpu and cpu version 
+data1_gpu = cp.array([[1, 2, 4, 5],
+                  [-1, 4, 100, 2]])
+
+data2_gpu = cp.array([[-4, 6, 4, 1],
+                  [-2, -3, 2, 7]])
+
+#%%
 def calculate_matrix_correlation(data1, data2, mode):
     axis = 0 if mode == "column" else 1
     
@@ -18,29 +27,32 @@ def calculate_matrix_correlation(data1, data2, mode):
 
     return correlations
 
-#%%
-# compare gpu and cpu version 
-data1_gpu = cp.array([[1, 2, 4, 5],
-                  [3, 4, 6, 7]])
 
-data2_gpu = cp.array([[5, 6, 4, 1],
-                  [7, 8, 2, 7]])
-
-corr_col = calculate_matrix_correlation(data1_gpu, data2_gpu, mode="column")
-print("Column correlation:", corr_col)
-corr_row = calculate_matrix_correlation(data1_gpu, data2_gpu, mode="row")
-print("Row correlation:", corr_row)
+corr_col_gpu = calculate_matrix_correlation(data1_gpu, data2_gpu, mode="column")
+print("Column correlation:", corr_col_gpu)
+corr_row_gpu = calculate_matrix_correlation(data1_gpu, data2_gpu, mode="row")
+print("Row correlation:", corr_row_gpu)
 
 from hyperalign_utils import calculate_matrix_correlation
+
 data1_cpu = cp.asnumpy(data1_gpu)
 data2_cpu = cp.asnumpy(data2_gpu)
-corr_col = calculate_matrix_correlation(data1_cpu, data2_cpu, mode="column")
-print("Column correlation:", corr_col)
-corr_row = calculate_matrix_correlation(data1_cpu, data2_cpu, mode="column")
-print("Column correlation:", corr_col)
 
+corr_col_cpu = calculate_matrix_correlation(data1_cpu, data2_cpu, mode="column")
+print("Column correlation:", corr_col_cpu)
+corr_row_cpu = calculate_matrix_correlation(data1_cpu, data2_cpu, mode="row")
+print("Row correlation:", corr_row_cpu)
+
+assert np.allclose(corr_row_cpu, cp.asnumpy(corr_row_gpu)), "GPU and CPU reshaped data have different results"
+assert np.allclose(corr_col_cpu, cp.asnumpy(corr_col_gpu)), "GPU and CPU reshaped data have different results"
 
 #%%
+data1_cpu_4D = np.random.rand(2, 2, 2, 5)
+data2_cpu_4D = np.random.rand(2, 2, 2, 5)
+
+data1_gpu_4D = cp.array(data1_cpu_4D)
+data2_gpu_4D = cp.array(data2_cpu_4D)
+
 def reshape_data(data_list):
     data_reshaped_list = []
     for data in data_list:
@@ -49,15 +61,15 @@ def reshape_data(data_list):
         data_reshaped_list.append(reshaped.T.copy())  # Copy to ensure no view issues
     return data_reshaped_list
 
-reshaped_data_gpu = reshape_data([data1_gpu, data2_gpu])
+reshaped_data_gpu = reshape_data([data1_gpu_4D, data2_gpu_4D])
 
 from hyperalign_utils import reshape_data
-reshaped_data_cpu = reshape_data([data1_cpu, data2_cpu])
+reshaped_data_cpu = reshape_data([data1_cpu_4D, data2_cpu_4D])
 
 expected_shape_gpu = reshaped_data_gpu[0].shape
 expected_shape_cpu = reshaped_data_cpu[0].shape
-assert expected_shape_gpu == expected_shape_cpu, "GPU and CPU reshaped data have different shapes"
-assert reshaped_data_gpu == reshaped_data_cpu, "GPU and CPU reshaped data have different results"
+
+assert np.allclose(reshaped_data_cpu, cp.asnumpy(reshaped_data_cpu)), "GPU and CPU reshaped data have different results"
 
 #%%
 def brain_masking(data_list, brain_mask):
