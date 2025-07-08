@@ -192,7 +192,7 @@ def glm(subject, session, run, base_path, fmri_img, confounds,
         fmri_img = image.index_img(fmri_img, slice(0, len(design)))
     
     # Set up and fit GLM
-    glm = FirstLevelModel(t_r=1, hrf_model="glover", high_pass=0.01, drift_model="cosine", n_jobs=-1)
+    glm = FirstLevelModel(t_r=1, hrf_model="glover", high_pass=0.01, drift_model="cosine", n_jobs=1)
     glm = glm.fit(fmri_img, events=events_df, confounds=confounds)
 
     # Compute betas

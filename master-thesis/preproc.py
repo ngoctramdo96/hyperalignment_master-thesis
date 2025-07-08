@@ -26,9 +26,9 @@ base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset" #if use Lapto
 # output_path = os.path.join(base_path, "nsddata_preproc")
 
 # general:
-subjects = range(1, 4)
-sessions = range(23, 24)       # include session 21 to 30 where all participants have resting-state data
-data_type = "resting-state" # "task" for task data or "resting-state" for resting state data
+subjects = range(3, 4)
+sessions = range(22, 23)       # include session 21 to 30 where all participants have resting-state data
+data_type = "task" # "task" for task data or "resting-state" for resting state data
 
 # for downsampling
 resolution = 5 # desired reoslution for downsampling 
@@ -44,7 +44,7 @@ mni_brain_mask = datasets.load_mni152_brain_mask(resolution=resolution)
 if data_type == "resting-state":
     runs = [1, 14]       # 1 and 14 are resting state, the others are task
 elif data_type == "task":
-    runs = range(3, 14)
+    runs = range(8, 14)
 
 for subject in subjects:
     for session in sessions:
@@ -55,7 +55,7 @@ for subject in subjects:
 
             # Step 1: MNI1mm normalization
             print("Normalizing...")
-            # mni_normalize_NSD(subject, session, run, base_path=base_path)
+            mni_normalize_NSD(subject, session, run, base_path=base_path)
             normalized_img = nib.load(os.path.join(base_path, "nsddata_preproc", "quality_control", "nsddata_timeseries_MNI", F"subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}.nii.gz"))
 
             # Step 2: Denoise + GLM 

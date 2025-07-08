@@ -121,8 +121,6 @@ def calculate_connectivity_matrix(data_list, target_list=None):
         voxel-to-voxel correlations. Default is None.
     """
 
-    num_targets = target_list[0].shape[1]
-
     conn_mats = []
     for subj in range(len(data_list)):
         if target_list is None:
@@ -131,6 +129,7 @@ def calculate_connectivity_matrix(data_list, target_list=None):
             conn_mat = np.nan_to_num(conn_mat, nan=0.0)
             np.fill_diagonal(conn_mat, 1.0)
         else:
+            num_targets = target_list[0].shape[1]
             # Target-to-Voxel Correlation
             conn_mat = np.corrcoef(target_list[subj], data_list[subj], rowvar=False)[:num_targets, num_targets:]
             conn_mat = np.nan_to_num(conn_mat, nan=0.0)
@@ -187,8 +186,7 @@ def calculate_transmat(data, reference, svd_mode="truncated", n_components=20, v
             U, S, Vt = randomized_svd(X, n_components=n_components, n_iter=5, random_state=42)
         else:
             U, S, Vt = randomized_svd(X, n_components=n_components, n_iter=5, random_state=42)
-    else:
-        raise ValueError("svd_mode must be 'truncated' or 'full'.")
+
 
     return U @ Vt
 
@@ -212,7 +210,10 @@ def calculate_isc(data_list, isc_type="row", ref_subject = "common", fisher_z=Tr
         if ref_subject == "common":
             # Compute mean of all *other* subjects (leave-one-out)
             others = [data_list[j] for j in range(n_subjects) if j != i]
-            ref_data = np.mean(others, axis=0)
+            if len(others) == 1:
+                ref_data = others[0]
+            else: 
+                ref_data = np.mean(others, axis=0) # axis = 0 mean elementwise between matrices
         else:
             ref_data = data_list[ref_subject]
 
