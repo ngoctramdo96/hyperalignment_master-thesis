@@ -48,17 +48,17 @@ for subject in subjects:
             print('Session: ', session)
             print("Run: ", run)
 
-            if run in [1,14]:
-                data_type = "resting-state"
-            elif run in range(2, 14):
-                data_type = "task"
-
             # Step 1: MNI1mm normalization
             print("Normalizing...")
             mni_normalize_NSD(subject, session, run, base_path=base_path)
             normalized_img = nib.load(os.path.join(base_path, "nsddata_preproc", "quality_control", "nsddata_timeseries_MNI", F"subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}.nii.gz"))
 
-            # Step 2: Denoise + GLM 
+            # Step 2: Denoise + GLM
+            if run in [1,14]:
+                data_type = "resting-state"
+            elif run in range(2, 14):
+                data_type = "task"
+
             if data_type == "resting-state":
                 print("Denoising...")
                 # denoise by regress out motion and physiological signal
