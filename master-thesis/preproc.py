@@ -28,7 +28,7 @@ base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset" #if use Lapto
 # general:
 subjects = range(2, 4)
 sessions = range(23, 24)       # include session 21 to 30 where all participants have resting-state data
-data_type = "task" # "task" for task data or "resting-state" for resting state data
+runs = range(1, 15)
 
 # for downsampling
 resolution = 5 # desired reoslution for downsampling 
@@ -41,17 +41,17 @@ mni_brain_mask = datasets.load_mni152_brain_mask(resolution=resolution)
 ##### PRERPOCESS #####
 ######################
 
-if data_type == "resting-state":
-    runs = [1, 14]       # 1 and 14 are resting state, the others are task
-elif data_type == "task":
-    runs = range(2, 14)
-
 for subject in subjects:
     for session in sessions:
         for run in runs:
             print('Subject: ', subject)
             print('Session: ', session)
             print("Run: ", run)
+
+            if run in [1,14]:
+                data_type = "resting-state"
+            elif run in range(2, 14):
+                data_type = "task"
 
             # Step 1: MNI1mm normalization
             print("Normalizing...")
