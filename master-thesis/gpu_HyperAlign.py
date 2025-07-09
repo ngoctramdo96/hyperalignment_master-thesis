@@ -76,6 +76,7 @@ class HyperAlign:
         else:
             self.n_voxels = x * y * z
 
+    # fix me: compare results with CPU - DIFFERENT RESULTS
     def preprocess_inputs_RHA(self, normalize_method="zscore", save=True):
         """
         Preprocess fMRI data for RHA: reshape + brain mask + normalize 
@@ -120,7 +121,7 @@ class HyperAlign:
         data_normalized = normalize(
             data_masked,
             method=normalize_method,
-            along="columns"
+            within="columns"
         )
 
         # Save data
@@ -208,15 +209,18 @@ class HyperAlign:
         Aligns data to a common model (iterative mean) or a specific subject's data,
         depending on the reference specified during initialization.
         """
-        if preprocessed_data_list is None:
-            preprocessed_data_list = self.preprocessed_data_list
+        if preprocessed_data is None:
+            preprocessed_data = self.preprocessed_data
 
         # HYPERALIGNMENT TO COMMON MODEL
         if self.reference == "common":
             # FIRST ITERATION: Iteratively align each subject to mean of previously aligned data
-            aligned_data_list = [preprocessed_data[0]] 
-            for data in preprocessed_data[1:]:
-                reference = np.mean(aligned_data_list, axis=0)
+            aligned_data = cp.empty(preprocessed_data.shape)
+            aligned_data[0, :, :] = [preprocessed_data[0, :, :]]
+
+            for data in preprocessed_data[1:, :, :]:
+                reference = cp.mean(aligned_data_list, axis=0)
+                
                 R = calculate_transmat(data, reference, svd_mode, 
                                        n_components=svd_components, 
                                        variance_threshold=svd_variance_threshold, 

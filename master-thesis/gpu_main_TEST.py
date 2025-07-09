@@ -24,7 +24,6 @@ template_dir = os.path.join(base_path, "nsddata", "templates" )
 sess = 21
 subject_list = range(3)
 
-# load resting data in numpy format
 train_data = [nib.load(
         os.path.join(input_path, 
                      f"subj{subject+1:02d}_task_train.nii.gz")
@@ -48,7 +47,31 @@ aligner = HyperAlign(train_data,
                     hyp_mode=hyp_mode,
                     brain_mask=brain_mask)
 
-aligner.preprocess_inputs_RHA(normalize_method=normalize_method,
-                              save=False,
-                              output_dir=None)
+gpu = aligner.preprocess_inputs_RHA(normalize_method=normalize_method, save=False).get()
 
+#%%
+from HyperAlign import * 
+from hyperalign_utils import *
+
+# load resting data in numpy format
+train_data = [nib.load(
+        os.path.join(input_path, 
+                     f"subj{subject+1:02d}_task_train.nii.gz")
+                     ).get_fdata() for subject in subject_list]
+
+brain_mask = datasets.load_mni152_brain_mask(resolution=5).get_fdata()
+aligner = HyperAlign(train_data,
+                    reference=reference, 
+                    hyp_mode=hyp_mode,
+                    brain_mask=brain_mask)
+
+cpu = np.array(aligner.preprocess_inputs_RHA(normalize_method=normalize_method, save=False))
+
+#%%
+np.allclose(gpu, cpu)
+diff = cpu - gpu 
+plt.plot(diff.flatten())
+print(diff.min())
+print(diff.max())
+
+#%%
