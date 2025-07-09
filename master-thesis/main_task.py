@@ -31,7 +31,6 @@ train_data = [nib.load(
                      ).get_fdata() for subject in subject_list]
 
 brain_mask = datasets.load_mni152_brain_mask(resolution=5).get_fdata()
-atlas = np.load(os.path.join(template_dir,"harvard_oxford_atlas_5mm.npy"))
 
 #%% 
 ### ALIGNMENT ###
@@ -56,8 +55,7 @@ aligner = SL_HyperAlign(train_data,
                         hyp_mode=hyp_mode,
                         stride=stride,
                         radius=radius,
-                        brain_mask=brain_mask, 
-                        atlas=atlas)
+                        brain_mask=brain_mask)
 
 aligner.preprocess_inputs_RHA(normalize_method=normalize_method,
                               output_dir=output_dir)
