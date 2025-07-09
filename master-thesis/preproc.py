@@ -26,8 +26,8 @@ base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset" #if use Lapto
 # output_path = os.path.join(base_path, "nsddata_preproc")
 
 # general:
-subjects = range(3, 4)
-sessions = range(22, 23)       # include session 21 to 30 where all participants have resting-state data
+subjects = range(2, 4)
+sessions = range(23, 24)       # include session 21 to 30 where all participants have resting-state data
 data_type = "task" # "task" for task data or "resting-state" for resting state data
 
 # for downsampling
@@ -44,7 +44,7 @@ mni_brain_mask = datasets.load_mni152_brain_mask(resolution=resolution)
 if data_type == "resting-state":
     runs = [1, 14]       # 1 and 14 are resting state, the others are task
 elif data_type == "task":
-    runs = range(8, 14)
+    runs = range(2, 14)
 
 for subject in subjects:
     for session in sessions:
@@ -66,7 +66,7 @@ for subject in subjects:
                                        output_type="cleaned_data",
                                        base_path=base_path,
                                        fmri_img=normalized_img, 
-                                       save=False, add_mean_back=False)
+                                       save=True, add_mean_back=False)
             
             elif data_type == "task":
                 # create confound
@@ -83,7 +83,7 @@ for subject in subjects:
                             fmri_img=normalized_img, 
                             confounds=confounds, 
                             plot_designmat=False, 
-                            save_beta = False)
+                            save_beta = True)
                 # beta = nib.load(os.path.join(base_path, "nsddata_preproc", "quality_control", "nsddata_betas", F"subj{subject:02d}_betas_session{session:02d}_run{run:02d}_1mm.nii.gz"))
                 # print("Run", run, ": ", beta.shape)            
             
