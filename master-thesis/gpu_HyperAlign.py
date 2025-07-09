@@ -201,20 +201,21 @@ class HyperAlign:
 
 
 # fix me, continue here, check HyperAlign for task first 
-    def align(self, cal_perf_metrics=True, svd_mode="truncated", 
-              svd_components=30, svd_variance_threshold=0.8):
+    def align(self, cal_perf_metrics=True, preprocessed_data=None, # for using inside searchlight 
+              svd_mode="truncated", svd_components=30, svd_variance_threshold=0.8):
         """
         Perform hyperalignment on preprocessed fMRI data.
         Aligns data to a common model (iterative mean) or a specific subject's data,
         depending on the reference specified during initialization.
         """
+        if preprocessed_data_list is None:
+            preprocessed_data_list = self.preprocessed_data_list
 
         # HYPERALIGNMENT TO COMMON MODEL
         if self.reference == "common":
             # FIRST ITERATION: Iteratively align each subject to mean of previously aligned data
-            print('Iter1')
-            aligned_data_list = [preprocessed_data_list[0]] 
-            for data in preprocessed_data_list[1:]:
+            aligned_data_list = [preprocessed_data[0]] 
+            for data in preprocessed_data[1:]:
                 reference = np.mean(aligned_data_list, axis=0)
                 R = calculate_transmat(data, reference, svd_mode, 
                                        n_components=svd_components, 
@@ -225,7 +226,6 @@ class HyperAlign:
             # SUBSEQUENT ITERATIONS: Refine alignment by aligning each subject to the mean of all previously aligned data
             transformation_matrices = []
             for iter in range(2):
-                print(f'Iter{iter+2}')
                 reference = np.mean(aligned_data_list, axis=0)
                 aligned_data_list = []
                 for data in preprocessed_data_list:

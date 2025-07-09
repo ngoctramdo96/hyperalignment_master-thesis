@@ -204,7 +204,7 @@ class HyperAlign:
         """
         # VALIDATION data_list
         if preprocessed_data_list is None:
-            data_list = self.preprocessed_data_list
+            preprocessed_data_list = self.preprocessed_data_list
             
         if len(preprocessed_data_list) == 0:
             raise ValueError("Please assign the preprocessed_data_list attribute or using preprocess method to calculate one")
