@@ -16,31 +16,31 @@ def reshape_data(data_batch):
     return data_reshaped
 
 # ##### TEST #####
-data1_cpu_4D = np.random.rand(41, 48, 39, 300)
-data2_cpu_4D = np.random.rand(41, 48, 39, 300)
-data3_cpu_4D = np.random.rand(41, 48, 39, 300)
+# data1_cpu_4D = np.random.rand(41, 48, 39, 300)
+# data2_cpu_4D = np.random.rand(41, 48, 39, 300)
+# data3_cpu_4D = np.random.rand(41, 48, 39, 300)
 
 
-data1_gpu_4D = cp.array(data1_cpu_4D)
-data2_gpu_4D = cp.array(data2_cpu_4D)
-data3_gpu_4D = cp.array(data3_cpu_4D)
+# data1_gpu_4D = cp.array(data1_cpu_4D)
+# data2_gpu_4D = cp.array(data2_cpu_4D)
+# data3_gpu_4D = cp.array(data3_cpu_4D)
 
-all_data_gpu_4D = cp.stack([data1_gpu_4D, data2_gpu_4D])
+# all_data_gpu_4D = cp.stack([data1_gpu_4D, data2_gpu_4D])
 
-reshaped_data_gpu = reshape_data(all_data_gpu_4D)
+# reshaped_data_gpu = reshape_data(all_data_gpu_4D)
 
-from hyperalign_utils import reshape_data
-reshaped_data_cpu = reshape_data([data1_cpu_4D, data2_cpu_4D])
+# from hyperalign_utils import reshape_data
+# reshaped_data_cpu = reshape_data([data1_cpu_4D, data2_cpu_4D])
 
-for i in range(len(reshaped_data_cpu)):
-    assert np.allclose(reshaped_data_cpu[i], cp.asnumpy(reshaped_data_gpu[i])), "GPU and CPU reshaped data have different results"
+# for i in range(len(reshaped_data_cpu)):
+#     assert np.allclose(reshaped_data_cpu[i], cp.asnumpy(reshaped_data_gpu[i])), "GPU and CPU reshaped data have different results"
 
-for i in range(len(reshaped_data_cpu)):
-    print(reshaped_data_cpu[i].shape)
-    print(reshaped_data_gpu[i].shape)
+# for i in range(len(reshaped_data_cpu)):
+#     print(reshaped_data_cpu[i].shape)
+#     print(reshaped_data_gpu[i].shape)
 
-print(reshaped_data_cpu[0])
-print(reshaped_data_gpu[0])
+# print(reshaped_data_cpu[0])
+# print(reshaped_data_gpu[0])
 
 #%%
 def calculate_matrix_correlation(data1, data2, mode):
@@ -60,21 +60,21 @@ def calculate_matrix_correlation(data1, data2, mode):
 
     return correlations
 
-##### TEST #####
-corr_col_gpu = calculate_matrix_correlation(reshaped_data_gpu[0], reshaped_data_gpu[1], mode="column")
-print("Column correlation:", corr_col_gpu)
-corr_row_gpu = calculate_matrix_correlation(reshaped_data_gpu[0], reshaped_data_gpu[1], mode="row")
-print("Row correlation:", corr_row_gpu)
+# ##### TEST #####
+# corr_col_gpu = calculate_matrix_correlation(reshaped_data_gpu[0], reshaped_data_gpu[1], mode="column")
+# print("Column correlation:", corr_col_gpu)
+# corr_row_gpu = calculate_matrix_correlation(reshaped_data_gpu[0], reshaped_data_gpu[1], mode="row")
+# print("Row correlation:", corr_row_gpu)
 
-from hyperalign_utils import calculate_matrix_correlation
+# from hyperalign_utils import calculate_matrix_correlation
 
-corr_col_cpu = calculate_matrix_correlation(reshaped_data_cpu[0], reshaped_data_cpu[1], mode="column")
-print("Column correlation:", corr_col_cpu)
-corr_row_cpu = calculate_matrix_correlation(reshaped_data_cpu[0], reshaped_data_cpu[1], mode="row")
-print("Row correlation:", corr_row_cpu)
+# corr_col_cpu = calculate_matrix_correlation(reshaped_data_cpu[0], reshaped_data_cpu[1], mode="column")
+# print("Column correlation:", corr_col_cpu)
+# corr_row_cpu = calculate_matrix_correlation(reshaped_data_cpu[0], reshaped_data_cpu[1], mode="row")
+# print("Row correlation:", corr_row_cpu)
 
-assert np.allclose(corr_row_cpu, cp.asnumpy(corr_row_gpu)), "GPU and CPU reshaped data have different results"
-assert np.allclose(corr_col_cpu, cp.asnumpy(corr_col_gpu)), "GPU and CPU reshaped data have different results"
+# assert np.allclose(corr_row_cpu, cp.asnumpy(corr_row_gpu)), "GPU and CPU reshaped data have different results"
+# assert np.allclose(corr_col_cpu, cp.asnumpy(corr_col_gpu)), "GPU and CPU reshaped data have different results"
 
 
 #%%
@@ -102,21 +102,21 @@ def brain_masking(data_batch, brain_mask):
     return masked_data
 
 
-##### TEST #####
-from nilearn import datasets
-resolution = 5 
-mni_brain_mask = cp.array(datasets.load_mni152_brain_mask(resolution=5).get_fdata())
-masked_gpu_data = brain_masking(reshaped_data_gpu, brain_mask=mni_brain_mask)
+# ##### TEST #####
+# from nilearn import datasets
+# resolution = 5 
+# mni_brain_mask = cp.array(datasets.load_mni152_brain_mask(resolution=5).get_fdata())
+# masked_gpu_data = brain_masking(reshaped_data_gpu, brain_mask=mni_brain_mask)
 
-from hyperalign_utils import brain_masking
-masked_cpu_data = brain_masking(reshaped_data_cpu, brain_mask=cp.asnumpy(mni_brain_mask))
+# from hyperalign_utils import brain_masking
+# masked_cpu_data = brain_masking(reshaped_data_cpu, brain_mask=cp.asnumpy(mni_brain_mask))
 
-assert np.allclose(masked_cpu_data, cp.asnumpy(masked_gpu_data)), "GPU and CPU have different results"
+# assert np.allclose(masked_cpu_data, cp.asnumpy(masked_gpu_data)), "GPU and CPU have different results"
 
-for i in range(len(masked_cpu_data)):
-    assert np.all(masked_gpu_data[i].get() == masked_cpu_data[i]) , "GPU and CPU have different results"
-    diff = masked_gpu_data[i].get() - masked_cpu_data[i]
-    print(np.unique(diff))
+# for i in range(len(masked_cpu_data)):
+#     assert np.all(masked_gpu_data[i].get() == masked_cpu_data[i]) , "GPU and CPU have different results"
+#     diff = masked_gpu_data[i].get() - masked_cpu_data[i]
+#     print(np.unique(diff))
 
 #%%
 def normalize(data_batch, method='zscore', within='columns'):
@@ -160,6 +160,10 @@ def normalize(data_batch, method='zscore', within='columns'):
 
     # Center the data along the specified axis
     data_centered = data_batch - cp.mean(data_batch, axis=axis, keepdims=True)
+    print(data_batch.shape)
+    print(data_centered.shape)
+    print(cp.mean(data_batch, axis=axis, keepdims=True).shape)
+
 
     # Compute normalization factor
     if method == 'euclidean':
@@ -175,24 +179,33 @@ def normalize(data_batch, method='zscore', within='columns'):
     return normalized_data_batch
 
 ##### TEST ####
-test_mode = "euclidean"
-within = "rows"
-normalized_data_gpu = normalize(masked_gpu_data, method=test_mode, within=within)
+
+# data_gpu = cp.array([[[5000,3,4,1],
+#                       [2,3,1,7]],
+#                       [[2,3,4,1],
+#                       [2,3,1,7]]])
+
+# data_cpu = data_gpu.get()
+
+# test_mode = "euclidean"
+# within = "columns"
+# normalized_data_gpu = normalize(data_gpu, method=test_mode, within=within)
 
 
-from hyperalign_utils import normalize
-if within == "columns":
-    axis = 0
-else:
-    axis = 1
-normalized_data_cpu = normalize(masked_cpu_data, method=test_mode, axis=axis)
-normalized_data_cpu = np.stack(normalized_data_cpu)
+# from hyperalign_utils import normalize
+# if within == "columns":
+#     axis = 0
+# else:
+#     axis = 1
 
-assert np.allclose(normalized_data_cpu, cp.asnumpy(normalized_data_gpu)), "GPU and CPU have different results"
+# normalized_data_cpu = normalize(data_cpu, method=test_mode, axis=axis)
+# normalized_data_cpu = np.stack(normalized_data_cpu)
 
-for i in range(len(normalized_data_cpu)):
-    diff = normalized_data_gpu[i].get() - normalized_data_cpu[i]
-    print(diff.mean(), diff.max())
+# assert np.allclose(normalized_data_cpu, cp.asnumpy(normalized_data_gpu)), "GPU and CPU have different results"
+
+# for i in range(len(normalized_data_cpu)):
+#     diff = normalized_data_gpu[i].get() - normalized_data_cpu[i]
+#     print(diff.mean(), diff.max())
 
 #%%
 def calculate_connectivity_matrix(data_batch, target_batch=None):

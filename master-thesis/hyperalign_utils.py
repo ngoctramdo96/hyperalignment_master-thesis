@@ -58,7 +58,7 @@ def brain_masking(data_list, brain_mask):
 
     return masked_data_list
 
-def normalize(data_list, method='zscore', axis=1):
+def normalize(data_list, method='zscore', axis=0):
     """
     Normalize each 2D data matrix in the input using the specified method.
 
