@@ -26,8 +26,8 @@ base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset" #if use Lapto
 # output_path = os.path.join(base_path, "nsddata_preproc")
 
 # general:
-subjects = range(1, 3)
-sessions = range(24, 25)       # include session 21 to 30 where all participants have resting-state data
+subjects = range(1, 2)
+sessions = range(25, 26)       # include session 21 to 30 where all participants have resting-state data
 runs = range(1, 15)
 
 # for downsampling

@@ -211,72 +211,73 @@ class HyperAlign:
         """
         if preprocessed_data is None:
             preprocessed_data = self.preprocessed_data
+        
+        transformation_matrices = cp.empty(self.n_subject, self.n_voxels, self.n_voxels)
+        aligned_data = cp.empty(preprocessed_data.shape)
+        common_model = cp.empty(preprocessed_data.shape[1:])
 
         # HYPERALIGNMENT TO COMMON MODEL
         if self.reference == "common":
             # FIRST ITERATION: Iteratively align each subject to mean of previously aligned data
-            aligned_data = cp.empty(preprocessed_data.shape)
             aligned_data[0, :, :] = [preprocessed_data[0, :, :]]
 
-            for data in preprocessed_data[1:, :, :]:
-                reference = cp.mean(aligned_data_list, axis=0)
+            for i, data in enumerate(preprocessed_data[1:, :, :]):
+                reference = cp.mean(aligned_data, axis=0)
                 
                 R = calculate_transmat(data, reference, svd_mode, 
                                        n_components=svd_components, 
                                        variance_threshold=svd_variance_threshold, 
                                        max_components=50)
-                aligned_data_list.append(data @ R)
+                aligned_data[i+1,:,:] = data @ R
                 
             # SUBSEQUENT ITERATIONS: Refine alignment by aligning each subject to the mean of all previously aligned data
-            transformation_matrices = []
             for iter in range(2):
-                reference = np.mean(aligned_data_list, axis=0)
-                aligned_data_list = []
-                for data in preprocessed_data_list:
+                reference = cp.mean(aligned_data, axis=0)
+
+                for i, data in enumerate(preprocessed_data):
                     R = calculate_transmat(data, reference, svd_mode,
                                            n_components=svd_components, 
                                            variance_threshold=svd_variance_threshold, 
                                            max_components=50)
-                    aligned_data_list.append(data @ R)
+                    aligned_data[i,:,:] = data @ R
                     
                     # Store transformation matrix if last iteration
                     if iter == 1:  
-                        transformation_matrices.append(R)
+                        transformation_matrices[i] = R
             
             # COMMON MODEL as the last iteration's reference
             common_model = reference
         
         # HYPERALIGNMENT TO A SPECIFIC SUBJECT
         else:
-            reference = preprocessed_data_list[self.reference]
-            aligned_data_list = []
-            transformation_matrices = []
-            for data in preprocessed_data_list:
+            reference = preprocessed_data[self.reference, :, :]
+            for i, data in enumerate(preprocessed_data):
                 R = calculate_transmat(data, reference, svd_mode,
                                        n_components=svd_components, 
                                        variance_threshold=svd_variance_threshold, 
                                        max_components=50)
-                aligned_data_list.append(data @ R)
-                transformation_matrices.append(R)
+                aligned_data[i,:,:] = data @ R
+                transformation_matrices[i] = R
+
             common_model = reference
         
         # CALCULATE PERFORMANCE METRICS
         perf_metrics = {}
         if cal_perf_metrics:
             # disparity 
-            perf_metrics["initial_disparity"] = calculate_disparity_matrix(preprocessed_data_list)   
-            perf_metrics["final_disparity"] = calculate_disparity_matrix(aligned_data_list)
+            perf_metrics["initial_disparity"] = calculate_disparity_matrix(preprocessed_data)   
+            perf_metrics["final_disparity"] = calculate_disparity_matrix(aligned_data)
 
             # isc
-            perf_metrics["initial_isc"] = calculate_isc(preprocessed_data_list, isc_type="row", ref_subject=self.reference, fisher_z=False)
-            perf_metrics["final_isc"] = calculate_isc(aligned_data_list, isc_type="row", ref_subject=self.reference, fisher_z=False)
+            perf_metrics["initial_isc"] = calculate_isc(preprocessed_data, isc_type="row", ref_subject=self.reference, fisher_z=False)
+            perf_metrics["final_isc"] = calculate_isc(aligned_data, isc_type="row", ref_subject=self.reference, fisher_z=False)
             
             if self.hyp_mode == "spatial":
-                perf_metrics["initial_isc_rep_geo"] = calculate_isc_rep_geometry(preprocessed_data_list, ref_subject=self.reference, fisher_z=False)
-                perf_metrics["final_isc_rep_geo"] = calculate_isc_rep_geometry(aligned_data_list, ref_subject=self.reference, fisher_z=False)
+                perf_metrics["initial_isc_rep_geo"] = calculate_isc_rep_geometry(preprocessed_data, ref_subject=self.reference, fisher_z=False)
+                perf_metrics["final_isc_rep_geo"] = calculate_isc_rep_geometry(aligned_data, ref_subject=self.reference, fisher_z=False)
 
         return {
-            'aligned_data_list': aligned_data_list,
+            'aligned_data': aligned_data,
             'transformation_matrices': transformation_matrices,
             'common_model': common_model,
             'perf_metrics': perf_metrics

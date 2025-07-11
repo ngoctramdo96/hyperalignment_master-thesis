@@ -48,6 +48,11 @@ aligner = HyperAlign(train_data,
                     brain_mask=brain_mask)
 
 gpu = aligner.preprocess_inputs_RHA(normalize_method=normalize_method, save=False).get()
+gpu_results = aligner.align(cal_perf_metrics=True, 
+              svd_mode=svd_mode, 
+              svd_components=svd_components, 
+              svd_variance_threshold=svd_variance_threshold)
+
 
 #%%
 from HyperAlign import * 
@@ -67,11 +72,40 @@ aligner = HyperAlign(train_data,
 
 cpu = np.array(aligner.preprocess_inputs_RHA(normalize_method=normalize_method, save=False))
 
+cpu_results = aligner.align(cal_perf_metrics=True, 
+              svd_mode=svd_mode, 
+              svd_components=svd_components, 
+              svd_variance_threshold=svd_variance_threshold)
+
 #%%
 np.allclose(gpu, cpu)
 diff = cpu - gpu 
 plt.plot(diff.flatten())
 print(diff.min())
 print(diff.max())
+
+#%%
+aligned_gpu = gpu_results['aligned_data'].get()
+aligned_cpu = np.stack(cpu_results['aligned_data_list'])
+
+assert np.allclose (aligned_cpu, aligned_gpu, "different results")
+
+#%%
+R_gpu = gpu_results['transformation_matrices'].get()
+R_cpu = np.stack(cpu_results['transformation_matrices'])
+
+assert np.allclose (R_cpu, R_gpu, "different results")
+
+#%%
+assert np.allclose(gpu_results['common_model'].get(), cpu_results['common_model'], "different results")
+
+#%%
+# perf metric
+for key in gpu_results['perf_metrics'].keys():
+    print(key)
+    assert np.allclose(gpu_results['perf_metrics'][key].get(), cpu_results['perf_metrics'][key], "different results")
+
+#%%
+
 
 #%%
