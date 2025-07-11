@@ -54,7 +54,7 @@ def mni_normalize_NSD(subject, session, run, base_path):
 ####### DENOISE #######
 #######################
 
-def denoise(subject, session, run, base_path, fmri_img, output_type="cleaned_data", 
+def denoise(subject, session, run, base_path, fmri_img, low_pass, high_pass, output_type="cleaned_data", 
             save=False, add_mean_back=False, trim=False):
     """
     This function is used to regress out the physiological signal, motion, and filter resting state fMRI
@@ -127,8 +127,7 @@ def denoise(subject, session, run, base_path, fmri_img, output_type="cleaned_dat
         confounds = confounds[:-1, :]
 
     if output_type == "cleaned_data":
-        cleaned_img = image.clean_img(fmri_img, confounds=confounds, low_pass=0.25, high_pass=0.01, t_r=1, 
-                    # preferably upperbound of 0.5 but Nyquist for original TR=1.6 would be 0.3125 Hz, so choose 0.25 for stability
+        cleaned_img = image.clean_img(fmri_img, confounds=confounds, low_pass=low_pass, high_pass=high_pass, t_r=1, 
                     # note from nsd author
                     # The final result of pre-processing was volumetric fMRI time-series data in subject-native space. Two versions were
                     # generated: the standard-resolution version was prepared at a spatial resolution of 1.8 mm and a temporal resolution of
@@ -166,7 +165,7 @@ def denoise(subject, session, run, base_path, fmri_img, output_type="cleaned_dat
 ####### GLM #######
 ###################
     
-def glm(subject, session, run, base_path, fmri_img, confounds, 
+def glm(subject, session, run, base_path, fmri_img, confounds, high_pass,
         plot_designmat=False, save_beta=False):
     
     # Load design vector (volumes with stimulus IDs, 0 = no stimulus)
@@ -192,7 +191,7 @@ def glm(subject, session, run, base_path, fmri_img, confounds,
         fmri_img = image.index_img(fmri_img, slice(0, len(design)))
     
     # Set up and fit GLM
-    glm = FirstLevelModel(t_r=1, hrf_model="glover", high_pass=0.01, drift_model="cosine", n_jobs=1)
+    glm = FirstLevelModel(t_r=1, hrf_model="glover", high_pass=high_pass, drift_model="cosine", n_jobs=1)
     glm = glm.fit(fmri_img, events=events_df, confounds=confounds)
 
     # Compute betas
@@ -240,10 +239,10 @@ def downsampling(subject, session, run, base_path,
     os.makedirs(save_path, exist_ok=True)
 
 
-    if data_type == "resting-state":
-        output_filename = os.path.join(save_path, f"subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}_prep.nii.gz")
+    if data_type == "timeseries":
+        output_filename = os.path.join(save_path, f"subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}_5mm.nii.gz")
 
-    elif data_type == "task":
+    elif data_type == "betas":
         output_filename = os.path.join(save_path, f"subj{subject:02d}_betas_session{session:02d}_run{run:02d}_5mm.nii.gz")
 
     # downsample

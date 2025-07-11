@@ -8,9 +8,14 @@ RESTING STATE:
 
 TASK DATA
 1. MNI normalized in 1mm template 
-2. GLM + clean data for motion signal, cardiac and respiratory signal, detrend, band-pass filter
+2. GLM + clean data for motion signal, cardiac and respiratory signal, detrend, filter
 3. Dowmsample to MNI5mm 
 4. Betas of common images seen by all participants are extract and organized in train and test set
+
+TASK DATA - pick 2 random runs to clean - serve another type of hyperalignment later
+1. MNI normalized in 1mm template 
+2. Clean data for motion signal, cardiac and respiratory signal, detrend, filter
+3. Dowmsample to MNI5mm 
 """
 
 
@@ -20,6 +25,7 @@ TASK DATA
 import os
 from nilearn import datasets
 from preproc_utils import * 
+import random 
 
 # base_path = "D:/nsd_tram/natural-scenes-dataset" #if use WindowPC
 base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset" #if use LaptopLinux
@@ -43,6 +49,10 @@ mni_brain_mask = datasets.load_mni152_brain_mask(resolution=resolution)
 
 for subject in subjects:
     for session in sessions:
+
+        # pick two runs from task runs prepare
+        random_runs_for_task_fc = random.sample(range(2, 14), 2)
+
         for run in runs:
             print('Subject: ', subject)
             print('Session: ', session)
@@ -53,7 +63,8 @@ for subject in subjects:
             mni_normalize_NSD(subject, session, run, base_path=base_path)
             normalized_img = nib.load(os.path.join(base_path, "nsddata_preproc", "quality_control", "nsddata_timeseries_MNI", F"subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}.nii.gz"))
 
-            # Step 2: Denoise + GLM
+            # Step 2: Denoise + GLM                
+
             if run in [1,14]:
                 data_type = "resting-state"
             elif run in range(2, 14):
@@ -64,6 +75,8 @@ for subject in subjects:
                 # denoise by regress out motion and physiological signal
                 denoised_img = denoise(subject, session, run, trim=False,
                                        output_type="cleaned_data",
+                                       low_pass=0.25, high_pass=0.01,
+                                       # preferably upperbound of 0.5 but Nyquist for original TR=1.6 would be 0.3125 Hz, so choose 0.25 for stability
                                        base_path=base_path,
                                        fmri_img=normalized_img, 
                                        save=True, add_mean_back=False)
@@ -72,6 +85,7 @@ for subject in subjects:
                 # create confound
                 confounds = denoise(subject, session, run, trim=True, #trim last row since task data has 1 redundant volume
                                     output_type="confounds",
+                                    low_pass=None, high_pass=None, 
                                     base_path=base_path,
                                     fmri_img=normalized_img, 
                                     save=False)
@@ -82,23 +96,44 @@ for subject in subjects:
                             base_path=base_path, 
                             fmri_img=normalized_img, 
                             confounds=confounds, 
+                            high_pass=0.01,
                             plot_designmat=False, 
                             save_beta = True)
                 # beta = nib.load(os.path.join(base_path, "nsddata_preproc", "quality_control", "nsddata_betas", F"subj{subject:02d}_betas_session{session:02d}_run{run:02d}_1mm.nii.gz"))
-                # print("Run", run, ": ", beta.shape)            
-            
-            # Step 3: Downsampling
-            print("Downsampling...")
+                # print("Run", run, ": ", beta.shape)
+                
+                # Step 3 for betas: Downsample
+                print("Downsampling betas...")
+                ds_img = downsampling(subject, session, run,
+                                base_path=base_path,
+                                fmri_img=beta,
+                                data_type="betas",
+                                mni_template=mni_template, 
+                                mni_brain_mask=mni_brain_mask,
+                                save=True,
+                                interpmethod=interpmethod,
+                                qc_check=False) #save somewhere else if run qc check - e.g. version with mean added back after denoise image
+
+                # Denoise for task_for_fc
+                if run in random_runs_for_task_fc:
+                    denoised_img = denoise(subject, session, run, trim=False,
+                        output_type="cleaned_data",
+                        low_pass=0, high_pass=0.01,
+                        base_path=base_path,
+                        fmri_img=normalized_img,
+                        save=True, add_mean_back=False)
+
+            # Step 3: Downsampling denoised image
+            print("Downsampling denoised image...")
             ds_img = downsampling(subject, session, run,
-                             base_path=base_path,
-                             fmri_img=denoised_img if data_type=="resting-state" else beta,
-                             data_type=data_type,
-                             mni_template=mni_template, 
-                             mni_brain_mask=mni_brain_mask,
-                             save=True,
-                             interpmethod=interpmethod,
-                             qc_check=False) #save somewhere else if run qc check - e.g. version with mean added back after denoise image
-            
+                            base_path=base_path,
+                            fmri_img=denoised_img,
+                            data_type="timeseries",
+                            mni_template=mni_template, 
+                            mni_brain_mask=mni_brain_mask,
+                            save=True,
+                            interpmethod=interpmethod,
+                            qc_check=False) #save somewhere else if run qc check - e.g. version with mean added back after denoise image
    
 #%%
 ###### STEP 5 (only for task): EXTRACT NEURAL RESPONSE TO COMMON IMAGES ######
