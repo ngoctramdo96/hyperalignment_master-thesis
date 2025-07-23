@@ -81,7 +81,10 @@ for subject in subjects:
                 save=True,
                 interpmethod=interpmethod,
                 qc_check=False) #save somewhere else if run qc check - e.g. version with mean added back after denoise image
-            
+
+%reset -f
+import gc
+gc.collect()   
 
 #%%
 ##### PRERPOCESS TASK DATA #####
@@ -157,6 +160,10 @@ for subject in subjects:
                     save=True,
                     interpmethod=interpmethod,
                     qc_check=False) #save somewhere else if run qc check - e.g. version with mean added back after denoise image
+
+%reset -f
+import gc
+gc.collect()
 
 #%%
 ###### STEP 5 (only for task): EXTRACT NEURAL RESPONSE TO COMMON IMAGES ######

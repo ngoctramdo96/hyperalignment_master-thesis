@@ -8,8 +8,8 @@ import nibabel as nib
 from nilearn import image, masking
 import gc
 np.float = float 
-from nilearn.glm.first_level import FirstLevelModel
-from nilearn.plotting import plot_design_matrix
+# from nilearn.glm.first_level import FirstLevelModel
+# from nilearn.plotting import plot_design_matrix
 from nsdcode.nsd_mapdata import NSDmapdata
 from nsdcode.nsd_datalocation import nsd_datalocation
 from nsdcode.nsd_output import nsd_write_fs

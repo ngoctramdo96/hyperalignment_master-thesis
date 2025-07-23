@@ -30,14 +30,10 @@ aws s3 cp s3://natural-scenes-dataset/nsddata_timeseries/ppdata/subj07/func1mm/t
   --include "timeseries_session21_run1[0-4].nii.gz"
 
 #### DRAFT
-aws s3 cp s3://natural-scenes-dataset/nsddata_timeseries/ppdata/subj01/func1mm/timeseries/ "D:\nsd_tram\natural-scenes-dataset\nsddata_timeseries\ppdata\subj01\func1mm\timeseries" --recursive --no-sign-request ^
+aws s3 cp s3://natural-scenes-dataset/nsddata_timeseries/ppdata/subj03/func1mm/timeseries/ "D:\nsd_tram\natural-scenes-dataset\nsddata_timeseries\ppdata\subj03\func1mm\timeseries" --recursive --no-sign-request ^
  --exclude "*" ^
- --include "timeseries_session21_run0[1-9].nii.gz" ^
- --include "timeseries_session21_run1[0-3].nii.gz" ^
- --include "timeseries_session2[2-9]_run0[1-9].nii.gz" ^
- --include "timeseries_session2[2-9]_run1[0-4].nii.gz" ^
- --include "timeseries_session30_run0[1-9].nii.gz" ^
- --include "timeseries_session30_run1[0-4].nii.gz"
+ --include "timeseries_session2[1-3]_run0[2-9].nii.gz" ^
+ --include "timeseries_session2[1-3]_run1[0-3].nii.gz" 
 
 aws s3 cp s3://natural-scenes-dataset/nsddata_timeseries/ppdata/subj03/func1mm/timeseries/ "D:\nsd_tram\natural-scenes-dataset\nsddata_timeseries\ppdata\subj03\func1mm\timeseries" --recursive --no-sign-request ^
  --exclude "*" ^
@@ -59,9 +55,21 @@ aws s3 cp s3://natural-scenes-dataset/nsddata/ppdata/subj03/  "D:\nsd_tram\natur
 --include "transforms/*"
 
 
-aws s3 cp s3://natural-scenes-dataset/nsddata_timeseries/ppdata/subj03/func1mm/motion/  "D:\nsd_tram\natural-scenes-dataset\nsddata_timeseries\ppdata\subj03\func1mm\motion" --recursive --no-sign-request ^
+aws s3 cp s3://natural-scenes-dataset/nsddata_timeseries/ppdata/subj04/func1mm/motion/  "D:\nsd_tram\natural-scenes-dataset\nsddata_timeseries\ppdata\subj04\func1mm\motion" --recursive --no-sign-request ^
 --exclude "*" ^
---include "motion_session2[1-9]_run0[1-9].tsv" ^
---include "motion_session2[1-9]_run1[0-4].tsv" ^
---include "motion_session30_run1[0-4].tsv" ^
---include "motion_session30_run0[1-9].tsv"
+--include "motion_session2[1-5]_run0[1-9].tsv" ^
+--include "motion_session2[1-5]_run1[0-4].tsv" 
+
+aws s3 cp s3://natural-scenes-dataset/nsddata_timeseries/ppdata/subj07/physio/ "D:\nsd_tram\natural-scenes-dataset/nsddata_timeseries/ppdata/subj07/physio" --recursive --no-sign-request ^
+ --exclude "*" ^
+ --include "physio_session2[1-5]_run0[1-9]_puls.tsv" ^
+ --include "physio_session2[1-5]_run1[0-4]_puls.tsv" ^
+ --include "physio_session2[1-5]_run0[1-9]_resp.tsv" ^
+ --include "physio_session2[1-5]_run1[0-4]_resp.tsv" 
+
+aws s3 cp s3://natural-scenes-dataset/nsddata_timeseries/ppdata/subj08/func1mm/design/ "D:\nsd_tram\natural-scenes-dataset/nsddata_timeseries/ppdata/subj08/func1mm/design" --recursive --no-sign-request ^
+ --exclude "*" ^
+ --include "design_session2[1-5]_run0[2-9].tsv" ^
+ --include "design_session2[1-5]_run1[0-3].tsv"
+
+
