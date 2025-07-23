@@ -229,7 +229,8 @@ def glm(subject, session, run, base_path, fmri_img, confounds, high_pass,
 def downsampling(subject, session, run, base_path,
                  fmri_img, data_type, 
                  mni_template, mni_brain_mask, 
-                 save=True, interpmethod="nearest",qc_check=False):
+                 save=True, interpmethod="nearest",
+                 resolution=5, qc_check=False):
 
     # define output path and file name 
     save_path = os.path.join(base_path, "nsddata_preproc")
@@ -240,10 +241,10 @@ def downsampling(subject, session, run, base_path,
 
 
     if data_type == "timeseries":
-        output_filename = os.path.join(save_path, f"subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}_5mm.nii.gz")
+        output_filename = os.path.join(save_path, f"subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}_{resolution}mm.nii.gz")
 
     elif data_type == "betas":
-        output_filename = os.path.join(save_path, f"subj{subject:02d}_betas_session{session:02d}_run{run:02d}_5mm.nii.gz")
+        output_filename = os.path.join(save_path, f"subj{subject:02d}_betas_session{session:02d}_run{run:02d}_{resolution}mm.nii.gz")
 
     # downsample
     target_affine = mni_template.affine
@@ -405,7 +406,7 @@ def create_train_test_dict(stimulus_indices_dict, common_images, subjects):
     return train_set, test_set
 
 
-def extract_data(train_set, test_set, nifti_folder, subjects, output_folder): 
+def extract_data(train_set, test_set, nifti_folder, subjects, output_folder, resolution=5): 
     """
     Extracts data from NIfTI files based on the provided training and test sets.
     Checks if all subjects have the same image IDs in their training and test sets.
@@ -427,7 +428,7 @@ def extract_data(train_set, test_set, nifti_folder, subjects, output_folder):
                 nifti_files = [
                     os.path.join(
                         nifti_folder,
-                        f"subj{subj:02d}_betas_session{session:02d}_run{run:02d}_5mm.nii.gz"
+                        f"subj{subj:02d}_betas_session{session:02d}_run{run:02d}_{resolution}mm.nii.gz"
                     )
                     for run in range(2, 14)
                 ]
@@ -449,7 +450,7 @@ def extract_data(train_set, test_set, nifti_folder, subjects, output_folder):
                 nifti_files = [
                     os.path.join(
                         nifti_folder,
-                        f"subj{subj:02d}_betas_session{session:02d}_run{run:02d}_5mm.nii.gz"
+                        f"subj{subj:02d}_betas_session{session:02d}_run{run:02d}_{resolution}mm.nii.gz"
                     )
                     for run in range(2, 14)
                 ]
