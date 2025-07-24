@@ -1,33 +1,35 @@
 #%%
-# LOAD PACKAGES
+##########################
+##### LOAD PACKAGES ######
+##########################
+
 import numpy as np
+np.float = float 
 import neurokit2 as nk
 import pandas as pd
 import os
-import nibabel as nib
-from nilearn import image, masking
 import gc
-np.float = float 
+import scipy.io
+from collections import Counter
+
+import nibabel as nib
+from nilearn import image, masking, plotting
 from nilearn.glm.first_level import FirstLevelModel
-from nilearn.plotting import plot_design_matrix
+
 from nsdcode.nsd_mapdata import NSDmapdata
 from nsdcode.nsd_datalocation import nsd_datalocation
 from nsdcode.nsd_output import nsd_write_fs
 from nsdcode.utils import makeimagestack
-import scipy.io
-from collections import Counter
 
 #%%
-
 #################################
 ####### MNI NORMALIZATION #######
 #################################
 
-
 def mni_normalize_NSD(subject, session, run, base_path):
 
     """
-    Tools provided by NSD authors
+    Tools provided by NSD authors to normalize image to MNI 1mm 
     """
 
     sourcedata = f'{base_path}/nsddata_timeseries/ppdata/subj{subject:02d}/func1mm/timeseries/timeseries_session{session:02d}_run{run:02d}.nii.gz' 
@@ -54,10 +56,12 @@ def mni_normalize_NSD(subject, session, run, base_path):
 ####### DENOISE #######
 #######################
 
-def denoise(subject, session, run, base_path, fmri_img, low_pass, high_pass, output_type="cleaned_data", 
+def denoise(subject, session, run, base_path, fmri_img, 
+            low_pass, high_pass, output_type="cleaned_data", 
             save=False, add_mean_back=False, trim=False):
+    
     """
-    This function is used to regress out the physiological signal, motion, and filter resting state fMRI
+    This function is used to regress out the physiological signal, motion, and filter resting state fMRI.
     Please refer to the following link for more information regarding the recording of the physiological signals:
     https://cvnlab.slite.page/p/vjWTghPTb3/Time-series-data
 
@@ -79,7 +83,7 @@ def denoise(subject, session, run, base_path, fmri_img, low_pass, high_pass, out
     total_duration = 300.8 #seconds
     sampling_rate = 50 #of physiological signals
 
-    puls_times = np.linspace(0, total_duration, len(puls)) #start, stop, number
+    puls_times = np.linspace(0, total_duration, len(puls))
     resp_times = np.linspace(0, total_duration, len(resp))
 
     # Step 2: Process signal to get phase:
@@ -130,12 +134,12 @@ def denoise(subject, session, run, base_path, fmri_img, low_pass, high_pass, out
         cleaned_img = image.clean_img(fmri_img, confounds=confounds, low_pass=low_pass, high_pass=high_pass, t_r=1, 
                     # note from nsd author
                     # The final result of pre-processing was volumetric fMRI time-series data in subject-native space. Two versions were
-                    # generated: the standard-resolution version was prepared at a spatial resolution of 1.8 mm and a temporal resolution of
+                    # generated from NSD authors: the standard-resolution version was prepared at a spatial resolution of 1.8 mm and a temporal resolution of
                     # 1.333 s, whereas the high-resolution version was prepared at a spatial resolution of 1 mm and a temporal resolution of
                     # 1.000 s - which is the version in used now, so t_r=1 
                     detrend=True, standardize=False, n_jobs=-1)
         
-        # add mean back to be able to calculate tSNR if you wish to check for it
+        # add mean back to be able to calculate tSNR if wish to check for it
         if add_mean_back:
             voxel_mean_img = image.math_img("img.mean(-1, keepdims=True)", img=fmri_img, njobs=-1)
             cleaned_img = image.math_img("cleaned + mean_img", cleaned=cleaned_img, mean_img=voxel_mean_img, njob=-1)
@@ -168,6 +172,10 @@ def denoise(subject, session, run, base_path, fmri_img, low_pass, high_pass, out
 def glm(subject, session, run, base_path, fmri_img, confounds, high_pass,
         plot_designmat=False, save_beta=False):
     
+    """
+    Perform trial-based GLM on task data and return effect size
+    """
+    
     # Load design vector (volumes with stimulus IDs, 0 = no stimulus)
     design_path = os.path.join(base_path, "nsddata_timeseries","ppdata")
     design = np.loadtxt(os.path.join(design_path, f"subj{subject:02d}", "func1mm", "design",  
@@ -194,14 +202,13 @@ def glm(subject, session, run, base_path, fmri_img, confounds, high_pass,
     glm = FirstLevelModel(t_r=1, hrf_model="glover", high_pass=high_pass, drift_model="cosine", n_jobs=1)
     glm = glm.fit(fmri_img, events=events_df, confounds=confounds)
 
-    # Compute betas
+    # Compute and clip beta maps
     def clip_img_percentile(img, lower=1, upper=99):
         data = img.get_fdata()
         vmin, vmax = np.percentile(data, [lower, upper])
         clipped_data = np.clip(data, vmin, vmax)
         return image.new_img_like(img, clipped_data)
 
-    # Compute and clip beta maps
     beta_maps = [
         clip_img_percentile(glm.compute_contrast(trial, output_type="effect_size"))
         for trial in events_df['trial_type']
@@ -217,7 +224,7 @@ def glm(subject, session, run, base_path, fmri_img, confounds, high_pass,
         beta_img.to_filename(file_name)
 
     if plot_designmat:        
-        plot_design_matrix(glm.design_matrices_)
+        plotting.plot_design_matrix(glm.design_matrices_)
     
     return beta_img
 
@@ -231,10 +238,14 @@ def downsampling(subject, session, run, base_path,
                  mni_template, mni_brain_mask, 
                  save=True, interpmethod="nearest",
                  resolution=5, qc_check=False):
+    
+    """
+    Downsample image to lower resolution
+    """
 
     # define output path and file name 
     save_path = os.path.join(base_path, "nsddata_preproc")
-    if qc_check:
+    if qc_check: # quality check 
         save_path = os.path.join(base_path, "nsddata_preproc", "quality_control")
 
     os.makedirs(save_path, exist_ok=True)
@@ -271,8 +282,7 @@ def downsampling(subject, session, run, base_path,
 
     return masked_img
 
-
-
+#%%
 """
 EXTRACT CORRESPONDING SIGNALS OF SUBJECTS SEEING THE SAME IMAGES FROM NSD DATA
 
@@ -288,6 +298,7 @@ Without this alignment, applying transformations across participants who viewed 
 """
 
 #%%
+# fix me: keep writing docu here
 def extract_session_stimuli(mat_data_or_path, session_list, subjects, min_occurrences=2):
     """
     Extracts stimulus sequences for the given sessions across selected subjects,
