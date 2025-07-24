@@ -274,92 +274,86 @@ if data_type == "timeseries":
     plt.legend()
     plt.show()
 
-#%%
-### MORE QC METRICS ### fix me: keep working here. combining data_screening and preproc sanity check 
+    ### MORE QC METRICS ### fix me: keep working here, need TEST, combining data_screening and preproc sanity check 
+    print("Quality metrics")
+    mni_1mm_img_path = os.path.join(prep_dir, "quality_control", "nsddata_timeseries_MNI", f'subj{sub}_timeseries_session{sess}_run{run}.nii.gz')                                               
+    denoised_img_path = os.path.join(prep_dir, "quality_control", "nsddata_timeseries_denoised", f'subj{sub}_timeseries_session{sess}_run{run}.nii.gz')
+    ds_img_path = prep_dir
 
-MNI1mm_img_path = os.path.join(prep_dir, "quality_control", "nsddata_timeseries_MNI", f'subj{sub}_timeseries_session{sess}_run{run}.nii.gz')                                               
-denoised_img_path = os.path.join(prep_dir, "quality_control", "nsddata_timeseries_denoised", f'subj{sub}_timeseries_session{sess}_run{run}.nii.gz')
+    mask_1mm_path = os.path.join(base_path, "nsddata", "templates", "MNI152_T1_1mm_brain_mask.nii.gz")
+    mask_prep_path = os.path.join(base_path, "nsddata", "templates", f"MNI152_T1_{resolution}mm_brain_mask.nii.gz")
 
-mask_ori_path = os.path.join(base_path, "nsddata", "templates", "MNI152_T1_1mm_brain_mask.nii.gz")
-mask_prep_path = os.path.join(base_path, "nsddata", "templates", f"MNI152_T1_{resolution}mm_brain_mask.nii.gz")
+    ### DVARS ###
+    """
+    DVARS essentially captures how much the intensity of a brain image changes from one time point to the next. 
+    It is calculated by taking the temporal derivative of each voxel's timecourse (the change in signal over time), 
+    and then computing the root mean square (RMS) of these changes across all voxels in the brain for each time point.
+    It is suitable for checking effect of the cleaning of motion signal.
+    """
+    print("DAVARS")
+    dvars_values_mni = compute_dvars(mni_1mm_img_path, mask_1mm_path)
+    dvars_values_denoised = compute_dvars(denoised_img_path, mask_1mm_path)
+    dvars_values_ds = compute_dvars(ds_img_path, mask_prep_path)
 
-#%%
-### DVARS ###
-"""
-DVARS essentially captures how much the intensity of a brain image changes from one time point to the next. 
-It is calculated by taking the temporal derivative of each voxel's timecourse (the change in signal over time), 
-and then computing the root mean square (RMS) of these changes across all voxels in the brain for each time point.
-It is suitable for checking effect of the cleaning of motion signal.
-"""
+    from scipy.stats import zscore
+    plt.figure(figsize=(15, 5))
+    plt.plot(dvars_values_mni, label="mni")
+    plt.plot(dvars_values_denoised, label="denoise")
+    plt.plot(dvars_values_ds, label="ds")
+    plt.legend()
+    plt.show()
 
-dvars_values_mni = compute_dvars(MNI1mm_img_path, brain_mask_MNI1mm_path)
-dvars_values_denoised = compute_dvars(denoised_img_path, brain_mask_MNI1mm_path)
-dvars_values_ds = compute_dvars(ds_img_path, brain_mask_lower_res_path)
+    ### GLOBAL CORRELATION ###
+    print("Global correlation")
+    gcor_mni = compute_gcor(mni_1mm_img_path)
+    gcor_denoised = compute_gcor(denoised_img_path)
+    gcor_ds = compute_gcor(ds_img_path)
 
+    print(gcor_mni)
+    print(gcor_denoised)
+    print(gcor_ds)
 
-from scipy.stats import zscore
-plt.figure(figsize=(15, 5))
-plt.plot(dvars_values_mni, label="mni")
-plt.plot(dvars_values_denoised, label="denoise")
-plt.plot(dvars_values_ds, label="ds")
-plt.legend()
-plt.show()
+    ### tSNR ###
+    """
+    Since cleaning using nilearn with detrend = True and default filter is Butterworth, mean values are removed (in detrend) or attenuated (in Butterworth)
+    To be able to calulate tSNR, please add mean back to the data after cleaning  - see preproc_utils.py
+    """
 
-#%%
-### Global Correlation ###
-gcor_mni = compute_gcor(MNI1mm_img_path)
-gcor_denoised = compute_gcor(denoised_img_path)
-gcor_ds = compute_gcor(ds_img_path)
+    print("tSNR")
 
-print(gcor_mni)
-print(gcor_denoised)
-print(gcor_ds)
+    tsnr_mni = calculate_tSNR(mni_1mm_img_path)
+    tsnr_denoised = calculate_tSNR(denoised_img_path)
+    tsnr_ds = calculate_tSNR(ds_img_path)
 
-#%%
-### tSNR ###
-"""
-Since cleaning using nilearn with detrend = True and default filter is Butterworth, mean values are removed (in detrend) or attenuated (in Butterworth)
-To be able to calulate tSNR, please add mean back to the data after cleaning  - see preproc_utils.py
-"""
+    plt.plot(tsnr_mni.flatten(), label="mni")
+    plt.plot(tsnr_denoised.flatten(), label="denoised")
+    plt.plot(tsnr_ds.flatten(), label="ds")
+    plt.legend()
 
-tsnr_mni = calculate_tSNR(MNI1mm_img_path)
-tsnr_denoised = calculate_tSNR(denoised_img_path)
-tsnr_ds = calculate_tSNR(ds_img_path)
+    print(np.mean(tsnr_mni))
+    print(np.mean(tsnr_denoised))
+    print(np.mean(tsnr_ds))
 
-plt.plot(tsnr_mni.flatten(), label="mni")
-plt.plot(tsnr_denoised.flatten(), label="denoised")
-plt.plot(tsnr_ds.flatten(), label="ds")
-plt.legend()
+    # all positive tSNR after cleaning is expected because of masking out non-brain voxels
+    tsnr_mni_img = nib.Nifti1Image(tsnr_mni, affine=nib.load(mask_1mm_path).affine)
+    tsnr_denoised_img = nib.Nifti1Image(tsnr_denoised, affine=nib.load(mask_1mm_path).affine)
+    tsnr_ds_img = nib.Nifti1Image(tsnr_ds, affine=nib.load(mask_prep_path).affine)
 
-print(np.mean(tsnr_mni))
-print(np.mean(tsnr_denoised))
-print(np.mean(tsnr_ds))
-
-# all positive tSNR after cleaning is expected because of masking out non-brain voxels
-#%%
-tsnr_mni_img = nib.Nifti1Image(tsnr_mni, affine=nib.load(brain_mask_MNI1mm_path).affine)
-tsnr_denoised_img = nib.Nifti1Image(tsnr_denoised, affine=nib.load(brain_mask_MNI1mm_path).affine)
-tsnr_ds_img = nib.Nifti1Image(tsnr_ds, affine=nib.load(brain_mask_lower_res_path).affine)
-
-#%%
-plotting.plot_stat_map(tsnr_mni_img,
-                      title='tSNR Map MNI',
-                      colorbar=True,
-                      cmap='viridis')
-
-plotting.show()
+    plotting.plot_stat_map(tsnr_mni_img,
+                        title='tSNR Map MNI',
+                        colorbar=True,
+                        cmap='viridis')
+    plotting.show()
 
 
-plotting.plot_stat_map(tsnr_denoised_img,
-                      title='tSNR Map Denoised',
-                      colorbar=True,
-                      cmap='viridis')
+    plotting.plot_stat_map(tsnr_denoised_img,
+                        title='tSNR Map Denoised',
+                        colorbar=True,
+                        cmap='viridis')
+    plotting.show()
 
-plotting.show()
-
-plotting.plot_stat_map(tsnr_ds_img,
-                      title='tSNR Map DS',
-                      colorbar=True,
-                      cmap='viridis')
-
-plotting.show()
+    plotting.plot_stat_map(tsnr_ds_img,
+                        title='tSNR Map DS',
+                        colorbar=True,
+                        cmap='viridis')
+    plotting.show()
