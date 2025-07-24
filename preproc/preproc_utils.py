@@ -474,6 +474,128 @@ def extract_data(train_set, test_set, nifti_folder, subjects, output_folder, res
 
     return train_data, test_data
 
+
+def compute_gcor(nifti_path, mask_threshold=0):
+    """
+    Compute GCOR from a 4D fMRI NIfTI file using:
+        GCOR = (1/N) * g_u.T @ g_u
+    where g_u is the average of all unit-variance voxel time series.
+    
+    Parameters:
+        nifti_path (str): Path to 4D NIfTI image (x, y, z, t)
+        mask_threshold (float): Minimum std threshold to keep a voxel (default = 0)
+    
+    Returns:
+        float: GCOR value
+    """
+    # Load image
+    img = nib.load(nifti_path)
+    data = img.get_fdata()
+    
+    # Reshape to (T, N)
+    T = data.shape[3]
+    voxel_time_series = data.reshape(-1, T).T  # shape: (T, N)
+
+    # Remove constant or low-variance voxels
+    voxel_std = np.std(voxel_time_series, axis=0)
+    valid_voxels = voxel_std > mask_threshold
+    X = voxel_time_series[:, valid_voxels]
+
+    # Z-score each voxel's time series (column-wise)
+    X_z = (X - np.mean(X, axis=0)) / np.std(X, axis=0)
+
+    # Compute average time series
+    g_u = np.mean(X_z, axis=1)  # shape: (T,)
+
+    # Compute GCOR
+    gcor = (1 / X_z.shape[1]) * np.dot(g_u, g_u)
+
+    return gcor
+
+def calculate_tSNR(input_path):
+    """
+    Calculate the temporal Signal-to-Noise Ratio (tSNR) from a 4D NIfTI file.
+
+    Parameters:
+    -----------
+    input_path : str
+        Path to the input 4D BOLD NIfTI (.nii or .nii.gz) file.
+
+    output_path : str, optional
+        Path to save the output 3D tSNR NIfTI file. If None, returns the Nifti1Image.
+
+    Returns:
+    --------
+    nib.Nifti1Image or str:
+        If output_path is None, returns the tSNR Nifti1Image object.
+        If output_path is given, saves the image and returns the file path.
+    """
+    # Load the 4D BOLD data
+    img = nib.load(input_path)
+    data = img.get_fdata()
+
+    if data.ndim != 4:
+        raise ValueError("Input NIfTI file must be 4D (x, y, z, time).")
+
+    # Compute mean and std across time
+    mean_signal = np.mean(data, axis=-1)
+    std_signal = np.std(data, axis=-1)
+
+    # Avoid division by zero
+    with np.errstate(divide='ignore', invalid='ignore'):
+        tsnr = np.true_divide(mean_signal, std_signal)
+        tsnr[~np.isfinite(tsnr)] = 0  # Set NaN/Inf to zero
+
+    # Create a new NIfTI image for the tSNR map
+    # tsnr_img = nib.Nifti1Image(tsnr, affine=img.affine, header=img.header)
+
+    return tsnr
+
+def compute_dvars(fmri_file, mask_file):
+    """
+    Compute DVARS for a 4D fMRI dataset given a brain mask.
+
+    Parameters:
+    - fmri_file: str, path to the 4D fMRI NIfTI file
+    - mask_file: str, path to the brain mask NIfTI file (binary mask)
+
+    Returns:
+    - dvars: 1D numpy array of DVARS values (length = timepoints - 1)
+    """
+    # Load data
+    fmri_img = nib.load(fmri_file)
+    fmri_data = fmri_img.get_fdata()  # (X, Y, Z, Time)
+
+    mask_img = nib.load(mask_file)
+    mask_data = mask_img.get_fdata()
+
+    # Binarize mask
+    mask_bin = mask_data > 0
+
+    # Extract masked voxel time series (voxels x time)
+    masked_data = fmri_data[mask_bin, :]
+    del fmri_data
+
+    # Check for NaN or Inf in data
+    if np.isnan(masked_data).any() or np.isinf(masked_data).any():
+        raise ValueError("Input data contains NaN or Inf values.")
+
+    # Remove zero-variance voxels (optional, but recommended)
+    voxel_var = np.var(masked_data, axis=1)
+    valid_voxels = voxel_var > 0
+    masked_data = masked_data[valid_voxels, :]
+
+    # Compute temporal differences
+    diffs = np.diff(masked_data, axis=1)
+
+    # Square differences and average over voxels
+    mean_diffs_sq = np.mean(diffs ** 2, axis=0)
+
+    # Take square root for DVARS
+    dvars = np.sqrt(mean_diffs_sq)
+
+    return dvars
+
 #%%
 # test
 # base_path = "D:/nsd_tram/natural-scenes-dataset" #if use WindowPC

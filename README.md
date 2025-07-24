@@ -24,16 +24,22 @@ Hyperalignment addresses this by finding transformations that map each individua
 ## Repository Structure - tbd
 
 ```
-├── hyperalignment_cpu/     # Core implementation scripts for hyperalignment 
-├── hyperalignment_gpu/     # Core implementation scripts for hyperalignment
-├── preproc/                # Screen and preprocess NSD data 
-├── main/                   # Analysis and testing notebooks 
-└── README.md               # This file 
+├── hyperalignment_cpu/                     # Core implementation scripts for hyperalignment 
+├── hyperalignment_gpu/                     # Core implementation scripts for hyperalignment
+├── preproc/                                # Preprocess NSD data 
+    ├── preproc_sanitycheck.py              #
+    ├── preproc_utils.py                    #
+    ├── preproc.py                          #
+├── main/                                   # Analysis and testing notebooks 
+└── README.md                               # This file 
 ```
 
 CURRENT (for Farbod) 
 ```
-├── data_screening.py                   # Screen NSD data - need to move to preproc
+├── preproc
+    ├── preproc_sanitycheck.py              #
+    ├── preproc_utils.py                    #
+    ├── preproc.py                          #
 ├── gpu_hyperalign_utils.py             # 
 ├── gpu_HyperAlign.py                   # 
 ├── gpu_main_TEST.py                    #
@@ -45,9 +51,7 @@ CURRENT (for Farbod)
 ├── main_cross.py                       #
 ├── main_resting-state.py               #
 ├── main_task.py                        #
-├── preproc_sanitycheck.py              #
-├── preproc_utils.py                    #
-├── preproc.py                          #
+
 ├── temp.py                             # please ignore
 ├── test_synthetic_data.py              # 
 ├── wholebrain_atlas_creation.py        #
