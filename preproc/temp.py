@@ -32,8 +32,7 @@ base_path = "D:/nsd_tram/natural-scenes-dataset" #if use WindowPC
 
 # general:
 subjects = [6]
-sessions = [25]       # include session 21 to 30 where all participants have resting-state data
-run_rest = [1, 14]
+sessions = [22, 23, 24, 25]       # include session 21 to 30 where all participants have resting-state data
 run_task = range(2, 14)
 
 # for downsampling 
@@ -44,12 +43,11 @@ mni_brain_mask = datasets.load_mni152_brain_mask(resolution=resolution)
 
 
 #%%
-##### PRERPOCESS RESTING STATE DATA #####
-#########################################
-
+##### PRERPOCESS TASK DATA #####
+################################
 for subject in subjects:
     for session in sessions:
-        for run in run_rest:
+        for run in run_task:
             print('Subject: ', subject)
             print('Session: ', session)
             print("Run: ", run)
@@ -59,20 +57,3 @@ for subject in subjects:
             mni_normalize_NSD(subject, session, run, base_path=base_path)
 
 #%%
-##### PRERPOCESS TASK DATA #####
-################################
-for subject in subjects:
-    for session in sessions:
-
-        # pick two runs from task run to serve task fc
-        random_runs_for_task_fc = random.sample(run_task, 2)
-        print(random_runs_for_task_fc)
-
-        for run in run_task:
-            print('Subject: ', subject)
-            print('Session: ', session)
-            print("Run: ", run)
-
-            # Step 1: MNI1mm normalization
-            print("Normalizing...")
-            mni_normalize_NSD(subject, session, run, base_path=base_path)

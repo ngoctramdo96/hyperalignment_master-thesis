@@ -194,7 +194,7 @@ def glm(subject, session, run, base_path, fmri_img, confounds, high_pass,
         'image_id': image_ids        # Keep image id for reference
     })
     
-    # trim image:
+    # Trim image:
     if fmri_img.shape[-1] != len(design):
         fmri_img = image.index_img(fmri_img, slice(0, len(design)))
     
@@ -282,6 +282,28 @@ def downsampling(subject, session, run, base_path,
 
     return masked_img
 
+# test
+# base_path = "D:/nsd_tram/natural-scenes-dataset" #if use WindowPC
+# base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset" #if use LaptopLinux
+
+# exp_des = scipy.io.loadmat(os.path.join(base_path, 'nsddata', 'experiments', 'nsd', 'nsd_expdesign.mat'))
+# session_range = range(1, 41)
+# subjects = range(1, 9)
+
+# stimulus_indices_dict, common_images = extract_session_stimuli(
+#     exp_des, session_range, subjects, min_occurrences=2)
+
+# assert len(common_images) == 1000, f"Expected 1000 common images, got {len(common_images)}"
+
+# print("Test passed: common_images has length 1000")
+
+
+# for session in session_range:
+#     shape = stimulus_indices_dict[1][session][0].shape
+#     assert shape == (750,), f"Session {session} has shape {shape}, expected (750,)"
+    
+# print("Test passed: common_images has length 1000 and all sessions have shape (750,)")
+
 #%%
 """
 EXTRACT CORRESPONDING SIGNALS OF SUBJECTS SEEING THE SAME IMAGES FROM NSD DATA
@@ -298,7 +320,6 @@ Without this alignment, applying transformations across participants who viewed 
 """
 
 #%%
-# fix me: keep writing docu here
 def extract_session_stimuli(mat_data_or_path, session_list, subjects, min_occurrences=2):
     """
     Extracts stimulus sequences for the given sessions across selected subjects,
@@ -306,8 +327,8 @@ def extract_session_stimuli(mat_data_or_path, session_list, subjects, min_occurr
 
     Parameters:
         mat_data_or_path (str or dict): Path to .mat file OR already-loaded dictionary.
-        session_list (list): List of session numbers to extract.
-        subjects (list of int): List of subject indices to include.
+        session_list (list): List of session to extract.
+        subjects (list of int): List of subject to include.
         min_occurrences (int): Minimum number of occurrences for an image to be included as common.
 
     Returns:
@@ -328,7 +349,7 @@ def extract_session_stimuli(mat_data_or_path, session_list, subjects, min_occurr
     # Initialize a dictionary to hold image counts for each subject
     image_count = {subj: Counter() for subj in subjects}
 
-    # Loop through each session in the session_list
+    # Take image sequences and count image occurence 
     for session in session_list:
         session_idx = session - 1  # Convert to 0-based index
 
@@ -345,10 +366,9 @@ def extract_session_stimuli(mat_data_or_path, session_list, subjects, min_occurr
             # Update the image count
             image_count[subj].update(stim_images)
 
-    # Now calculate the common images seen by both participants across all sessions
+    # Determine the common images seen by all participants across all sessions
     common_images = set()
 
-    # For the first subject, initialize the common_images set
     for subj in subjects:
         all_sequences = np.concatenate(
             [np.concatenate(stimulus_indices_dict[subj][session])
@@ -369,7 +389,6 @@ def extract_session_stimuli(mat_data_or_path, session_list, subjects, min_occurr
 
     return stimulus_indices_dict, common_images
 
-
 def create_train_test_dict(stimulus_indices_dict, common_images, subjects):
     """
     Organizes exp_des into training and test sets, ensuring the same common images are present in both sets for each subject.
@@ -378,6 +397,9 @@ def create_train_test_dict(stimulus_indices_dict, common_images, subjects):
         stimulus_indices_dict (dict):  {subject: {session: [stim_indices_array]}}
         common_images (list): List of common image IDs.
         subjects (list): List of subject IDs.
+        
+    Returns:
+        train_set, test_set (dict): contain position of training and test data for each subject
     """
     # Initialize the result dictionary
     train_set = {subj: {} for subj in subjects}
@@ -416,12 +438,9 @@ def create_train_test_dict(stimulus_indices_dict, common_images, subjects):
 
     return train_set, test_set
 
-
 def extract_data(train_set, test_set, nifti_folder, subjects, output_folder, resolution=5): 
     """
     Extracts data from NIfTI files based on the provided training and test sets.
-    Checks if all subjects have the same image IDs in their training and test sets.
-    Combines the extracted data along the trial dimension for each subject.
     """
     train_data = {}
     test_data = {}
@@ -480,12 +499,15 @@ def extract_data(train_set, test_set, nifti_folder, subjects, output_folder, res
         nib.save(train_nifti, os.path.join(output_folder, f"subj{subj:02d}_task_train.nii.gz"))
         nib.save(test_nifti, os.path.join(output_folder, f"subj{subj:02d}_task_test.nii.gz"))
 
-    train_data = {k-1: v for k, v in train_data.items()}
-    test_data = {k-1: v for k, v in test_data.items()}
+    train_data = {k: v for k, v in train_data.items()}
+    test_data = {k: v for k, v in test_data.items()}
 
     return train_data, test_data
 
-
+#%%
+"""
+QUALITY METRICS FOR SCREENING PREPROCESSED DATA 
+"""
 def compute_gcor(nifti_path, mask_threshold=0):
     """
     Compute GCOR from a 4D fMRI NIfTI file using:
@@ -495,9 +517,6 @@ def compute_gcor(nifti_path, mask_threshold=0):
     Parameters:
         nifti_path (str): Path to 4D NIfTI image (x, y, z, t)
         mask_threshold (float): Minimum std threshold to keep a voxel (default = 0)
-    
-    Returns:
-        float: GCOR value
     """
     # Load image
     img = nib.load(nifti_path)
@@ -528,18 +547,7 @@ def calculate_tSNR(input_path):
     Calculate the temporal Signal-to-Noise Ratio (tSNR) from a 4D NIfTI file.
 
     Parameters:
-    -----------
-    input_path : str
-        Path to the input 4D BOLD NIfTI (.nii or .nii.gz) file.
-
-    output_path : str, optional
-        Path to save the output 3D tSNR NIfTI file. If None, returns the Nifti1Image.
-
-    Returns:
-    --------
-    nib.Nifti1Image or str:
-        If output_path is None, returns the tSNR Nifti1Image object.
-        If output_path is given, saves the image and returns the file path.
+        input_path (str): Path to the input 4D BOLD NIfTI (.nii or .nii.gz) file.
     """
     # Load the 4D BOLD data
     img = nib.load(input_path)
@@ -569,9 +577,6 @@ def compute_dvars(fmri_file, mask_file):
     Parameters:
     - fmri_file: str, path to the 4D fMRI NIfTI file
     - mask_file: str, path to the brain mask NIfTI file (binary mask)
-
-    Returns:
-    - dvars: 1D numpy array of DVARS values (length = timepoints - 1)
     """
     # Load data
     fmri_img = nib.load(fmri_file)
@@ -596,36 +601,11 @@ def compute_dvars(fmri_file, mask_file):
     valid_voxels = voxel_var > 0
     masked_data = masked_data[valid_voxels, :]
 
-    # Compute temporal differences
+    # Compute DVARS
     diffs = np.diff(masked_data, axis=1)
-
-    # Square differences and average over voxels
     mean_diffs_sq = np.mean(diffs ** 2, axis=0)
-
-    # Take square root for DVARS
     dvars = np.sqrt(mean_diffs_sq)
 
     return dvars
 
 #%%
-# test
-# base_path = "D:/nsd_tram/natural-scenes-dataset" #if use WindowPC
-# base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset" #if use LaptopLinux
-
-# exp_des = scipy.io.loadmat(os.path.join(base_path, 'nsddata', 'experiments', 'nsd', 'nsd_expdesign.mat'))
-# session_range = range(1, 41)
-# subjects = range(1, 9)
-
-# stimulus_indices_dict, common_images = extract_session_stimuli(
-#     exp_des, session_range, subjects, min_occurrences=2)
-
-# assert len(common_images) == 1000, f"Expected 1000 common images, got {len(common_images)}"
-
-# print("Test passed: common_images has length 1000")
-
-
-# for session in session_range:
-#     shape = stimulus_indices_dict[1][session][0].shape
-#     assert shape == (750,), f"Session {session} has shape {shape}, expected (750,)"
-    
-# print("Test passed: common_images has length 1000 and all sessions have shape (750,)")
