@@ -28,12 +28,13 @@ from preproc_utils import *
 import random 
 
 base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset" #if use LaptopLinux
+# base_path = "/home/tram/Desktop/alignment/nsd_tram/natural-scenes-dataset"
 
 # general:
-subjects = [5]
-sessions = [21, 22, 23]       # include session 21 to 30 where all participants have resting-state data
+subjects = [6]
+sessions = [21]       # include session 21 to 30 where all participants have resting-state data
 run_rest = [1, 14]
-run_task = range(2, 14)
+run_task = range(3, 14)
 
 # for downsampling 
 resolution = 5 # desired resolution for downsampling 
@@ -82,9 +83,7 @@ for subject in subjects:
                 interpmethod=interpmethod,
                 qc_check=False) #save somewhere else if run qc check - e.g. version with mean added back after denoise image
 
-%reset -f
-import gc
-gc.collect()   
+ 
 
 #%%
 ##### PRERPOCESS TASK DATA #####
@@ -161,9 +160,10 @@ for subject in subjects:
                     interpmethod=interpmethod,
                     qc_check=False) #save somewhere else if run qc check - e.g. version with mean added back after denoise image
 
-%reset -f
-import gc
-gc.collect()
+#%%
+# %reset -f
+# import gc
+# gc.collect()
 
 #%%
 ###### STEP 5 (only for task): EXTRACT NEURAL RESPONSE TO COMMON IMAGES ######
