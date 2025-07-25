@@ -18,7 +18,6 @@ TASK DATA - pick 2 random runs to clean - serve another type of hyperalignment l
 3. Dowsample to MNI5mm 
 """
 
-
 #%%
 ##### LOAD PACKAGES and DEFINE PATHS + OTHER PARAMETERS #####
 #############################################################
@@ -31,9 +30,9 @@ import random
 base_path = "D:/nsd_tram/natural-scenes-dataset" #if use WindowPC
 
 # general:
-subjects = [6]
-sessions = [22, 23, 24, 25]       # include session 21 to 30 where all participants have resting-state data
-run_task = range(2, 14)
+subjects = [4]
+sessions = [21]       # include session 21 to 30 where all participants have resting-state data
+run_task = range(6, 14)
 
 # for downsampling 
 resolution = 5 # desired resolution for downsampling 
