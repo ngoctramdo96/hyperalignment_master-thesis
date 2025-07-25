@@ -33,9 +33,9 @@ base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset" #if use Lapto
 
 # general:
 subjects = [6]
-sessions = [22]       # include session 21 to 30 where all participants have resting-state data
+sessions = [21]       # include session 21 to 30 where all participants have resting-state data
 run_rest = [1, 14]
-run_task = range(12,13)
+run_task = [13]
 
 # for downsampling 
 resolution = 5 # desired resolution for downsampling 
@@ -93,8 +93,10 @@ for subject in subjects:
     for session in sessions:
 
         # pick two runs from task run to serve task fc
-        random_runs_for_task_fc = random.sample(run_task, 2)
-        print(random_runs_for_task_fc)
+        # random_runs_for_task_fc = random.sample(run_task, 2)
+        # print(random_runs_for_task_fc)
+        random_runs_for_task_fc = [0]
+
 
         for run in run_task:
             print('Subject: ', subject)
