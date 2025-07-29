@@ -13,8 +13,8 @@ import scipy.io
 from collections import Counter
 
 import nibabel as nib
-# from nilearn import image, masking, plotting
-# from nilearn.glm.first_level import FirstLevelModel
+from nilearn import image, masking, plotting
+from nilearn.glm.first_level import FirstLevelModel
 
 from nsdcode.nsd_mapdata import NSDmapdata
 from nsdcode.nsd_datalocation import nsd_datalocation

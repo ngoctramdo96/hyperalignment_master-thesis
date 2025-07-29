@@ -32,10 +32,10 @@ base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset" #if use Lapto
 # base_path = "/home/tram/Desktop/alignment/nsd_tram/natural-scenes-dataset"
 
 # general:
-subjects = [6]
-sessions = [21]       # include session 21 to 30 where all participants have resting-state data
+subjects = [6, 7, 8]
+sessions = [23, 24, 25]       # include session 21 to 30 where all participants have resting-state data
 run_rest = [1, 14]
-run_task = [13]
+run_task = range(2, 14)
 
 # for downsampling 
 resolution = 5 # desired resolution for downsampling 
@@ -93,10 +93,8 @@ for subject in subjects:
     for session in sessions:
 
         # pick two runs from task run to serve task fc
-        # random_runs_for_task_fc = random.sample(run_task, 2)
-        # print(random_runs_for_task_fc)
-        random_runs_for_task_fc = [0]
-
+        random_runs_for_task_fc = random.sample(run_task, 2)
+        print(random_runs_for_task_fc)
 
         for run in run_task:
             print('Subject: ', subject)
@@ -140,6 +138,9 @@ for subject in subjects:
                             save=True,
                             interpmethod=interpmethod,
                             qc_check=False) #save somewhere else if run qc check - e.g. version with mean added back after denoise image
+            del ds_img
+            del beta
+            del confounds
 
             # Step 2 - Task for FC: Denoise
             if run in random_runs_for_task_fc:
@@ -163,16 +164,18 @@ for subject in subjects:
                     interpmethod=interpmethod,
                     qc_check=False) #save somewhere else if run qc check - e.g. version with mean added back after denoise image
             
-            
-            time.sleep(5 * 60)  # 12 mins break allowing sleep
+                del ds_img
+                del denoised_img
 
-        time.sleep(45*60)
+            del normalized_img
+            time.sleep(3 * 60)
+
+        time.sleep(10*60)
     
-    time.sleep(60*60)
 #%%
-%reset -f
-import gc
-gc.collect()
+# %reset -f
+# import gc
+# gc.collect()
 
 #%%
 ###### STEP 5 (only for task): EXTRACT NEURAL RESPONSE TO COMMON IMAGES ######
