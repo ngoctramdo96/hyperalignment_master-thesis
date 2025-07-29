@@ -12,7 +12,7 @@ TASK DATA
 3. Dowmsample to MNI5mm 
 4. Betas of common images seen by all participants are extract and organized in train and test set
 
-TASK DATA - pick 2 random runs to clean - serve another type of hyperalignment later
+TASK DATA - pick 2 random runs per session to clean
 1. MNI normalized in 1mm template 
 2. Clean data for motion signal, cardiac and respiratory signal, detrend, filter
 3. Dowsample to MNI5mm 
@@ -31,13 +31,11 @@ import time
 base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset" #if use LaptopLinux
 # base_path = "/home/tram/Desktop/alignment/nsd_tram/natural-scenes-dataset"
 
-# general:
 subjects = [6, 7, 8]
-sessions = [23, 24, 25]       # include session 21 to 30 where all participants have resting-state data
+sessions = [23, 24, 25]       # include session 21 to 25 where all participants have resting-state data
 run_rest = [1, 14]
 run_task = range(2, 14)
 
-# for downsampling 
 resolution = 5 # desired resolution for downsampling 
 interpmethod = "nearest"
 mni_template = datasets.load_mni152_template(resolution=resolution)
@@ -61,7 +59,7 @@ for subject in subjects:
             normalized_img = nib.load(os.path.join(base_path, 
             "nsddata_preproc", "quality_control", "nsddata_timeseries_MNI", f"subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}.nii.gz"))
 
-            # Step 2 - Resting State: Denoise            
+            # Step 2: Denoise            
             print("Denoising...")
             # denoise by regress out motion and physiological signal
             denoised_img = denoise(subject, session, run, trim=False,
@@ -72,7 +70,7 @@ for subject in subjects:
                                     fmri_img=normalized_img, 
                                     save=True, add_mean_back=False)
             
-            # Step 3 - Resting State: Downsampling
+            # Step 3: Downsampling
             print("Downsampling...")
             ds_img = downsampling(subject, session, run,
                 base_path=base_path,
@@ -84,7 +82,6 @@ for subject in subjects:
                 interpmethod=interpmethod,
                 qc_check=False) #save somewhere else if run qc check - e.g. version with mean added back after denoise image
 
- 
 
 #%%
 ##### PRERPOCESS TASK DATA #####
@@ -92,7 +89,7 @@ for subject in subjects:
 for subject in subjects:
     for session in sessions:
 
-        # pick two runs from task run to serve task fc
+        # pick two runs from task run to clean
         random_runs_for_task_fc = random.sample(run_task, 2)
         print(random_runs_for_task_fc)
 
@@ -107,7 +104,7 @@ for subject in subjects:
             normalized_img = nib.load(os.path.join(base_path, 
             "nsddata_preproc", "quality_control", "nsddata_timeseries_MNI", f"subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}.nii.gz"))
 
-            # Step 2 - Task betas: GLM         
+            # Step 2: GLM         
             confounds = denoise(subject, session, run, trim=True, #trim last row since task data has 1 redundant volume
                                 output_type="confounds",
                                 low_pass=None, high_pass=None, 
@@ -115,7 +112,6 @@ for subject in subjects:
                                 fmri_img=normalized_img, 
                                 save=False)
                               
-            # GLM
             print("GLM running...")
             beta = glm(subject, session, run, 
                         base_path=base_path, 
@@ -124,10 +120,8 @@ for subject in subjects:
                         high_pass=0.01,
                         plot_designmat=False, 
                         save_beta = True)
-            beta = nib.load(os.path.join(base_path, "nsddata_preproc", "quality_control", "nsddata_betas", F"subj{subject:02d}_betas_session{session:02d}_run{run:02d}_1mm.nii.gz"))
-            print("Run", run, ": ", beta.shape)
                 
-            # Step 3 - Task betas: Downsample
+            # Step 3: Downsample
             print("Downsampling betas...")
             ds_img = downsampling(subject, session, run,
                             base_path=base_path,
@@ -142,7 +136,7 @@ for subject in subjects:
             del beta
             del confounds
 
-            # Step 2 - Task for FC: Denoise
+            # Step 2 for 2 chosen runs: Denoise
             if run in random_runs_for_task_fc:
                 print("Denoising...")
                 denoised_img = denoise(subject, session, run, trim=False,
@@ -152,7 +146,7 @@ for subject in subjects:
                     fmri_img=normalized_img,
                     save=True, add_mean_back=False)
                 
-                # Step 3 - Task for FC: Downsample
+                # Step 3 for 2 chosen runs: Downsample
                 print("Downsampling...")
                 ds_img = downsampling(subject, session, run,
                     base_path=base_path,
@@ -181,19 +175,19 @@ for subject in subjects:
 ###### STEP 5 (only for task): EXTRACT NEURAL RESPONSE TO COMMON IMAGES ######
 ##############################################################################
 
-# assume task runs are always from 2 to 13 
-
+# Code run based on assumption that task runs are always from 2 to 13 (true for session 21 to 25)
 subjects = range(1,4)
 sessions = range(21, 22)
 runs = range(2, 14)
 
+# Load experiment design 
 exp_des = scipy.io.loadmat(os.path.join(base_path, 'nsddata', 'experiments', 'nsd', 'nsd_expdesign.mat'))
 
-# Extract stimulus exp_des and common images
+# Extract stimulus and common images
 stimulus_indices_dict, common_images = extract_session_stimuli(
     exp_des, sessions, subjects, min_occurrences=2)
 
-# Create training and test exp_des dictionary
+# Create training and test image dictionary
 train_set, test_set = create_train_test_dict(
     stimulus_indices_dict, common_images, subjects)
 

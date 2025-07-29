@@ -27,19 +27,19 @@ Hyperalignment addresses this by finding transformations that map each individua
 ├── hyperalignment_cpu/                     # Core implementation scripts for hyperalignment 
 ├── hyperalignment_gpu/                     # Core implementation scripts for hyperalignment
 ├── preproc/                                # Preprocess NSD data 
-    ├── preproc_sanitycheck.py              #
-    ├── preproc_utils.py                    #
-    ├── preproc.py                          #
+    ├── preproc_sanitycheck.py              # Visualisation and quality metrics for preprocessed data 
+    ├── preproc_utils.py                    # Support functions for preprocessing 
+    ├── preproc.py                          # Data preprocessing 
 ├── main/                                   # Analysis and testing notebooks 
 └── README.md                               # This file 
 ```
 
 CURRENT (for Farbod) 
 ```
-├── preproc
-    ├── preproc_sanitycheck.py              #
-    ├── preproc_utils.py                    #
-    ├── preproc.py                          #
+├── preproc/                                # Preprocess NSD data 
+    ├── preproc_sanitycheck.py              # Visualisation and quality metrics for preprocessed data 
+    ├── preproc_utils.py                    # Support functions for preprocessing 
+    ├── preproc.py                          # Data preprocessing 
 ├── gpu_hyperalign_utils.py             # 
 ├── gpu_HyperAlign.py                   # 
 ├── gpu_main_TEST.py                    #

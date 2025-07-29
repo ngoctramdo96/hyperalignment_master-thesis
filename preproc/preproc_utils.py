@@ -147,7 +147,10 @@ def denoise(subject, session, run, base_path, fmri_img,
     ### SAVE RESULTS ###
         if save:
             save_path = os.path.join(base_path, "nsddata_preproc", "quality_control", "nsddata_timeseries_denoised")
-            file_name = os.path.join(save_path, f"subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}.nii.gz")
+            if add_mean_back == True:
+                file_name = os.path.join(save_path, f"subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}_mean-added.nii.gz")
+            else:
+                file_name = os.path.join(save_path, f"subj{subject:02d}_timeseries_session{session:02d}_run{run:02d}.nii.gz")
             if not os.path.exists(save_path):
                 os.makedirs(save_path)
             nib.save(cleaned_img, file_name)
@@ -247,6 +250,7 @@ def downsampling(subject, session, run, base_path,
     save_path = os.path.join(base_path, "nsddata_preproc")
     if qc_check: # quality check 
         save_path = os.path.join(base_path, "nsddata_preproc", "quality_control")
+    
 
     os.makedirs(save_path, exist_ok=True)
 
