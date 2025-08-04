@@ -205,8 +205,6 @@ def calculate_isc(data_list, isc_type="row", ref_subject = "common", fisher_z=Tr
     n_subjects = len(data_list)
 
     for i, subject_data in enumerate(data_list):
-        if ref_subject != "common" and i == ref_subject:
-                continue
         if ref_subject == "common":
             # Compute mean of all *other* subjects (leave-one-out)
             others = [data_list[j] for j in range(n_subjects) if j != i]

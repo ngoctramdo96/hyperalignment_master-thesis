@@ -1,7 +1,6 @@
 from gpu_hyperalign_utils import *
 from math import prod
 import os 
-import h5py
 import cupy as cp
 
 class HyperAlign:
