@@ -521,24 +521,38 @@ print(isc_gpu)
 #%%
 def calculate_isc_rep_geometry(data_batch, ref_subject="common", fisher_z=True):
     """
-    Calculate representational geometry ISC entirely on GPU.
+    Computes Representational Geometry Inter-Subject Correlation (ISC) on GPU.
 
-    Parameters:
-    - data_batch: CuPy array of shape (n_subjects, n_voxels, n_timepoints)
-    - ref_subject: 'common' for leave-one-out mean or integer index
-    - fisher_z: whether to apply Fisher z-transform
+    This ISC variant measures the similarity of representational geometries between
+    subjects, where geometry is defined by the pairwise correlation structure between voxels.
 
-    Returns:
-    - isc: CuPy array of ISC values per subject
+    Parameters
+        data_batch : cp.ndarray
+            A 3D CuPy array of shape (n_subjects, n_timepoints, n_voxels).
+        ref_subject : str or int, optional
+            - 'common': Use leave-one-out average of other subjects' geometry matrices (default).
+            - int: Use a fixed subject index as the reference geometry.
+        fisher_z : bool, optional
+            Whether to apply Fisher z-transform (arctanh) to the final ISC values. Default is True.
+
+    Returns
+        cp.ndarray: A 1D CuPy array of ISC values.
+
+    Notes
+    -----
+    - ISC is calculated as the Pearson correlation between the upper triangles
+      (excluding the diagonal) of each subject's voxel-voxel correlation matrix
+      and the corresponding reference matrix.
     """
 
-    n_subjects, n_voxels, n_timepoints = data_batch.shape
+
+    n_subjects, n_timepoints, n_voxels = data_batch.shape
 
     # Create empty correlation matrices for each subject
     targets = cp.empty((n_subjects, n_voxels, n_voxels), dtype=cp.float32)
 
     for i in range(n_subjects):
-        corr = cp.corrcoef(data_batch[i])  # shape (n_vox, n_vox)
+        corr = cp.corrcoef(data_batch[i], rowvar=False)  # shape (n_vox, n_vox)
         targets[i] = corr
     
     # Create empty isc array: 
@@ -550,7 +564,6 @@ def calculate_isc_rep_geometry(data_batch, ref_subject="common", fisher_z=True):
 
     for i in range(n_subjects):
         target = targets[i]
-
         if isinstance(ref_subject, str) and ref_subject == "common":
             # Leave-one-out mean reference
             others = cp.stack([targets[j] for j in range(n_subjects) if j != i], axis=0)
@@ -567,41 +580,44 @@ def calculate_isc_rep_geometry(data_batch, ref_subject="common", fisher_z=True):
         isc[i] = cp.corrcoef(ref_vectorized, target_vectorized)[0, 1]
 
     if fisher_z:
+        isc[isc==1]=0.99
         isc = cp.arctanh(isc)
 
     return isc
 
 ### TEST ###
-# ref_subject = "common"
-# fisher_z=False
-# isc_gpu = calculate_isc_rep_geometry(normalized_data_gpu, ref_subject, fisher_z)
+ref_subject = 0
+fisher_z=True
+isc_gpu = calculate_isc_rep_geometry(normalized_data_gpu[:, :, :select_vox], ref_subject, fisher_z)
 
-# from hyperalign_utils import calculate_isc_rep_geometry
-# isc_cpu = calculate_isc_rep_geometry(normalized_data_cpu, ref_subject, fisher_z)
-# isc_cpu_array = cp.asarray(isc_cpu)
+from hyperalign_utils import calculate_isc_rep_geometry
+isc_cpu = calculate_isc_rep_geometry([data[:, :select_vox] for data in normalized_data_cpu], ref_subject, fisher_z)
+isc_cpu_array = cp.asarray(isc_cpu)
 
-# assert cp.allclose(isc_gpu, isc_cpu_array, atol=1e-6), "GPU and CPU results differ"
-# print(isc_cpu)
-# print(isc_gpu)
+assert cp.allclose(isc_gpu, isc_cpu_array, atol=1e-6), "GPU and CPU results differ"
+print(isc_cpu)
+print(isc_gpu)
 
 #%%
 def calculate_disparity_matrix(data_batch):
     """
-    Calculate Frobenius norm disparities between all pairs of subjects.
+    Computes pairwise Frobenius norm disparities between all subjects' data.
 
     Parameters
-    ----------
-    data_list : list of cupy.ndarray
-        Each array has shape (timepoints, voxels) or (voxels, timepoints).
+        data_batch : cp.ndarray
+            A 3D CuPy array of shape (n_subjects, timepoints/targets/voxels, voxels)
 
     Returns
-    -------
-    cupy.ndarray
-        (n_subjects, n_subjects) matrix of Frobenius norm disparities.
+        cp.ndarray: A 2D CuPy array of shape (n_subjects, n_subjects) with pairwise disparities between subjects.
+
+    Notes
+    -----
+    - The Frobenius norm is computed over the difference between each pair of subject matrices.
+    - Result is symmetric with zeros on the diagonal.
     """
     n_subjects = data_batch.shape[0]
     
-    # Compute pairwise differences with broadcasting
+    # Compute pairwise differences
     diffs = data_batch[:, None, :, :] - data_batch[None, :, :, :]  # shape: (n_subjects, n_subjects, T, V)
     
     # Compute Frobenius norms along last two dims
@@ -610,16 +626,16 @@ def calculate_disparity_matrix(data_batch):
     return disparity_mat
 
 ##### TEST #####
-# disparity_gpu = calculate_disparity_matrix(normalized_data_gpu)
+disparity_gpu = calculate_disparity_matrix(normalized_data_gpu)
 
-# from hyperalign_utils import calculate_disparity_matrix
-# disparity_cpu = calculate_disparity_matrix(normalized_data_cpu)
-# disparity_cpu_array = cp.asarray(disparity_cpu)
+from hyperalign_utils import calculate_disparity_matrix
+disparity_cpu = calculate_disparity_matrix(normalized_data_cpu)
+disparity_cpu_array = cp.asarray(disparity_cpu)
 
-# assert cp.allclose(disparity_gpu, disparity_cpu_array, atol=1e-6), "GPU and CPU results differ"
+assert cp.allclose(disparity_gpu, disparity_cpu_array, atol=1e-6), "GPU and CPU results differ"
 
-# print(disparity_cpu)
-# print(disparity_gpu)
+print(disparity_cpu)
+print(disparity_gpu)
 
 #%%
 def define_targets(data_batch, atlas, brain_mask):
@@ -846,7 +862,7 @@ def map_indices(old_indices, index_array):
     """
     Map old_indices to new indices using index_array on GPU.
     
-    Args:
+    Parameters:
         old_indices: cp.ndarray of old indices (ints)
         index_array: cp.ndarray, mapping old_index -> new_index or -1
     

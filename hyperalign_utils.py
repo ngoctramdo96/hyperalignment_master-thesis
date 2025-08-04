@@ -226,12 +226,13 @@ def calculate_isc(data_list, isc_type="row", ref_subject = "common", fisher_z=Tr
 
 def calculate_isc_rep_geometry(data_list, ref_subject="common", fisher_z=True):
     """
-    Calculate the representational geometry of the data.
+    Calculate the isc representational geometry of the data.
     """
 
+    # representational geometry of each subject
     targets = []
     for data in data_list:
-        targets.append(np.corrcoef(data))
+        targets.append(np.corrcoef(data, rowvar=False))
 
     isc = []
     n_subjects = len(targets)
@@ -239,8 +240,6 @@ def calculate_isc_rep_geometry(data_list, ref_subject="common", fisher_z=True):
     triu_indices = np.triu_indices_from(targets[0], k=1)
 
     for i, target in enumerate(targets):
-        if ref_subject != "common" and i == ref_subject:
-                continue
         if ref_subject == "common":
             # Leave-one-out mean reference
             others = [targets[j] for j in range(n_subjects) if j != i]
@@ -257,6 +256,7 @@ def calculate_isc_rep_geometry(data_list, ref_subject="common", fisher_z=True):
 
     
     if fisher_z:
+        isc[isc==1]=0.99
         isc = np.arctanh(isc)
     
     return isc
