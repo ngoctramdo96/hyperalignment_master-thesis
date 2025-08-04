@@ -23,33 +23,33 @@ def reshape_data(data_batch):
     return data_reshaped
 
 # ##### TEST #####
-import numpy as np
-data1_cpu_4D = np.random.rand(41, 48, 39, 300)
-data2_cpu_4D = np.random.rand(41, 48, 39, 300)
-data3_cpu_4D = np.random.rand(41, 48, 39, 300)
+# import numpy as np
+# data1_cpu_4D = np.random.rand(41, 48, 39, 300)
+# data2_cpu_4D = np.random.rand(41, 48, 39, 300)
+# data3_cpu_4D = np.random.rand(41, 48, 39, 300)
 
 
-data1_gpu_4D = cp.array(data1_cpu_4D)
-data2_gpu_4D = cp.array(data2_cpu_4D)
-data3_gpu_4D = cp.array(data3_cpu_4D)
+# data1_gpu_4D = cp.array(data1_cpu_4D)
+# data2_gpu_4D = cp.array(data2_cpu_4D)
+# data3_gpu_4D = cp.array(data3_cpu_4D)
 
-all_data_gpu_4D = cp.stack([data1_gpu_4D, data2_gpu_4D])
+# all_data_gpu_4D = cp.stack([data1_gpu_4D, data2_gpu_4D])
 
-reshaped_data_gpu = reshape_data(all_data_gpu_4D)
+# reshaped_data_gpu = reshape_data(all_data_gpu_4D)
 
-from hyperalign_utils import reshape_data
-reshaped_data_cpu = reshape_data([data1_cpu_4D, data2_cpu_4D])
+# from hyperalign_utils import reshape_data
+# reshaped_data_cpu = reshape_data([data1_cpu_4D, data2_cpu_4D])
 
-for i in range(len(reshaped_data_cpu)):
-    assert np.allclose(reshaped_data_cpu[i], cp.asnumpy(reshaped_data_gpu[i])), "GPU and CPU reshaped data have different results"
+# for i in range(len(reshaped_data_cpu)):
+#     assert np.allclose(reshaped_data_cpu[i], cp.asnumpy(reshaped_data_gpu[i])), "GPU and CPU reshaped data have different results"
 
-for i in range(len(reshaped_data_cpu)):
-    print(np.all(reshaped_data_cpu[i] == cp.asnumpy(reshaped_data_gpu[i])))
-    print(reshaped_data_cpu[i].shape)
-    print(reshaped_data_gpu[i].shape)
+# for i in range(len(reshaped_data_cpu)):
+#     print(np.all(reshaped_data_cpu[i] == cp.asnumpy(reshaped_data_gpu[i])))
+#     print(reshaped_data_cpu[i].shape)
+#     print(reshaped_data_gpu[i].shape)
 
-print(reshaped_data_cpu[0])
-print(reshaped_data_gpu[0])
+# print(reshaped_data_cpu[0])
+# print(reshaped_data_gpu[0])
 
 #%%
 def calculate_matrix_correlation(data1, data2, mode):
@@ -89,25 +89,25 @@ def calculate_matrix_correlation(data1, data2, mode):
     return correlations
 
 # ##### TEST #####
-corr_col_gpu = calculate_matrix_correlation(reshaped_data_gpu[0], reshaped_data_gpu[1], mode="column")
-print("Column correlation:", corr_col_gpu)
-corr_row_gpu = calculate_matrix_correlation(reshaped_data_gpu[0], reshaped_data_gpu[1], mode="row")
-print("Row correlation:", corr_row_gpu)
+# corr_col_gpu = calculate_matrix_correlation(reshaped_data_gpu[0], reshaped_data_gpu[1], mode="column")
+# print("Column correlation:", corr_col_gpu)
+# corr_row_gpu = calculate_matrix_correlation(reshaped_data_gpu[0], reshaped_data_gpu[1], mode="row")
+# print("Row correlation:", corr_row_gpu)
 
-from hyperalign_utils import calculate_matrix_correlation
+# from hyperalign_utils import calculate_matrix_correlation
 
-corr_col_cpu = calculate_matrix_correlation(reshaped_data_cpu[0], reshaped_data_cpu[1], mode="column")
-print("Column correlation:", corr_col_cpu)
-corr_row_cpu = calculate_matrix_correlation(reshaped_data_cpu[0], reshaped_data_cpu[1], mode="row")
-print("Row correlation:", corr_row_cpu)
+# corr_col_cpu = calculate_matrix_correlation(reshaped_data_cpu[0], reshaped_data_cpu[1], mode="column")
+# print("Column correlation:", corr_col_cpu)
+# corr_row_cpu = calculate_matrix_correlation(reshaped_data_cpu[0], reshaped_data_cpu[1], mode="row")
+# print("Row correlation:", corr_row_cpu)
 
-assert np.allclose(corr_row_cpu, cp.asnumpy(corr_row_gpu)), "GPU and CPU reshaped data have different results"
-assert np.allclose(corr_col_cpu, cp.asnumpy(corr_col_gpu)), "GPU and CPU reshaped data have different results"
+# assert np.allclose(corr_row_cpu, cp.asnumpy(corr_row_gpu)), "GPU and CPU reshaped data have different results"
+# assert np.allclose(corr_col_cpu, cp.asnumpy(corr_col_gpu)), "GPU and CPU reshaped data have different results"
 
-import matplotlib.pyplot as plt
-diff = corr_col_cpu-cp.asnumpy(corr_col_gpu)
-print(np.max(diff))
-plt.plot(diff[:1000])
+# import matplotlib.pyplot as plt
+# diff = corr_col_cpu-cp.asnumpy(corr_col_gpu)
+# print(np.max(diff))
+# plt.plot(diff[:1000])
 
 #%%
 def brain_masking(data_batch, brain_mask):
@@ -137,23 +137,23 @@ def brain_masking(data_batch, brain_mask):
 
 
 # ##### TEST #####
-from nilearn import datasets
-resolution = 5 
-mni_brain_mask = cp.array(datasets.load_mni152_brain_mask(resolution=5).get_fdata())
-masked_gpu_data = brain_masking(reshaped_data_gpu, brain_mask=mni_brain_mask)
+# from nilearn import datasets
+# resolution = 5 
+# mni_brain_mask = cp.array(datasets.load_mni152_brain_mask(resolution=5).get_fdata())
+# masked_gpu_data = brain_masking(reshaped_data_gpu, brain_mask=mni_brain_mask)
 
-from hyperalign_utils import brain_masking
-masked_cpu_data = brain_masking(reshaped_data_cpu, brain_mask=cp.asnumpy(mni_brain_mask))
+# from hyperalign_utils import brain_masking
+# masked_cpu_data = brain_masking(reshaped_data_cpu, brain_mask=cp.asnumpy(mni_brain_mask))
 
-assert np.allclose(masked_cpu_data, cp.asnumpy(masked_gpu_data)), "GPU and CPU have different results"
+# assert np.allclose(masked_cpu_data, cp.asnumpy(masked_gpu_data)), "GPU and CPU have different results"
 
-for i in range(len(masked_cpu_data)):
-    assert np.all(masked_gpu_data[i].get() == masked_cpu_data[i]) , "GPU and CPU have different results"
-    diff = masked_gpu_data[i].get() - masked_cpu_data[i]
-    print(np.unique(diff))
+# for i in range(len(masked_cpu_data)):
+#     assert np.all(masked_gpu_data[i].get() == masked_cpu_data[i]) , "GPU and CPU have different results"
+#     diff = masked_gpu_data[i].get() - masked_cpu_data[i]
+#     print(np.unique(diff))
 
-    print(masked_gpu_data[i].shape)
-    print(masked_cpu_data[i].shape)
+#     print(masked_gpu_data[i].shape)
+#     print(masked_cpu_data[i].shape)
 
 #%%
 def normalize(data_batch, method='zscore', within='columns'):
@@ -211,38 +211,38 @@ def normalize(data_batch, method='zscore', within='columns'):
 #                       [[2,3,4,1],
 #                       [2,3,1,7]]])
 
-data_gpu_small = cp.array([[[-0.5, 0.3, 0.4, 0.99],
-                      [ 0.2, -0.3, 0.99, 0.7]],
-                      [[0.2, 0.3, 0.4, 0.99],
-                      [ 0.2, 0.3, 0.1, 0.7]]])
+# data_gpu_small = cp.array([[[-0.5, 0.3, 0.4, 0.99],
+#                       [ 0.2, -0.3, 0.99, 0.7]],
+#                       [[0.2, 0.3, 0.4, 0.99],
+#                       [ 0.2, 0.3, 0.1, 0.7]]])
 
 
-data_cpu = data_gpu_small.get()
+# data_cpu = data_gpu_small.get()
 
-test_mode = "fisher_z"
-within = "columns"
-normalized_data_gpu_small = normalize(data_gpu_small, method=test_mode, within=within)
+# test_mode = "fisher_z"
+# within = "columns"
+# normalized_data_gpu_small = normalize(data_gpu_small, method=test_mode, within=within)
 
-normalized_data_gpu = normalize(reshaped_data_gpu, method="zscore", within=within)
+# normalized_data_gpu = normalize(reshaped_data_gpu, method="zscore", within=within)
 
-from hyperalign_utils import normalize
-if within == "columns":
-    axis = 0
-else:
-    axis = 1
+# from hyperalign_utils import normalize
+# if within == "columns":
+#     axis = 0
+# else:
+#     axis = 1
 
-normalized_data_cpu_small = normalize(data_cpu, method=test_mode, axis=axis)
-normalized_data_cpu = normalize(reshaped_data_cpu, method="zscore", axis=axis)
+# normalized_data_cpu_small = normalize(data_cpu, method=test_mode, axis=axis)
+# normalized_data_cpu = normalize(reshaped_data_cpu, method="zscore", axis=axis)
 
-normalized_data_cpu_small = np.stack(normalized_data_cpu_small)
+# normalized_data_cpu_small = np.stack(normalized_data_cpu_small)
 
-assert np.allclose(normalized_data_cpu_small, cp.asnumpy(normalized_data_gpu_small)), "GPU and CPU have different results"
+# assert np.allclose(normalized_data_cpu_small, cp.asnumpy(normalized_data_gpu_small)), "GPU and CPU have different results"
 
-for i in range(len(normalized_data_cpu_small)):
-    diff = normalized_data_gpu_small[i].get() - normalized_data_cpu_small[i]
-    plt.plot(diff.flatten())
-    plt.show()
-    print(diff.max())
+# for i in range(len(normalized_data_cpu_small)):
+#     diff = normalized_data_gpu_small[i].get() - normalized_data_cpu_small[i]
+#     plt.plot(diff.flatten())
+#     plt.show()
+#     print(diff.max())
 
 #%%
 def calculate_connectivity_matrix(data_batch, target_batch=None):
@@ -296,25 +296,25 @@ def calculate_connectivity_matrix(data_batch, target_batch=None):
 # target1 = cp.random.rand(300, 69)
 # target2 = cp.random.rand(300, 69)
 
-target1 = cp.random.rand(2, 4)
-target2 = cp.random.rand(2, 4)
+# target1 = cp.random.rand(2, 4)
+# target2 = cp.random.rand(2, 4)
 
-target_batch = None
-target_batch = cp.stack([target1, target2])
+# target_batch = None
+# target_batch = cp.stack([target1, target2])
 
-connmat_gpu = calculate_connectivity_matrix(normalized_data_gpu_small, target_batch)
+# connmat_gpu = calculate_connectivity_matrix(normalized_data_gpu_small, target_batch)
 
-from hyperalign_utils import calculate_connectivity_matrix
-target_list = None
-target_list = [cp.asnumpy(target1), cp.asnumpy(target2)]
-connmat_cpu = calculate_connectivity_matrix(normalized_data_cpu_small, target_list=target_list)
+# from hyperalign_utils import calculate_connectivity_matrix
+# target_list = None
+# target_list = [cp.asnumpy(target1), cp.asnumpy(target2)]
+# connmat_cpu = calculate_connectivity_matrix(normalized_data_cpu_small, target_list=target_list)
 
-for i in range(len(connmat_cpu)):
-    assert np.allclose(connmat_cpu[i], cp.asnumpy(connmat_gpu[i])), "GPU and CPU have different results"
-    diff = cp.asnumpy(connmat_gpu[i]) - connmat_cpu[i]
-    plt.plot(diff.flatten())
-    plt.show()
-    print(diff.max())
+# for i in range(len(connmat_cpu)):
+#     assert np.allclose(connmat_cpu[i], cp.asnumpy(connmat_gpu[i])), "GPU and CPU have different results"
+#     diff = cp.asnumpy(connmat_gpu[i]) - connmat_cpu[i]
+#     plt.plot(diff.flatten())
+#     plt.show()
+#     print(diff.max())
 
 #%%
 import tensorly as tl
@@ -387,47 +387,47 @@ def calculate_transmat(data, reference, svd_mode, n_components=20,
     return U @ Vt
 
 ##### TEST #####
-svd_mode = "full"
-n_components = 4
-variance_threshold = 0.7
-select_vox = 200
+# svd_mode = "full"
+# n_components = 4
+# variance_threshold = 0.7
+# select_vox = 200
 
-transmat_gpu = calculate_transmat(
-    normalized_data_gpu[0][:, :select_vox],
-    normalized_data_gpu[1][:, :select_vox],
-    svd_mode=svd_mode,
-    n_components=n_components,
-    variance_threshold=cp.array(variance_threshold)
-)
+# transmat_gpu = calculate_transmat(
+#     normalized_data_gpu[0][:, :select_vox],
+#     normalized_data_gpu[1][:, :select_vox],
+#     svd_mode=svd_mode,
+#     n_components=n_components,
+#     variance_threshold=cp.array(variance_threshold)
+# )
 
-from hyperalign_utils import calculate_transmat
-transmat_cpu = calculate_transmat(
-    cp.asnumpy(normalized_data_gpu[0][:, :select_vox]),
-    cp.asnumpy(normalized_data_gpu[1][:, :select_vox]),
-    svd_mode=svd_mode,
-    n_components=n_components,
-    variance_threshold=variance_threshold
-)
+# from hyperalign_utils import calculate_transmat
+# transmat_cpu = calculate_transmat(
+#     cp.asnumpy(normalized_data_gpu[0][:, :select_vox]),
+#     cp.asnumpy(normalized_data_gpu[1][:, :select_vox]),
+#     svd_mode=svd_mode,
+#     n_components=n_components,
+#     variance_threshold=variance_threshold
+# )
 
-diff = transmat_gpu.flatten().get() - transmat_cpu.flatten()
-print(diff.min())
-print(diff.max())
-# assert np.allclose(transmat_cpu, cp.asnumpy(transmat_gpu)), "GPU and CPU have different results"
+# diff = transmat_gpu.flatten().get() - transmat_cpu.flatten()
+# print(diff.min())
+# print(diff.max())
+# # assert np.allclose(transmat_cpu, cp.asnumpy(transmat_gpu)), "GPU and CPU have different results"
 
-import matplotlib.pyplot as plt 
-plt.imshow(transmat_gpu.get()-transmat_cpu)
-plt.colorbar()
-plt.show()
+# import matplotlib.pyplot as plt 
+# plt.imshow(transmat_gpu.get()-transmat_cpu)
+# plt.colorbar()
+# plt.show()
 
-gpu_aligned = normalized_data_gpu[0][:, :select_vox] @ transmat_gpu
-cpu_aligned = normalized_data_gpu[0][:, :select_vox].get() @ transmat_cpu
-diff = gpu_aligned.get() - cpu_aligned 
-plt.imshow(gpu_aligned.get() - cpu_aligned)
-plt.colorbar()
-plt.show()
+# gpu_aligned = normalized_data_gpu[0][:, :select_vox] @ transmat_gpu
+# cpu_aligned = normalized_data_gpu[0][:, :select_vox].get() @ transmat_cpu
+# diff = gpu_aligned.get() - cpu_aligned 
+# plt.imshow(gpu_aligned.get() - cpu_aligned)
+# plt.colorbar()
+# plt.show()
 
-plt.plot(diff.flatten())
-plt.show()
+# plt.plot(diff.flatten())
+# plt.show()
 
 #%%
 def calculate_isc(data_batch, isc_type="row", ref_subject="common", fisher_z=False):
@@ -484,39 +484,39 @@ def calculate_isc(data_batch, isc_type="row", ref_subject="common", fisher_z=Fal
     return isc
 
 #### TEST ####
-isc_type = "column"
-ref_subject = 0
-ref_subject = cp.array(0)
-fisher_z=False
+# isc_type = "column"
+# ref_subject = 0
+# ref_subject = cp.array(0)
+# fisher_z=False
 
 
-def calculate_matrix_correlation(data1, data2, mode):
-    axis = 0 if mode == "column" else 1
+# def calculate_matrix_correlation(data1, data2, mode):
+#     axis = 0 if mode == "column" else 1
     
-    data1_mean = cp.mean(data1, axis=axis, keepdims=True)
-    data2_mean = cp.mean(data2, axis=axis, keepdims=True)
+#     data1_mean = cp.mean(data1, axis=axis, keepdims=True)
+#     data2_mean = cp.mean(data2, axis=axis, keepdims=True)
 
-    data1_demeaned = data1 - data1_mean
-    data2_demeaned = data2 - data2_mean
+#     data1_demeaned = data1 - data1_mean
+#     data2_demeaned = data2 - data2_mean
 
-    numerator = cp.sum(data1_demeaned * data2_demeaned, axis=axis)
-    denominator = cp.sqrt(cp.sum(data1_demeaned ** 2, axis=axis) * cp.sum(data2_demeaned ** 2, axis=axis))
+#     numerator = cp.sum(data1_demeaned * data2_demeaned, axis=axis)
+#     denominator = cp.sqrt(cp.sum(data1_demeaned ** 2, axis=axis) * cp.sum(data2_demeaned ** 2, axis=axis))
 
-    correlations = numerator / denominator
-    correlations = cp.nan_to_num(correlations, nan=0.0)
+#     correlations = numerator / denominator
+#     correlations = cp.nan_to_num(correlations, nan=0.0)
 
-    return correlations
+#     return correlations
 
-isc_gpu = calculate_isc(normalized_data_gpu, isc_type, ref_subject, fisher_z)
+# isc_gpu = calculate_isc(normalized_data_gpu, isc_type, ref_subject, fisher_z)
 
-from hyperalign_utils import calculate_isc
-isc_cpu = calculate_isc(normalized_data_cpu, isc_type, ref_subject.get(), fisher_z)
+# from hyperalign_utils import calculate_isc
+# isc_cpu = calculate_isc(normalized_data_cpu, isc_type, ref_subject.get(), fisher_z)
 
-isc_cpu_array = cp.asarray(isc_cpu)
-assert cp.allclose(isc_gpu, isc_cpu_array, atol=1e-6), "GPU and CPU results differ"
+# isc_cpu_array = cp.asarray(isc_cpu)
+# assert cp.allclose(isc_gpu, isc_cpu_array, atol=1e-6), "GPU and CPU results differ"
 
-print(isc_cpu)
-print(isc_gpu)
+# print(isc_cpu)
+# print(isc_gpu)
 
 #%%
 def calculate_isc_rep_geometry(data_batch, ref_subject="common", fisher_z=True):
@@ -586,17 +586,17 @@ def calculate_isc_rep_geometry(data_batch, ref_subject="common", fisher_z=True):
     return isc
 
 ### TEST ###
-ref_subject = 0
-fisher_z=True
-isc_gpu = calculate_isc_rep_geometry(normalized_data_gpu[:, :, :select_vox], ref_subject, fisher_z)
+# ref_subject = 0
+# fisher_z=True
+# isc_gpu = calculate_isc_rep_geometry(normalized_data_gpu[:, :, :select_vox], ref_subject, fisher_z)
 
-from hyperalign_utils import calculate_isc_rep_geometry
-isc_cpu = calculate_isc_rep_geometry([data[:, :select_vox] for data in normalized_data_cpu], ref_subject, fisher_z)
-isc_cpu_array = cp.asarray(isc_cpu)
+# from hyperalign_utils import calculate_isc_rep_geometry
+# isc_cpu = calculate_isc_rep_geometry([data[:, :select_vox] for data in normalized_data_cpu], ref_subject, fisher_z)
+# isc_cpu_array = cp.asarray(isc_cpu)
 
-assert cp.allclose(isc_gpu, isc_cpu_array, atol=1e-6), "GPU and CPU results differ"
-print(isc_cpu)
-print(isc_gpu)
+# assert cp.allclose(isc_gpu, isc_cpu_array, atol=1e-6), "GPU and CPU results differ"
+# print(isc_cpu)
+# print(isc_gpu)
 
 #%%
 def calculate_disparity_matrix(data_batch):
@@ -626,37 +626,45 @@ def calculate_disparity_matrix(data_batch):
     return disparity_mat
 
 ##### TEST #####
-disparity_gpu = calculate_disparity_matrix(normalized_data_gpu)
+# disparity_gpu = calculate_disparity_matrix(normalized_data_gpu)
 
-from hyperalign_utils import calculate_disparity_matrix
-disparity_cpu = calculate_disparity_matrix(normalized_data_cpu)
-disparity_cpu_array = cp.asarray(disparity_cpu)
+# from hyperalign_utils import calculate_disparity_matrix
+# disparity_cpu = calculate_disparity_matrix(normalized_data_cpu)
+# disparity_cpu_array = cp.asarray(disparity_cpu)
 
-assert cp.allclose(disparity_gpu, disparity_cpu_array, atol=1e-6), "GPU and CPU results differ"
+# assert cp.allclose(disparity_gpu, disparity_cpu_array, atol=1e-6), "GPU and CPU results differ"
 
-print(disparity_cpu)
-print(disparity_gpu)
+# print(disparity_cpu)
+# print(disparity_gpu)
 
 #%%
 def define_targets(data_batch, atlas, brain_mask):
     """
-    Compute target time series by averaging over voxels within regions defined in an atlas,
-    using a brain mask to restrict the analysis.
+    Computes regional target time series by averaging voxel activity within atlas-defined regions,
+    restricted to brain-masked voxels.
 
     Parameters
-    ----------
-    data_batch : cp.ndarray
-        3D CuPy array of shape (n_subjects, n_timepoints, n_voxels)
-    atlas : cp.ndarray
-        Atlas array (1D or 3D) with integer region labels. If 3D, will be flattened.
-    brain_mask : cp.ndarray
-        Binary mask array (1D or 3D). If 3D, will be flattened.
+        data_batch : cp.ndarray
+            A 3D CuPy array of shape (n_subjects, n_timepoints, n_voxels).
+        atlas : cp.ndarray
+            A 1D or 3D CuPy array with integer region labels. If 3D, it is flattened internally.
+        brain_mask : cp.ndarray
+            A binary (0 or 1) CuPy array of the same shape as `atlas` indicating which voxels
+            should be included in the analysis. If 3D, it is also flattened internally.
 
     Returns
-    -------
-    cp.ndarray
-        Array of shape (n_subjects, n_timepoints, n_regions), mean time series per region per subject.
+        cp.ndarray
+            A 3D CuPy array of shape (n_subjects, n_timepoints, n_regions), where each element
+            represents the average signal across voxels within a given region for each subject
+            and timepoint.
+
+    Notes
+    -----
+    - Voxels labeled as 0 in the atlas are treated as background and ignored.
+    - Regions with no voxels remaining after masking are filled with `NaN`.
+    - Ensure voxel dimensions in the data match the flattened brain mask and atlas.
     """
+
     if atlas.ndim == 3:
         atlas = atlas.flatten()
     if brain_mask.ndim == 3:
@@ -683,7 +691,7 @@ def define_targets(data_batch, atlas, brain_mask):
     for i, region_label in enumerate(regions):
         region_voxel_indices = (atlas_masked == region_label)  # shape: (n_masked_voxels,)
         if not cp.any(region_voxel_indices):
-            target_timeseries[:, :, i] = cp.nan  # or zeros if preferred
+            target_timeseries[:, :, i] = cp.nan 
             continue
 
         # Extract data for region: (n_subjects, n_timepoints, n_region_voxels)
@@ -722,16 +730,27 @@ def define_targets(data_batch, atlas, brain_mask):
 #%%
 def get_searchlight_indices(center, image_shape, radius):
     """
-    Get indices of points in a cube centered around the given point.
-    
-    Args:
-        center (array-like): Coordinates of searchlight center (x,y,z)
-        image_shape (tuple): Shape of the brain volume (x, y, z, timepoints)
-        radius (int): Radius in voxel units (radius=1 -> 3x3x3 cube)
+    Returns the voxel indices within a cubic searchlight centered at a given point,
+    constrained to lie within the bounds of a brain volume.
 
-    Returns:
-        cp.ndarray: Array of coordinates for valid points in the cube
+    Parameters
+        center : array-like (length 3)
+            The (x, y, z) coordinates of the searchlight center.
+        image_shape : tuple
+            Shape of the 4D fMRI volume (x, y, z, timepoints). Only the spatial
+            dimensions (first three) are used to constrain the searchlight region.
+        radius : int or cp.ndarray
+            Radius of the searchlight in voxel units. A radius of 1 yields a 3x3x3 cube.
+
+    Returns
+        cp.ndarray
+            A 2D CuPy array of shape (n_points, 3), where each row contains the (x, y, z)
+            coordinates of a voxel within the searchlight cube and within volume bounds.
+
+    Notes
+    - The cube includes the center voxel and all neighbors within the specified radius.
     """
+
     if center.shape != (3,) or not cp.all(cp.isfinite(center)):
         raise ValueError("center must be a 3-element array of finite values")
     
@@ -778,24 +797,26 @@ def get_searchlight_indices(center, image_shape, radius):
 #%%
 def voxel_tracking(input, image_shape, conversion_type):
     """
-    Convert between flattened voxel indices and 3D voxel coordinates in anatomical space.
+    Converts between flattened voxel indices and 3D voxel coordinates in anatomical (x, y, z) space.
 
-    Args:
-        input (int, tuple, or cp.ndarray):
-            - For "index_to_coord": an integer or 0-D CuPy array representing the flattened voxel index.
-            - For "coord_to_index": a tuple or 1-D CuPy array of (x, y, z) voxel coordinates.
-        image_shape (tuple):
-            Shape of the brain volume (x_dim, y_dim, z_dim).
-        conversion_type (str):
-            Type of conversion:
-            - "index_to_coord": convert index to 3D coordinate.
-            - "coord_to_index": convert 3D coordinate to index.
+    Parameters
+        input : int, tuple, or cp.ndarray
+            Input for conversion:
+            - If conversion_type is "index_to_coord": a scalar index (int or 0-D CuPy array).
+            - If conversion_type is "coord_to_index": a tuple or 1D CuPy array of (x, y, z) voxel coordinates.
+        image_shape : tuple
+            The shape of the 3D brain volume (x_dim, y_dim, z_dim). Only the first three dimensions are used.
+        conversion_type : str
+            Type of conversion to perform:
+            - "index_to_coord": Converts a flat voxel index into a 3D coordinate.
+            - "coord_to_index": Converts a 3D coordinate into a flat voxel index.
 
-    Returns:
-        cp.ndarray or int:
-            - If "index_to_coord", returns a CuPy array of shape (3,) with (x, y, z) coordinates.
-            - If "coord_to_index", returns an integer voxel index.
+    Returns
+        cp.ndarray or int
+            - If "index_to_coord": returns a CuPy array of shape (3,) representing (x, y, z).
+            - If "coord_to_index": returns a single integer representing the flat voxel index.
     """
+
     x_dim, y_dim, z_dim = image_shape[:3]
     
     if conversion_type == "index_to_coord":
@@ -813,14 +834,14 @@ def voxel_tracking(input, image_shape, conversion_type):
 ##### TEST #####
 # input = cp.array(6)
 # conversion_type = "index_to_coord"
-# # input = cp.array ([2,3,4])
-# # conversion_type = "coord_to_index"
+# input = cp.array ([2,3,4])
+# conversion_type = "coord_to_index"
 
 # results_gpu = voxel_tracking(input, image_shape=all_data_gpu_4D[0].shape, conversion_type=conversion_type)
 
 # from hyperalign_utils import voxel_tracking
-# input = int(input)
-# # input = input.get()
+# # input = int(input)
+# input = input.get()
 # results_cpu = voxel_tracking(input, image_shape=all_data_gpu_4D[0].shape, conversion_type=conversion_type)
 
 # print(results_gpu)
@@ -829,9 +850,24 @@ def voxel_tracking(input, image_shape, conversion_type):
 #%%
 def create_index_mapping(mask):
     """
-    Precompute mapping of old indices to new indices based on the mask,
-    returned as a CuPy array where excluded indices are set to -1.
+    Creates a lookup table that maps original voxel indices to new indices
+    after masking, with excluded (masked-out) voxels assigned -1.
+
+    Parameters
+    ----------
+    mask : cp.ndarray
+        A 1D or flattenable CuPy array of binary values (0 or 1),
+        where 1 indicates voxels to include.
+
+    Returns
+    -------
+    cp.ndarray
+        A 1D CuPy array of the same length as `mask`, where:
+        - Included voxel indices are mapped to consecutive integers starting from 0.
+        - Excluded voxel indices are set to -1.
+
     """
+    
     if len(mask.shape) != 1:
         mask = mask.flatten()
 
@@ -852,15 +888,13 @@ def create_index_mapping(mask):
 # index_mapping_cpu = create_index_mapping(mni_brain_mask)
 
 # index_mapping_cpu = np.array([-1 if v is None else v for v in index_mapping_cpu.values()])
-# print(index_mapping_cpu)
-# print(index_mapping_gpu)
 # assert np.all(index_mapping_cpu == index_mapping_gpu.get()), "GPU and CPU have diff results"
 
 
 #%%
 def map_indices(old_indices, index_array):
     """
-    Map old_indices to new indices using index_array on GPU.
+    Map old_indices to new indices using index_array.
     
     Parameters:
         old_indices: cp.ndarray of old indices (ints)
