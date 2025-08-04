@@ -31,8 +31,8 @@ import time
 base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset" #if use LaptopLinux
 # base_path = "/home/tram/Desktop/alignment/nsd_tram/natural-scenes-dataset"
 
-subjects = [6, 7, 8]
-sessions = [23, 24, 25]       # include session 21 to 25 where all participants have resting-state data
+subjects = [1]
+sessions = [23]       # include session 21 to 25 where all participants have resting-state data
 run_rest = [1, 14]
 run_task = range(2, 14)
 
@@ -81,7 +81,10 @@ for subject in subjects:
                 save=True,
                 interpmethod=interpmethod,
                 qc_check=False) #save somewhere else if run qc check - e.g. version with mean added back after denoise image
+            
+            time.sleep(2 * 60)
 
+        time.sleep(10*60)
 
 #%%
 ##### PRERPOCESS TASK DATA #####
@@ -162,7 +165,7 @@ for subject in subjects:
                 del denoised_img
 
             del normalized_img
-            time.sleep(3 * 60)
+            time.sleep(2 * 60)
 
         time.sleep(10*60)
     
