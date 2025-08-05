@@ -246,6 +246,8 @@ def normalize(data_batch, method='zscore', within='columns'):
 #     plt.plot(diff.flatten())
 #     plt.show()
 #     print(diff.max())
+#     print(diff.min())
+
 
 #%%
 def calculate_connectivity_matrix(data_batch, target_batch=None):
@@ -318,6 +320,8 @@ def calculate_connectivity_matrix(data_batch, target_batch=None):
 #     plt.plot(diff.flatten())
 #     plt.show()
 #     print(diff.max())
+#     print(diff.min())
+
 
 #%%
 import tensorly as tl
