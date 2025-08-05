@@ -196,7 +196,7 @@ class HyperAlign:
             
         return self.preprocessed_data_list
 
-    def align(self, cal_perf_metrics=True, preprocessed_data_list=[], svd_mode="truncated", svd_components=30, svd_variance_threshold=0.8):
+    def align(self, cal_perf_metrics=True, preprocessed_data_list=None, svd_mode="truncated", svd_components=30, svd_variance_threshold=0.8):
         """
         Perform hyperalignment on preprocessed fMRI data.
         Aligns data to a common model (iterative mean) or a specific subject's data,
@@ -206,9 +206,6 @@ class HyperAlign:
         if preprocessed_data_list is None:
             preprocessed_data_list = self.preprocessed_data_list
             
-        if len(preprocessed_data_list) == 0:
-            raise ValueError("Please assign the preprocessed_data_list attribute or using preprocess method to calculate one")
-        
         for data in preprocessed_data_list:
             if not isinstance(data, np.ndarray) or data.ndim != 2:
                 raise ValueError("Each item in preprocessed_data_list must be a 2D NumPy array")

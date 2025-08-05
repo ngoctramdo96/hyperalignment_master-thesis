@@ -179,8 +179,8 @@ for subject in subjects:
 ##############################################################################
 
 # Code run based on assumption that task runs are always from 2 to 13 (true for session 21 to 25)
-subjects = range(1,4)
-sessions = range(21, 22)
+subjects = range(1,9)
+sessions = range(21, 26)
 runs = range(2, 14)
 
 # Load experiment design 

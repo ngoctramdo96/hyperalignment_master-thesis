@@ -171,10 +171,11 @@ def calculate_transmat(data, reference, svd_mode="truncated", n_components=20, v
             explained_variance_ratio = (S_temp ** 2) / np.sum(S_temp ** 2)
             cumulative_variance = np.cumsum(explained_variance_ratio)
             n_components = np.searchsorted(cumulative_variance, variance_threshold) + 1
+            n_components = n_components[0]
             
             # Handle case where threshold not met
             if n_components > len(cumulative_variance):
-                n_components = len(cumulative_variance)
+                n_components = len(cumulative_variance)[0]
                 variance_captured = cumulative_variance[-1]
             else:
                 variance_captured = cumulative_variance[n_components-1]

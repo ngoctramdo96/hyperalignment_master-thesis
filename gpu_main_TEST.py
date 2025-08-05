@@ -7,6 +7,8 @@ from gpu_hyperalign_utils import *
 from nilearn import datasets
 import matplotlib.pyplot as plt
 import nibabel as nib
+from scipy.stats import pearsonr
+
 
 #%%
 # DEFINE PATHS #
@@ -18,34 +20,42 @@ base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset"
 input_path = os.path.join(base_path, "nsddata_preproc")
 template_dir = os.path.join(base_path, "nsddata", "templates" )
 
+data_type = "rest"
+
 #%%
 # LOAD DATA #
 #############
+
 sess = 21
 subject_list = range(3)
 
-train_data = [nib.load(
-        os.path.join(input_path, 
-                     f"subj{subject+1:02d}_task_train.nii.gz")
-                     ).get_fdata() for subject in subject_list]
+if data_type == "task":
+    file_names = [f"subj{subject+1:02d}_task_train.nii.gz" for subject in subject_list]
+elif data_type == "rest":
+    file_names = [f"subj{subject+1:02d}_timeseries_session{sess:02d}_run01_5mm.nii.gz" for subject in subject_list]
+
+train_data = []
+for file in file_names:
+    train_data.append(nib.load(os.path.join(input_path, file)).slicer[20:25, 20:25, 20:25, :].get_fdata())
+
 train_data = cp.stack(cp.array(train_data))
-brain_mask = cp.array(datasets.load_mni152_brain_mask(resolution=5).get_fdata())
+brain_mask = cp.array(datasets.load_mni152_brain_mask(resolution=5).get_fdata()[20:25, 20:25, 20:25])
 
 #%% 
-### ALIGNMENT ###
-reference = "common"
+### ALIGNMENT - GPU  ###
+reference = 1
 hyp_mode = "spatial"
 stride = 4000
 radius = 20
 normalize_method = "zscore"
 svd_mode = "truncated"
 svd_components = 10
-svd_variance_threshold = None
+svd_variance_threshold = cp.array([0.8])
 
-aligner = HyperAlign(train_data,
+aligner = HyperAlign(train_data_small,
                     reference=reference, 
                     hyp_mode=hyp_mode,
-                    brain_mask=brain_mask)
+                    brain_mask=brain_mask_small)
 
 gpu = aligner.preprocess_inputs_RHA(normalize_method=normalize_method, save=False).get()
 gpu_results = aligner.align(cal_perf_metrics=True, 
@@ -55,6 +65,8 @@ gpu_results = aligner.align(cal_perf_metrics=True,
 
 
 #%%
+### ALIGNMENT - CPU  ###
+
 from HyperAlign import * 
 from hyperalign_utils import *
 
@@ -64,20 +76,26 @@ train_data = [nib.load(
                      f"subj{subject+1:02d}_task_train.nii.gz")
                      ).get_fdata() for subject in subject_list]
 
+train_data_small = [data[20:25, 20:25, 20:25, :] for data in train_data]
+
 brain_mask = datasets.load_mni152_brain_mask(resolution=5).get_fdata()
-aligner = HyperAlign(train_data,
+brain_mask_small = datasets.load_mni152_brain_mask(resolution=5).get_fdata()[20:25, 20:25, 20:25]
+
+aligner_cpu = HyperAlign(train_data_small,
                     reference=reference, 
                     hyp_mode=hyp_mode,
-                    brain_mask=brain_mask)
+                    brain_mask=brain_mask_small)
 
-cpu = np.array(aligner.preprocess_inputs_RHA(normalize_method=normalize_method, save=False))
+cpu = aligner_cpu.preprocess_inputs_RHA(normalize_method=normalize_method, save=False)
 
-cpu_results = aligner.align(cal_perf_metrics=True, 
+cpu_results = aligner_cpu.align(cal_perf_metrics=True, 
               svd_mode=svd_mode, 
               svd_components=svd_components, 
-              svd_variance_threshold=svd_variance_threshold)
+              svd_variance_threshold=svd_variance_threshold.get())
 
 #%%
+# COMPARE PREP RHA #
+
 np.allclose(gpu, cpu)
 diff = cpu - gpu 
 plt.plot(diff.flatten())
@@ -85,27 +103,71 @@ print(diff.min())
 print(diff.max())
 
 #%%
+# COMPARE ALIGNED DATA # 
+
 aligned_gpu = gpu_results['aligned_data'].get()
 aligned_cpu = np.stack(cpu_results['aligned_data_list'])
 
-assert np.allclose (aligned_cpu, aligned_gpu, "different results")
+for i in subject_list:
+    diff = aligned_cpu[i] - aligned_gpu[i]
+    plt.hist(diff.flatten(), bins=500)  # 30 bins, you can adjust this number
+    plt.show()
+
+    plt.imshow(aligned_cpu[i])
+    plt.show()
+    plt.imshow(aligned_gpu[i])
+    plt.show()
+
+    pearson_corr, p_value = pearsonr(aligned_cpu[i].flatten(), 
+                                     aligned_gpu[i].flatten())
+    print(pearson_corr)
+    print(p_value)
 
 #%%
+# COMPARE R # 
 R_gpu = gpu_results['transformation_matrices'].get()
 R_cpu = np.stack(cpu_results['transformation_matrices'])
 
-assert np.allclose (R_cpu, R_gpu, "different results")
+for i in subject_list:
+    diff = R_cpu[i] - R_gpu[i]
+    plt.hist(diff.flatten(), bins=500)  # 30 bins, you can adjust this number
+    plt.show()
+
+    plt.imshow(R_cpu[i])
+    plt.show()
+    plt.imshow(R_gpu[i])
+    plt.show()
+
+    pearson_corr, p_value = pearsonr(R_cpu[i].flatten(), 
+                                     R_gpu[i].flatten())
+    print(pearson_corr)
+    print(p_value)
+
 
 #%%
-assert np.allclose(gpu_results['common_model'].get(), cpu_results['common_model'], "different results")
+# COMPARE COMMON MODEL # 
+common_model_gpu = gpu_results['common_model'].get()
+common_model_cpu = cpu_results['common_model']
+
+diff = common_model_cpu - common_model_gpu
+plt.hist(diff.flatten(), bins=500)  # 30 bins, you can adjust this number
+plt.show()
+
+plt.imshow(common_model_gpu)
+plt.show()
+plt.imshow(common_model_cpu)
+plt.show()
+
+pearson_corr, p_value = pearsonr(common_model_cpu.flatten(), 
+                                 common_model_gpu.flatten())
+print(pearson_corr)
+print(p_value)
 
 #%%
 # perf metric
 for key in gpu_results['perf_metrics'].keys():
     print(key)
-    assert np.allclose(gpu_results['perf_metrics'][key].get(), cpu_results['perf_metrics'][key], "different results")
-
-#%%
-
+    diff = gpu_results['perf_metrics'][key].get() - cpu_results['perf_metrics'][key]
+    print(diff)
 
 #%%

@@ -75,7 +75,6 @@ class HyperAlign:
         else:
             self.n_voxels = x * y * z
 
-    # fix me: compare results with CPU - DIFFERENT RESULTS
     def preprocess_inputs_RHA(self, normalize_method="zscore", save=True):
         """
         Preprocess fMRI data for RHA: reshape + brain mask + normalize 
@@ -133,6 +132,7 @@ class HyperAlign:
         self.preprocessed_data = data_normalized
         return data_normalized
     
+    # fix me: working here: make this gpu 
     # def preprocess_inputs_CHA(self, normalize_method="fisher_z", output_dir=None):
     #     """
     #     Preprocess fMRI data for connectivity-based hyperalignment (CHA), returning connectivity matrices.
@@ -200,7 +200,6 @@ class HyperAlign:
     #     return self.preprocessed_data_list
 
 
-# fix me, continue here, check HyperAlign for task first 
     def align(self, cal_perf_metrics=True, preprocessed_data=None, # for using inside searchlight 
               svd_mode="truncated", svd_components=30, svd_variance_threshold=0.8):
         """
@@ -211,17 +210,24 @@ class HyperAlign:
         if preprocessed_data is None:
             preprocessed_data = self.preprocessed_data
         
-        transformation_matrices = cp.empty(self.n_subject, self.n_voxels, self.n_voxels)
+        transformation_matrices = cp.empty((int(self.n_subject), int(self.n_voxels), int(self.n_voxels)))
         aligned_data = cp.empty(preprocessed_data.shape)
         common_model = cp.empty(preprocessed_data.shape[1:])
 
         # HYPERALIGNMENT TO COMMON MODEL
         if self.reference == "common":
             # FIRST ITERATION: Iteratively align each subject to mean of previously aligned data
-            aligned_data[0, :, :] = [preprocessed_data[0, :, :]]
+            aligned_data[0, :, :] = preprocessed_data[0, :, :]
 
             for i, data in enumerate(preprocessed_data[1:, :, :]):
                 reference = cp.mean(aligned_data, axis=0)
+                
+                # import numpy as np
+                # data = np.array([[[1, 2],[3, 4]],
+                #                  [[5, 6],[7, 8]],
+                #                  [[9, 10],[11, 12]]])
+                # mean_data = np.mean(data, axis=0)
+                # print(mean_data)
                 
                 R = calculate_transmat(data, reference, svd_mode, 
                                        n_components=svd_components, 
