@@ -183,8 +183,11 @@ def normalize(data_batch, method='zscore', within='columns'):
 
     # Fisher 
     if method == "fisher_z":
-        if not cp.all((data_batch > -1) & (data_batch < 1)):
+        if not cp.all((data_batch >= -1) & (data_batch <= 1)):
             raise ValueError("fisher_z method requires data values strictly between -1 and +1")
+        
+        data_batch[data_batch == 1] = 0.99
+        data_batch[data_batch == -1] = -0.99
         normalized_data_batch = cp.arctanh(data_batch)
         return normalized_data_batch
 

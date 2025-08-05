@@ -100,6 +100,8 @@ def normalize(data_list, method='zscore', axis=0):
             normalized_data = data_centered / data_norm
 
         elif method == "fisher_z":
+            data[data == 1] = 0.99
+            data[data == -1] = -0.99
             normalized_data = np.arctanh(data)
 
         # Normalize

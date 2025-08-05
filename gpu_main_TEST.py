@@ -43,8 +43,9 @@ brain_mask = cp.array(datasets.load_mni152_brain_mask(resolution=5).get_fdata()[
 
 #%% 
 ### ALIGNMENT - GPU  ###
+
 reference = 1
-hyp_mode = "spatial"
+hyp_mode = "voxel_correlation" #other options: voxel_correlation, parcellation
 stride = 4000
 radius = 20
 normalize_method = "zscore"
@@ -52,16 +53,19 @@ svd_mode = "truncated"
 svd_components = 10
 svd_variance_threshold = cp.array([0.8])
 
-aligner = HyperAlign(train_data_small,
+aligner = HyperAlign(train_data,
                     reference=reference, 
                     hyp_mode=hyp_mode,
-                    brain_mask=brain_mask_small)
+                    brain_mask=brain_mask)
 
-gpu = aligner.preprocess_inputs_RHA(normalize_method=normalize_method, save=False).get()
-gpu_results = aligner.align(cal_perf_metrics=True, 
-              svd_mode=svd_mode, 
-              svd_components=svd_components, 
-              svd_variance_threshold=svd_variance_threshold)
+# gpu = aligner.preprocess_inputs_RHA(normalize_method=normalize_method, save=False).get()
+gpu = aligner.preprocess_inputs_CHA(normalize_method="fisher_z", save=False).get()
+
+
+# gpu_results = aligner.align(cal_perf_metrics=True, 
+#               svd_mode=svd_mode, 
+#               svd_components=svd_components, 
+#               svd_variance_threshold=svd_variance_threshold)
 
 
 #%%
@@ -71,31 +75,25 @@ from HyperAlign import *
 from hyperalign_utils import *
 
 # load resting data in numpy format
-train_data = [nib.load(
-        os.path.join(input_path, 
-                     f"subj{subject+1:02d}_task_train.nii.gz")
-                     ).get_fdata() for subject in subject_list]
+train_data = train_data.get()
+train_data = [train_data[i, :, :, :] for i in range(train_data.shape[0])]
+brain_mask = brain_mask.get()
 
-train_data_small = [data[20:25, 20:25, 20:25, :] for data in train_data]
-
-brain_mask = datasets.load_mni152_brain_mask(resolution=5).get_fdata()
-brain_mask_small = datasets.load_mni152_brain_mask(resolution=5).get_fdata()[20:25, 20:25, 20:25]
-
-aligner_cpu = HyperAlign(train_data_small,
+aligner_cpu = HyperAlign(train_data,
                     reference=reference, 
                     hyp_mode=hyp_mode,
-                    brain_mask=brain_mask_small)
+                    brain_mask=brain_mask)
 
-cpu = aligner_cpu.preprocess_inputs_RHA(normalize_method=normalize_method, save=False)
+# cpu = aligner_cpu.preprocess_inputs_RHA(normalize_method=normalize_method, save=False)
+cpu = aligner_cpu.preprocess_inputs_CHA(normalize_method="fisher_z", save=False)
 
-cpu_results = aligner_cpu.align(cal_perf_metrics=True, 
-              svd_mode=svd_mode, 
-              svd_components=svd_components, 
-              svd_variance_threshold=svd_variance_threshold.get())
+# cpu_results = aligner_cpu.align(cal_perf_metrics=True, 
+#               svd_mode=svd_mode, 
+#               svd_components=svd_components, 
+#               svd_variance_threshold=svd_variance_threshold.get())
 
 #%%
-# COMPARE PREP RHA #
-
+# COMPARE PREP RHA and CHA #
 np.allclose(gpu, cpu)
 diff = cpu - gpu 
 plt.plot(diff.flatten())
