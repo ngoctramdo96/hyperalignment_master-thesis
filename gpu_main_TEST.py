@@ -40,12 +40,14 @@ for file in file_names:
 
 train_data = cp.stack(cp.array(train_data))
 brain_mask = cp.array(datasets.load_mni152_brain_mask(resolution=5).get_fdata()[20:25, 20:25, 20:25])
+atlas = cp.load(os.path.join(template_dir,"harvard_oxford_atlas_5mm.npy"))[20:25, 20:25, 20:25]
+
 
 #%% 
 ### ALIGNMENT - GPU  ###
 
 reference = 1
-hyp_mode = "voxel_correlation" #other options: voxel_correlation, parcellation
+hyp_mode = "parcellation" #options: spatial, voxel_correlation, parcellation
 stride = 4000
 radius = 20
 normalize_method = "zscore"
@@ -56,16 +58,17 @@ svd_variance_threshold = cp.array([0.8])
 aligner = HyperAlign(train_data,
                     reference=reference, 
                     hyp_mode=hyp_mode,
-                    brain_mask=brain_mask)
+                    brain_mask=brain_mask,
+                    atlas=atlas)
 
 # gpu = aligner.preprocess_inputs_RHA(normalize_method=normalize_method, save=False).get()
 gpu = aligner.preprocess_inputs_CHA(normalize_method="fisher_z", save=False).get()
 
 
-# gpu_results = aligner.align(cal_perf_metrics=True, 
-#               svd_mode=svd_mode, 
-#               svd_components=svd_components, 
-#               svd_variance_threshold=svd_variance_threshold)
+gpu_results = aligner.align(cal_perf_metrics=True, 
+              svd_mode=svd_mode, 
+              svd_components=svd_components, 
+              svd_variance_threshold=svd_variance_threshold)
 
 
 #%%
@@ -78,28 +81,40 @@ from hyperalign_utils import *
 train_data = train_data.get()
 train_data = [train_data[i, :, :, :] for i in range(train_data.shape[0])]
 brain_mask = brain_mask.get()
+atlas=atlas.get()
 
 aligner_cpu = HyperAlign(train_data,
                     reference=reference, 
                     hyp_mode=hyp_mode,
-                    brain_mask=brain_mask)
+                    brain_mask=brain_mask,
+                    atlas=atlas)
 
 # cpu = aligner_cpu.preprocess_inputs_RHA(normalize_method=normalize_method, save=False)
 cpu = aligner_cpu.preprocess_inputs_CHA(normalize_method="fisher_z", save=False)
 
-# cpu_results = aligner_cpu.align(cal_perf_metrics=True, 
-#               svd_mode=svd_mode, 
-#               svd_components=svd_components, 
-#               svd_variance_threshold=svd_variance_threshold.get())
+cpu_results = aligner_cpu.align(cal_perf_metrics=True, 
+              svd_mode=svd_mode, 
+              svd_components=svd_components, 
+              svd_variance_threshold=svd_variance_threshold.get())
 
 #%%
 # COMPARE PREP RHA and CHA #
-np.allclose(gpu, cpu)
-diff = cpu - gpu 
-plt.plot(diff.flatten())
-print(diff.min())
-print(diff.max())
+for i in subject_list:
+    diff = cpu[i] - gpu[i]
+    plt.hist(diff.flatten(), bins=500)  # 30 bins, you can adjust this number
+    plt.show()
 
+    plt.imshow(cpu[i])
+    plt.show()
+    plt.imshow(gpu[i])
+    plt.show()
+
+    pearson_corr, p_value = pearsonr(cpu[i].flatten(), 
+                                     gpu[i].flatten())
+    print(pearson_corr)
+    print(p_value)
+
+print(np.allclose(gpu, cpu))
 #%%
 # COMPARE ALIGNED DATA # 
 

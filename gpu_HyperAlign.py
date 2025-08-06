@@ -182,8 +182,6 @@ class HyperAlign:
             preprocessed_data = calculate_connectivity_matrix(data_normalized, target_batch=None)
         elif (self.hyp_mode == "parcellation") and (self.atlas is not None):
             target_batch = define_targets(data_normalized, self.atlas, brain_mask=self.brain_mask)
-            if not target_batch:
-                raise ValueError("No valid target time series generated from atlas")
 
             preprocessed_data = calculate_connectivity_matrix(data_normalized, target_batch)
 
@@ -192,11 +190,10 @@ class HyperAlign:
 
         # Save data
         if save:
-            for subject in range(len(self.data_batch)):
+            for subject in range(self.n_subject):
                 subj_str = subject+1
-                prep_path = os.path.join(output_dir, f'oriprep_subj{subj_str:02d}_{self.hyp_mode}.h5')
-                with h5py.File(prep_path, 'w') as f:
-                    f.create_dataset('oriprep_data', data=data_normalized[subject])
+                prep_path = os.path.join(self.output_dir, f'ori_hyp_prep_subj{subj_str:02d}_{self.hyp_mode}.npy')
+                cp.save(prep_path, data_normalized[subject])  # saves as .npy file
             
         return self.preprocessed_data
 
@@ -288,3 +285,5 @@ class HyperAlign:
             'common_model': common_model,
             'perf_metrics': perf_metrics
         }
+    
+

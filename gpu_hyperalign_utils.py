@@ -376,7 +376,8 @@ def calculate_transmat(data, reference, svd_mode, n_components=20,
             explained_variance_ratio = (S_temp ** 2) / cp.sum(S_temp ** 2)
             cumulative_variance = cp.cumsum(explained_variance_ratio)
             n_components = cp.searchsorted(cumulative_variance, variance_threshold) + 1
-                        
+            n_components = n_components[0]
+
             if n_components > len(cumulative_variance):
                 n_components = len(cumulative_variance)
                 variance_captured = cumulative_variance[-1].item()
