@@ -52,7 +52,7 @@ stride = 10
 radius = 2
 normalize_method = "zscore"
 svd_mode = "truncated"
-svd_components = 10
+svd_components = cp.array([10])
 svd_variance_threshold = cp.array([0.8])
 
 
@@ -92,10 +92,10 @@ aligner = SL_HyperAlign(train_data,
 # gpu = aligner.preprocess_inputs_RHA(normalize_method=normalize_method, save=False).get()
 gpu = aligner.preprocess_inputs_CHA(normalize_method="fisher_z", save=False).get()
 
-# gpu_results = aligner.sl_align(cal_perf_metrics=True, 
-#               svd_mode=svd_mode, 
-#               svd_components=svd_components, 
-#               svd_variance_threshold=svd_variance_threshold)
+gpu_results = aligner.sl_align(cal_perf_metrics=True, 
+              svd_mode=svd_mode, 
+              svd_components=svd_components, 
+              svd_variance_threshold=svd_variance_threshold)
 
 #%%
 ### ALIGNMENT - CPU  ###
@@ -106,9 +106,6 @@ from hyperalign_utils import *
 # load resting data in numpy format
 train_data = train_data.get()
 train_data = [train_data[i, :, :, :] for i in range(train_data.shape[0])]
-brain_mask = brain_mask.get()
-atlas=atlas.get()
-
 # aligner_cpu = HyperAlign(train_data,
 #                     reference=reference, 
 #                     hyp_mode=hyp_mode,
@@ -130,18 +127,18 @@ atlas=atlas.get()
 aligner_cpu = SL_HyperAlign(train_data,
                     reference=reference, 
                     hyp_mode=hyp_mode,
-                    brain_mask=brain_mask,
-                    atlas=atlas,
+                    brain_mask=brain_mask.get(),
+                    atlas=atlas.get(),
                     stride=stride,
                     radius=radius,
                     output_dir=output_dir_name)
 
-# cpu = aligner.preprocess_inputs_RHA(normalize_method=normalize_method, save=False).get()
+# cpu = aligner_cpu.preprocess_inputs_RHA(normalize_method=normalize_method, save=False).get()
 cpu = aligner_cpu.preprocess_inputs_CHA(normalize_method="fisher_z", save=False)
 
 cpu_results = aligner_cpu.sl_align(cal_perf_metrics=True, 
               svd_mode=svd_mode, 
-              svd_components=svd_components, 
+              svd_components=svd_components.get(), 
               svd_variance_threshold=svd_variance_threshold.get())
 
 
@@ -166,7 +163,9 @@ print(np.allclose(gpu, cpu))
 #%%
 # COMPARE ALIGNED DATA # 
 
-aligned_gpu = gpu_results['aligned_data'].get()
+# aligned_gpu = gpu_results['aligned_data'].get()
+aligned_gpu = cp.stack(gpu_results['aligned_data']).get()
+
 aligned_cpu = np.stack(cpu_results['aligned_data_list'])
 
 for i in subject_list:
@@ -191,7 +190,7 @@ R_cpu = np.stack(cpu_results['transformation_matrices'])
 
 for i in subject_list:
     diff = R_cpu[i] - R_gpu[i]
-    plt.hist(diff.flatten(), bins=500)  # 30 bins, you can adjust this number
+    plt.hist(diff.flatten(), bins=500) 
     plt.show()
 
     plt.imshow(R_cpu[i])
