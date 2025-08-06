@@ -1,5 +1,6 @@
 #%%
 import cupy as cp
+import gc
 
 #%%
 def reshape_data(data_batch):
@@ -921,3 +922,30 @@ def map_indices(old_indices, index_array):
 # from hyperalign_utils import map_indices
 # new_indices = map_indices(old_indices.get(), index_mapping_cpu)
 # print(new_indices)
+
+
+#%%
+def clean_gpu_memory(keep_vars=None):
+    """
+    Deletes all CuPy arrays from global scope except those in keep_vars.
+    Also triggers garbage collection and frees CuPy's memory pool.
+    
+    Parameters:
+    - keep_vars: list of variable names (strings) to keep (optional).
+    """
+    if keep_vars is None:
+        keep_vars = []
+
+    current_globals = globals()
+    
+    # Find and delete all CuPy arrays except those in keep_vars
+    for var_name in list(current_globals):
+        if var_name in keep_vars:
+            continue
+        var_val = current_globals[var_name]
+        if isinstance(var_val, cp.ndarray):
+            del current_globals[var_name]
+
+    # Garbage collect and clear memory pool
+    gc.collect()
+    cp.get_default_memory_pool().free_all_blocks()

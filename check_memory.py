@@ -12,7 +12,7 @@ def print_cpu_memory():
 
 def print_gpu_memory():
     nvmlInit()
-    handle = nvmlDeviceGetHandleByIndex(0)  # Change if you have multiple GPUs
+    handle = nvmlDeviceGetHandleByIndex(0)
     mem_info = nvmlDeviceGetMemoryInfo(handle)
     print("=== GPU Memory ===")
     print(f"Total GPU memory: {mem_info.total / 1024**3:.2f} GB")

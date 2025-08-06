@@ -27,7 +27,7 @@ data_type = "rest"
 #############
 
 sess = 21
-subject_list = range(3)
+subject_list = range(8)
 
 if data_type == "task":
     file_names = [f"subj{subject+1:02d}_task_train.nii.gz" for subject in subject_list]
@@ -36,11 +36,11 @@ elif data_type == "rest":
 
 train_data = []
 for file in file_names:
-    train_data.append(nib.load(os.path.join(input_path, file)).slicer[20:25, 20:25, 20:25, :].get_fdata())
+    train_data.append(nib.load(os.path.join(input_path, file)).get_fdata())#.slicer[20:25, 20:25, 20:25, :].get_fdata())
 
 train_data = cp.stack(cp.array(train_data))
-brain_mask = cp.array(datasets.load_mni152_brain_mask(resolution=5).get_fdata()[20:25, 20:25, 20:25])
-atlas = cp.load(os.path.join(template_dir,"harvard_oxford_atlas_5mm.npy"))[20:25, 20:25, 20:25]
+brain_mask = cp.array(datasets.load_mni152_brain_mask(resolution=5).get_fdata())#[20:25, 20:25, 20:25])
+atlas = cp.load(os.path.join(template_dir,"harvard_oxford_atlas_5mm.npy"))#[20:25, 20:25, 20:25]
 
 
 #%% 
@@ -48,7 +48,7 @@ atlas = cp.load(os.path.join(template_dir,"harvard_oxford_atlas_5mm.npy"))[20:25
 
 reference = 1
 hyp_mode = "parcellation" #options: spatial, voxel_correlation, parcellation
-stride = 10
+stride = 8000
 radius = 2
 normalize_method = "zscore"
 svd_mode = "truncated"
@@ -90,7 +90,7 @@ aligner = SL_HyperAlign(train_data,
                     output_dir = output_dir_name)
 
 # gpu = aligner.preprocess_inputs_RHA(normalize_method=normalize_method, save=False).get()
-gpu = aligner.preprocess_inputs_CHA(normalize_method="fisher_z", save=False).get()
+gpu = aligner.preprocess_inputs_CHA(normalize_method="fisher_z", save=False)
 
 gpu_results = aligner.sl_align(cal_perf_metrics=True, 
               svd_mode=svd_mode, 
@@ -231,3 +231,27 @@ for key in gpu_results['perf_metrics'].keys():
     print(diff)
 
 #%%
+import psutil
+from pynvml import *
+
+def print_cpu_memory():
+    mem = psutil.virtual_memory()
+    print("=== CPU Memory (RAM) ===")
+    print(f"Total RAM:     {mem.total / 1024**3:.2f} GB")
+    print(f"Available RAM: {mem.available / 1024**3:.2f} GB")
+    print(f"Used RAM:      {mem.used / 1024**3:.2f} GB")
+    print(f"RAM Usage:     {mem.percent:.2f}%")
+    print()
+
+def print_gpu_memory():
+    nvmlInit()
+    handle = nvmlDeviceGetHandleByIndex(0)
+    mem_info = nvmlDeviceGetMemoryInfo(handle)
+    print("=== GPU Memory ===")
+    print(f"Total GPU memory: {mem_info.total / 1024**3:.2f} GB")
+    print(f"Free GPU memory:  {mem_info.free / 1024**3:.2f} GB")
+    print(f"Used GPU memory:  {mem_info.used / 1024**3:.2f} GB")
+
+if __name__ == "__main__":
+    print_cpu_memory()
+    print_gpu_memory()
