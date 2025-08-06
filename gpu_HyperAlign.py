@@ -132,7 +132,6 @@ class HyperAlign:
         self.preprocessed_data = data_normalized
         return data_normalized
     
-    # fix me: working here: make prep CHA  gpu 
     def preprocess_inputs_CHA(self, normalize_method="fisher_z", output_dir=None, save=True):
         """
         Preprocess fMRI data for connectivity-based hyperalignment (CHA), returning connectivity matrices.
@@ -287,3 +286,160 @@ class HyperAlign:
         }
     
 
+# fix me: working here-make this gpu, make gpu first, then test, then try to optimize by using both cpu and gpu 
+class SL_HyperAlign(HyperAlign):   
+    def __init__(self, data_batch, reference, stride, radius, 
+                 hyp_mode="spatial", brain_mask=None, atlas=None, 
+                 image_shape=None, output_dir=None):
+        """
+        Initialize the SL_HyperAlign class.
+        """
+        super().__init__(data_batch, reference=reference, hyp_mode=hyp_mode, 
+                        brain_mask=brain_mask, atlas=atlas, 
+                        output_dir=output_dir, image_shape=image_shape)
+            
+    def sl_align(self, correct_transmat="zscore", cal_perf_metrics=True, svd_mode="truncated", 
+                 svd_components=30, svd_variance_threshold=0.8):
+        """
+        
+        """
+        # Input validation
+        valid_correct_transmat = {"zscore", "euclidean"}
+        if correct_transmat not in valid_correct_transmat:
+            raise ValueError(f"correct_transmat must be one of {valid_correct_transmat}")
+        if self.preprocessed_data is None or self.preprocessed_data.size == 0:
+            print("No preprocessed data found in the attribute" \
+            "Assume the input is already preprocessed use the data_list input directly")
+            preprocessed_data = self.data_batch
+        else:
+            preprocessed_data = self.preprocessed_data
+
+        # Ensure output_dir exists
+        print(self.output_dir)
+        os.makedirs(self.output_dir, exist_ok=True)
+
+        # SET UP TRANSFORMATION MATRICES STORAGE
+        transformation_matrices = [cp.eye(self.n_voxels) for _ in range(self.n_subject)]
+          
+        # SET UP PERFORMANCE METRICS STORAGE
+        perf_metrics = {}
+
+        # SEARCHLIGHT ALIGNMENT
+        # Generate all searchlight centers
+        x, y, z = cp.meshgrid(cp.arange(self.image_shape[0]), 
+                              cp.arange(self.image_shape[1]),
+                              cp.arange(self.image_shape[2]), indexing="ij")
+        centers = cp.column_stack((x.ravel(), y.ravel(), z.ravel()))[::self.stride]
+        total_centers = len(centers)
+        print("Number of centers: ", total_centers)
+
+        # Hyperalign each searchlight
+        last_printed = 0
+        for center_idx, center in enumerate(centers):
+            # Get neighboring voxels and keep only brain coordinates
+            local_image_coords = get_searchlight_indices(center, self.image_shape, self.radius)
+            local_image_indices = [voxel_tracking(tuple(coord), self.image_shape, "coord_to_index") 
+                                    for coord in local_image_coords] #before masking
+            index_mapping = create_index_mapping(self.brain_mask)  # Map before and after masking
+            local_image_indices = map_indices(local_image_indices, index_mapping)  # Apply mapping
+            
+            # Remove None values only after applying the mask
+            local_image_indices = [idx for idx in local_image_indices if idx is not None]
+            
+            # Extract local data
+            if self.hyp_mode == "spatial":
+                if (len(local_image_indices) > self.n_timepoints):
+                    local_image_data = [data[:, local_image_indices] for data in preprocessed_data]
+                else:
+                    continue
+                
+            elif self.hyp_mode == "parcellation":
+                if len(local_image_indices) > len(cp.unique(self.atlas)):
+                    local_image_data = [data[:, local_image_indices] for data in preprocessed_data]
+                else:
+                    continue
+                
+            elif self.hyp_mode == "voxel_correlation":
+                local_image_data = [data[cp.ix_(local_image_indices, local_image_indices)]
+                                    for data in preprocessed_data]
+
+            # Perform local hyperalignment
+            local_results = self.align(preprocessed_data_list=local_image_data, 
+                                       cal_perf_metrics=cal_perf_metrics,
+                                       svd_mode=svd_mode,
+                                       svd_components=svd_components,
+                                       svd_variance_threshold=svd_variance_threshold)
+            
+            # Update transformation matrices
+            for subj in range(self.n_subject):
+                for i, idx in enumerate(local_image_indices):
+                    for j, jdx in enumerate(local_image_indices):
+                        transformation_matrices[subj][idx, jdx] += local_results['transformation_matrices'][subj][i, j]
+
+                
+            # Store performance metrics
+            if cal_perf_metrics: 
+                mask = ~cp.eye(local_results['perf_metrics']['initial_disparity'].shape[0], dtype=bool)
+                
+                for key in ['initial_local_disparity', 'final_local_disparity']:
+                    base_key = key.replace('local_', '')
+                    perf_metrics[key] = local_results['perf_metrics'][base_key][mask].mean()
+                
+                if self.hyp_mode == "parcellation":
+                    for key in ['initial_local_isc', 'final_local_isc']:
+                        base_key = key.replace('local_', '')
+                        perf_metrics[key] = cp.mean(local_results['perf_metrics'][base_key])
+                
+                elif self.hyp_mode == "spatial": 
+                    for key in ['initial_local_isc', 'final_local_isc', 'initial_local_isc_rep_geo', 'final_local_isc_rep_geo']:
+                        base_key = key.replace('local_', '')
+                        perf_metrics[key] = cp.mean(local_results['perf_metrics'][base_key])
+
+            # Print progress
+            progress = (center_idx + 1) / total_centers * 100
+            if progress - last_printed >= 5:
+                last_printed += 5
+                print(f"Processed {progress:.2f}% searchlights")
+        
+        # NORMALIZE TRANSFORMATION MATRICES 
+        if correct_transmat in ["zscore", "euclidean"]:
+            for subj in range(self.n_subject):
+                transformation_matrices = normalize(transformation_matrices, method=correct_transmat, axis=0)
+        
+        # SAVE TRANSFORMATION MATRICES, ALIGNED DATA AND PREPROCESSED DATA
+        aligned_data_list = []
+        for subj in range(self.n_subject):
+            subj_str = subj + 1
+            refsubj_str = "common" if self.reference == "common" else str(self.reference + 1).zfill(2)
+            
+            transmat_path = os.path.join(self.output_dir, f'transmat_subj{subj_str:02d}_{self.hyp_mode}_refsubj{refsubj_str}.h5')
+            # with h5py.File(transmat_path, 'w') as f:
+            #     f.create_dataset('transmat', data=transformation_matrices[subj])
+                
+            aligned_data = preprocessed_data[subj] @ transformation_matrices[subj]
+            aligned_data_list.append(aligned_data)
+            
+            aligned_path = os.path.join(self.output_dir, f'aligned_subj{subj_str:02d}_{self.hyp_mode}_refsubj{refsubj_str}.h5')
+            # with h5py.File(aligned_path, 'w') as f:
+            #     f.create_dataset('aligned_data', data=aligned_data)
+
+        # SAVE PERFORMANCE METRICS
+        # if cal_perf_metrics:
+        #     metrics_file_path = os.path.join(self.output_dir, f'performance_metrics_{self.hyp_mode}.h5')
+        #     with h5py.File(metrics_file_path, 'w') as f:
+        #         perf_group = f.create_group('perf_metrics')
+        #         for key, value in perf_metrics.items():
+        #             perf_group.create_dataset(key, data=value)
+
+        # SAVE COMMON MODEL
+        common_model = cp.mean(aligned_data_list, axis=0)
+        # common_model_file_path = os.path.join(self.output_dir, f'commonmodel_{self.hyp_mode}.h5')
+        # with h5py.File(common_model_file_path, 'w') as f:
+        #     f.create_dataset('common_model', data=common_model)
+
+        return {
+            'aligned_data_list': aligned_data_list,
+            'transformation_matrices': transformation_matrices,
+            'common_model': common_model,
+            'perf_metrics': perf_metrics if cal_perf_metrics else []
+        }

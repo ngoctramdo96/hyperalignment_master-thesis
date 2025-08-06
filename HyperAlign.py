@@ -323,16 +323,9 @@ class SL_HyperAlign(HyperAlign):
             If `stride` or `radius` is invalid, or if parent class initialization fails.
         """
         super().__init__(data_list, reference=reference, hyp_mode=hyp_mode, 
-                         brain_mask=brain_mask, atlas=atlas, 
-                         output_dir=None, image_shape=image_shape)
-
-        if not isinstance(stride, int) or stride <= 0:
-            raise ValueError("stride must be a positive integer")
-        if not isinstance(radius, int) or radius < 0:
-            raise ValueError("radius must be a non-negative integer")
-        self.stride = stride 
-        self.radius = radius
-            
+                        brain_mask=brain_mask, atlas=atlas, 
+                        output_dir=output_dir, image_shape=image_shape)
+        
     def sl_align(self, correct_transmat="zscore", cal_perf_metrics=True, svd_mode="truncated", svd_components=30, svd_variance_threshold=0.8):
         """
         Perform searchlight-based hyperalignment on preprocessed fMRI data.
