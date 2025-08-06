@@ -297,6 +297,8 @@ class SL_HyperAlign(HyperAlign):
         super().__init__(data_batch, reference=reference, hyp_mode=hyp_mode, 
                         brain_mask=brain_mask, atlas=atlas, 
                         output_dir=output_dir, image_shape=image_shape)
+        self.stride = stride
+        self.radius = radius 
             
     def sl_align(self, correct_transmat="zscore", cal_perf_metrics=True, svd_mode="truncated", 
                  svd_components=30, svd_variance_threshold=0.8):
@@ -315,11 +317,10 @@ class SL_HyperAlign(HyperAlign):
             preprocessed_data = self.preprocessed_data
 
         # Ensure output_dir exists
-        print(self.output_dir)
         os.makedirs(self.output_dir, exist_ok=True)
 
         # SET UP TRANSFORMATION MATRICES STORAGE
-        transformation_matrices = [cp.eye(self.n_voxels) for _ in range(self.n_subject)]
+        transformation_matrices = [cp.eye(int(self.n_voxels)) for _ in range(self.n_subject)]
           
         # SET UP PERFORMANCE METRICS STORAGE
         perf_metrics = {}

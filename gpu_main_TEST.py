@@ -48,8 +48,8 @@ atlas = cp.load(os.path.join(template_dir,"harvard_oxford_atlas_5mm.npy"))[20:25
 
 reference = 1
 hyp_mode = "parcellation" #options: spatial, voxel_correlation, parcellation
-stride = 1000
-radius = 20
+stride = 10
+radius = 2
 normalize_method = "zscore"
 svd_mode = "truncated"
 svd_components = 10
@@ -92,10 +92,10 @@ aligner = SL_HyperAlign(train_data,
 # gpu = aligner.preprocess_inputs_RHA(normalize_method=normalize_method, save=False).get()
 gpu = aligner.preprocess_inputs_CHA(normalize_method="fisher_z", save=False).get()
 
-gpu_results = aligner.sl_align(cal_perf_metrics=True, 
-              svd_mode=svd_mode, 
-              svd_components=svd_components, 
-              svd_variance_threshold=svd_variance_threshold)
+# gpu_results = aligner.sl_align(cal_perf_metrics=True, 
+#               svd_mode=svd_mode, 
+#               svd_components=svd_components, 
+#               svd_variance_threshold=svd_variance_threshold)
 
 #%%
 ### ALIGNMENT - CPU  ###
@@ -126,14 +126,23 @@ atlas=atlas.get()
 #               svd_variance_threshold=svd_variance_threshold.get())
 
 
-# searchlight alignment
+# SEARCHLIGHT ALIGNMENT
 aligner_cpu = SL_HyperAlign(train_data,
                     reference=reference, 
                     hyp_mode=hyp_mode,
                     brain_mask=brain_mask,
                     atlas=atlas,
                     stride=stride,
-                    radius=radius)
+                    radius=radius,
+                    output_dir=output_dir_name)
+
+# cpu = aligner.preprocess_inputs_RHA(normalize_method=normalize_method, save=False).get()
+cpu = aligner_cpu.preprocess_inputs_CHA(normalize_method="fisher_z", save=False)
+
+cpu_results = aligner_cpu.sl_align(cal_perf_metrics=True, 
+              svd_mode=svd_mode, 
+              svd_components=svd_components, 
+              svd_variance_threshold=svd_variance_threshold.get())
 
 
 #%%

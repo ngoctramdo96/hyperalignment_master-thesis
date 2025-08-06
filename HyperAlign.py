@@ -326,6 +326,9 @@ class SL_HyperAlign(HyperAlign):
                         brain_mask=brain_mask, atlas=atlas, 
                         output_dir=output_dir, image_shape=image_shape)
         
+        self.stride = stride
+        self.radius = radius 
+        
     def sl_align(self, correct_transmat="zscore", cal_perf_metrics=True, svd_mode="truncated", svd_components=30, svd_variance_threshold=0.8):
         """
         Perform searchlight-based hyperalignment on preprocessed fMRI data.
