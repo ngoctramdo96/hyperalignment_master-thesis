@@ -12,6 +12,7 @@ from math import prod
 import os 
 import cupy as cp
 import numpy as np
+import h5py
 
 class HyperAlign:
     def __init__(self, data_batch, reference, hyp_mode="spatial", 
@@ -27,14 +28,14 @@ class HyperAlign:
         self.output_dir = output_dir
 
         self.image_shape = image_shape if image_shape is not None else data_batch.shape[1:]
-        self.n_subjects, x, y, z, self.n_timepoint = data_batch.shape
+        self.n_subjects, x, y, z, self.n_t = data_batch.shape #t is timepoint/target
 
         if self.brain_mask is not None:
             self.n_voxels = cp.sum(self.brain_mask)
         else:
             self.n_voxels = x * y * z
 
-    def preprocess_inputs_RHA(self, normalize_method="zscore", save=True):
+    def preprocess_inputs_RHA(self, normalize_method="zscore", save=False):
         """
         Preprocess fMRI data for RHA: reshape + brain mask + normalize 
 
@@ -93,7 +94,7 @@ class HyperAlign:
 
         return self.preprocessed_data
     
-    def preprocess_inputs_CHA(self, normalize_method="fisher_z", output_dir=None, save=True):
+    def preprocess_inputs_CHA(self, normalize_method="fisher_z", output_dir=None, save=False):
         """
         Preprocess fMRI data for connectivity-based hyperalignment (CHA), returning connectivity matrices.
 
@@ -168,12 +169,12 @@ class HyperAlign:
         """
 
         if preprocessed_data is None:
-            preprocessed_data = self.preprocessed_data
+            preprocessed_data = cp.array(self.preprocessed_data)
             n_subjects, n_voxels = int(self.n_subjects), int(self.n_voxels)
         else:
-            n_subjects, n_voxels = preprocessed_data.shape[1:]
+            n_subjects, _, n_voxels = preprocessed_data.shape
 
-        transformation_matrices = cp.empty((n_subjects, n_voxels, n_voxels))
+        Rs = cp.empty((n_subjects, n_voxels, n_voxels))
         aligned_data = cp.empty(preprocessed_data.shape)
         common_model = cp.empty(preprocessed_data.shape[1:])
 
@@ -211,7 +212,7 @@ class HyperAlign:
                     
                     # Store transformation matrix if last iteration
                     if iter == 1:  
-                        transformation_matrices[i] = R
+                        Rs[i] = R
             
             # COMMON MODEL as the last iteration's reference
             common_model = reference
@@ -225,7 +226,7 @@ class HyperAlign:
                                        variance_threshold=svd_variance_threshold, 
                                        max_components=50)
                 aligned_data[i,:,:] = data @ R
-                transformation_matrices[i] = R
+                Rs[i] = R
 
             common_model = reference
         
@@ -238,7 +239,7 @@ class HyperAlign:
 
             # isc
             perf_metrics["initial_isc"] = calculate_isc(preprocessed_data, isc_type="row", ref_subject=self.reference, fisher_z=False).get()
-            perf_metrics["final_isc"] = calculate_isc(aligned_data, isc_type="row", ref_subject=self.reference, fisher_z=False)
+            perf_metrics["final_isc"] = calculate_isc(aligned_data, isc_type="row", ref_subject=self.reference, fisher_z=False).get()
             
             if self.hyp_mode == "spatial":
                 perf_metrics["initial_isc_rep_geo"] = calculate_isc_rep_geometry(preprocessed_data, ref_subject=self.reference, fisher_z=False).get()
@@ -246,14 +247,14 @@ class HyperAlign:
 
         # Pull data to CPU and clean
         aligned_data = aligned_data.get()
-        transformation_matrices = transformation_matrices.get()
+        Rs = Rs.get()
         common_model = common_model.get()
 
         clean_gpu_memory(keep_vars=None)
 
         return {
             'aligned_data': aligned_data,
-            'transformation_matrices': transformation_matrices,
+            'Rs': Rs,
             'common_model': common_model,
             'perf_metrics': perf_metrics
         }
@@ -270,16 +271,17 @@ class SL_HyperAlign(HyperAlign):
                         output_dir=output_dir, image_shape=image_shape)
         self.stride = stride
         self.radius = radius 
+        self.n_t = data_batch.shape[-1]
             
-    def sl_align(self, correct_transmat="zscore", cal_perf_metrics=True, svd_mode="truncated", 
+    def sl_align(self, correct_R="zscore", cal_perf_metrics=True, svd_mode="truncated", 
                  svd_components=30, svd_variance_threshold=0.8):
         """
         
         """
         # Input validation
-        valid_correct_transmat = {"zscore", "euclidean"}
-        if correct_transmat not in valid_correct_transmat:
-            raise ValueError(f"correct_transmat must be one of {valid_correct_transmat}")
+        valid_correct_R = {"zscore", "euclidean"}
+        if correct_R not in valid_correct_R:
+            raise ValueError(f"correct_R must be one of {valid_correct_R}")
         if self.preprocessed_data is None or self.preprocessed_data.size == 0:
             print("No preprocessed data found in the attribute" \
             "Assume the input is already preprocessed use the data_list input directly")
@@ -291,8 +293,16 @@ class SL_HyperAlign(HyperAlign):
         os.makedirs(self.output_dir, exist_ok=True)
 
         # SET UP TRANSFORMATION MATRICES STORAGE
-        # transformation_matrices = cp.stack([cp.eye(int(self.n_voxels)) for _ in range(self.n_subjects)])
-          
+        R_files = []
+        for subj in range(self.n_subjects):
+            subj_str = f"{subj+1:02d}"  
+            ref_str = f"{self.reference+1:02d}" if self.reference is not None else "common_model"
+            R_file = os.path.join(self.output_dir, f'R_subj{subj_str}_{self.hyp_mode}_ref{ref_str}.h5')
+            
+            R_file = h5py.File(R_file, 'w')
+            R_file.create_dataset('R', data=np.eye(int(self.n_voxels), dtype='float32'))
+            R_files.append(R_file)
+
         # SET UP PERFORMANCE METRICS STORAGE
         perf_metrics = {}
 
@@ -317,7 +327,7 @@ class SL_HyperAlign(HyperAlign):
             
             # Extract local data
             if self.hyp_mode == "spatial":
-                if (len(local_image_indices) > self.n_timepoints):
+                if (len(local_image_indices) > self.n_t):
                     local_image_data = cp.array(preprocessed_data[:, :, local_image_indices])
                 else:
                     continue
@@ -358,14 +368,17 @@ class SL_HyperAlign(HyperAlign):
                                        svd_mode=svd_mode,
                                        svd_components=svd_components,
                                        svd_variance_threshold=svd_variance_threshold)
-            
-            # Update transformation matrices
-            # for subj in range(self.n_subjects):
-            #     for i, idx in enumerate(local_image_indices):
-            #         for j, jdx in enumerate(local_image_indices):
-            #             transformation_matrices[subj,idx,jdx] += local_results['transformation_matrices'][subj, i, j]
 
-                
+            # Update transformation matrices
+            for subj in range(self.n_subjects):
+                current_R = R_files[subj]['R'][:]
+
+                for i, idx in enumerate(local_image_indices):
+                    for j, jdx in enumerate(local_image_indices):
+                        current_R[idx, jdx] += local_results['Rs'][subj, i, j]
+                        
+                R_files[subj]['R'][:] = current_R
+                            
             # Store performance metrics - note that local results already return in numpy format
             if cal_perf_metrics: 
                 mask = ~np.eye(local_results['perf_metrics']['initial_disparity'].shape[0], dtype=bool)
@@ -390,47 +403,43 @@ class SL_HyperAlign(HyperAlign):
                 last_printed += 5
                 print(f"Processed {progress:.2f}% searchlights")
         
-        # NORMALIZE TRANSFORMATION MATRICES 
-        # for subj in range(self.n_subjects):
-        #     transformation_matrices = normalize(transformation_matrices, method=correct_transmat, within="columns")
-    
-        # SAVE TRANSFORMATION MATRICES, ALIGNED DATA AND PREPROCESSED DATA
-        # aligned_data_list = []
-        # for subj in range(self.n_subjects):
-        #     subj_str = subj + 1
-        #     refsubj_str = "common" if self.reference == "common" else str(self.reference + 1).zfill(2)
+        aligned_data_list = []
+        for subj in range(self.n_subjects):
+            # NORMALIZE TRANSFORMATION MATRICES
+            R = R_files[subj]['R'][:]
+            if correct_R == "zscore":
+                R = normalize(cp.array(R), within="columns").get()
+            R_files[subj]['R'][:] = R
+
+            # PERFORM ALIGNMENT     
+            aligned_data = self.preprocessed_data[subj, :, :] @ R
+            aligned_data_list.append(aligned_data)
             
-        #     transmat_path = os.path.join(self.output_dir, f'transmat_subj{subj_str:02d}_{self.hyp_mode}_refsubj{refsubj_str}.h5')
-        #     # with h5py.File(transmat_path, 'w') as f:
-            #     f.create_dataset('transmat', data=transformation_matrices[subj])
-                
-            # aligned_data = preprocessed_data[subj] @ transformation_matrices[subj]
-            # aligned_data_list.append(aligned_data)
+            subj_str = f"{subj+1:02d}"  
+            ref_str = f"{self.reference+1:02d}" if self.reference is not None else "common_model"
+            aligned_path = os.path.join(self.output_dir, f'aligned_subj{subj_str}_{self.hyp_mode}_refsubj{ref_str}.h5')
             
-            # aligned_path = os.path.join(self.output_dir, f'aligned_subj{subj_str:02d}_{self.hyp_mode}_refsubj{refsubj_str}.h5')
-            # with h5py.File(aligned_path, 'w') as f:
-            #     f.create_dataset('aligned_data', data=aligned_data)
+            with h5py.File(aligned_path, 'w') as f:
+                f.create_dataset('aligned_data', data=aligned_data)
+
+            # SAVE PREPROCESSED DATA: #fix me, do this and test perf metric and common model
 
         # SAVE PERFORMANCE METRICS
-        # if cal_perf_metrics:
-        #     metrics_file_path = os.path.join(self.output_dir, f'performance_metrics_{self.hyp_mode}.h5')
-        #     with h5py.File(metrics_file_path, 'w') as f:
-        #         perf_group = f.create_group('perf_metrics')
-        #         for key, value in perf_metrics.items():
-        #             perf_group.create_dataset(key, data=value)
+        if cal_perf_metrics:
+            metrics_file_path = os.path.join(self.output_dir, f'perf_metrics_{self.hyp_mode}.h5')
+            with h5py.File(metrics_file_path, 'w') as f:
+                perf_group = f.create_group('perf_metrics')
+                for key, value in perf_metrics.items():
+                    perf_group.create_dataset(key, data=value)
 
         # SAVE COMMON MODEL
-        # common_model = cp.mean(cp.stack(aligned_data_list), axis=0)
-        # common_model_file_path = os.path.join(self.output_dir, f'commonmodel_{self.hyp_mode}.h5')
-        # with h5py.File(common_model_file_path, 'w') as f:
-        #     f.create_dataset('common_model', data=common_model)
+        common_model = np.mean(np.stack(aligned_data_list), axis=0)
+        common_model_file_path = os.path.join(self.output_dir, f'commonmodel_{self.hyp_mode}.h5')
+        with h5py.File(common_model_file_path, 'w') as f:
+            f.create_dataset('common_model', data=common_model)
 
-        # transformation_matrices = transformation_matrices.get()
         clean_gpu_memory(keep_vars=None)
 
         return {
-            # 'aligned_data': aligned_data_list,
-            # 'transformation_matrices': transformation_matrices,
-            # 'common_model': common_model,
             'perf_metrics': perf_metrics if cal_perf_metrics else []
         }

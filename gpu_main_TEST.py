@@ -20,14 +20,14 @@ base_path = "/media/tram/Elements/nsd_tram/natural-scenes-dataset"
 input_path = os.path.join(base_path, "nsddata_preproc")
 template_dir = os.path.join(base_path, "nsddata", "templates" )
 
-data_type = "rest"
+data_type = "task"
 
 #%%
 # LOAD DATA #
 #############
 
 sess = 21
-subject_list = range(8)
+subject_list = range(3)
 
 if data_type == "task":
     file_names = [f"subj{subject+1:02d}_task_train.nii.gz" for subject in subject_list]
@@ -36,19 +36,20 @@ elif data_type == "rest":
 
 train_data = []
 for file in file_names:
-    train_data.append(nib.load(os.path.join(input_path, file)).get_fdata())#.slicer[20:25, 20:25, 20:25, :].get_fdata())
+    # train_data.append(nib.load(os.path.join(input_path, file)).get_fdata())
+    train_data.append(nib.load(os.path.join(input_path, file)).slicer[20:35, 20:35, 20:35, :].get_fdata())
 
 train_data = cp.stack(cp.array(train_data))
-brain_mask = cp.array(datasets.load_mni152_brain_mask(resolution=5).get_fdata())#[20:25, 20:25, 20:25])
-atlas = cp.load(os.path.join(template_dir,"harvard_oxford_atlas_5mm.npy"))#[20:25, 20:25, 20:25]
+brain_mask = cp.array(datasets.load_mni152_brain_mask(resolution=5).get_fdata()[20:35, 20:35, 20:35])
+atlas = cp.load(os.path.join(template_dir,"harvard_oxford_atlas_5mm.npy"))[20:35, 20:35, 20:35]
 
 
 #%% 
 ### ALIGNMENT - GPU  ###
 
 reference = 1
-hyp_mode = "parcellation" #options: spatial, voxel_correlation, parcellation
-stride = 8000
+hyp_mode = "spatial" #options: spatial, voxel_correlation, parcellation
+stride = 50
 radius = 2
 normalize_method = "zscore"
 svd_mode = "truncated"
@@ -64,8 +65,8 @@ svd_variance_threshold = cp.array([0.8])
 #                     atlas=atlas)
 
 
-# gpu = aligner.preprocess_inputs_RHA(normalize_method=normalize_method, save=False).get()
-# gpu = aligner.preprocess_inputs_CHA(normalize_method="fisher_z", save=False).get()
+# # gpu = aligner.preprocess_inputs_RHA(normalize_method=normalize_method, save=False).get()
+# gpu = aligner.preprocess_inputs_CHA(normalize_method="fisher_z", save=False)
 
 
 # gpu_results = aligner.align(cal_perf_metrics=True, 
@@ -89,8 +90,8 @@ aligner = SL_HyperAlign(train_data,
                     radius=radius,
                     output_dir = output_dir_name)
 
-# gpu = aligner.preprocess_inputs_RHA(normalize_method=normalize_method, save=False).get()
-gpu = aligner.preprocess_inputs_CHA(normalize_method="fisher_z", save=False)
+gpu = aligner.preprocess_inputs_RHA(normalize_method=normalize_method, save=False)
+# gpu = aligner.preprocess_inputs_CHA(normalize_method="fisher_z", save=False)
 
 gpu_results = aligner.sl_align(cal_perf_metrics=True, 
               svd_mode=svd_mode, 
@@ -124,6 +125,12 @@ train_data = [train_data[i, :, :, :] for i in range(train_data.shape[0])]
 
 
 # SEARCHLIGHT ALIGNMENT
+if svd_variance_threshold is not None:
+    output_dir_name_cpu = f'test_cpu_hyp-{hyp_mode}_stride{stride}_radius{radius}_{normalize_method}_{svd_mode}svd-{svd_variance_threshold}'
+else:
+    output_dir_name_cpu = f'test_cpu_hyp-{hyp_mode}_stride{stride}_radius{radius}_{normalize_method}_{svd_mode}svd-{svd_components}'
+
+
 aligner_cpu = SL_HyperAlign(train_data,
                     reference=reference, 
                     hyp_mode=hyp_mode,
@@ -131,10 +138,10 @@ aligner_cpu = SL_HyperAlign(train_data,
                     atlas=atlas.get(),
                     stride=stride,
                     radius=radius,
-                    output_dir=output_dir_name)
+                    output_dir=output_dir_name_cpu)
 
-# cpu = aligner_cpu.preprocess_inputs_RHA(normalize_method=normalize_method, save=False).get()
-cpu = aligner_cpu.preprocess_inputs_CHA(normalize_method="fisher_z", save=False)
+cpu = aligner_cpu.preprocess_inputs_RHA(normalize_method=normalize_method, save=False)
+# cpu = aligner_cpu.preprocess_inputs_CHA(normalize_method="fisher_z", save=False)
 
 cpu_results = aligner_cpu.sl_align(cal_perf_metrics=True, 
               svd_mode=svd_mode, 
@@ -164,19 +171,36 @@ print(np.allclose(gpu, cpu))
 # COMPARE ALIGNED DATA # 
 
 # aligned_gpu = gpu_results['aligned_data'].get()
-aligned_gpu = cp.stack(gpu_results['aligned_data']).get()
+# aligned_gpu = cp.stack(gpu_results['aligned_data']).get()
 
+aligned_gpu = []
+for subj in subject_list:
+    subj_str = f'{subj+1:02d}'
+    ref_str = f'{reference+1:02d}'
+
+    file_path = os.path.join(output_dir_name, 
+                            f"aligned_subj{subj_str}_{hyp_mode}_refsubj{ref_str}.h5")
+    aligned_gpu.append(load_h5py_data(file_path))
+
+aligned_gpu = np.stack(aligned_gpu)
 aligned_cpu = np.stack(cpu_results['aligned_data_list'])
 
 for i in subject_list:
-    diff = aligned_cpu[i] - aligned_gpu[i]
-    plt.hist(diff.flatten(), bins=500)  # 30 bins, you can adjust this number
-    plt.show()
+    # diff = aligned_cpu[i] - aligned_gpu[i]
+    # print(np.percentile(diff, 2.5))
+    # print(np.percentile(diff, 97.5))
 
-    plt.imshow(aligned_cpu[i])
-    plt.show()
-    plt.imshow(aligned_gpu[i])
-    plt.show()
+    # diff = diff.flatten()
+    # print(max(diff))
+    # print(min(diff))
+
+    # plt.hist(diff, bins=500) 
+    # plt.show()
+
+    # plt.imshow(aligned_cpu[i])
+    # plt.show()
+    # plt.imshow(aligned_gpu[i])
+    # plt.show()
 
     pearson_corr, p_value = pearsonr(aligned_cpu[i].flatten(), 
                                      aligned_gpu[i].flatten())
@@ -185,24 +209,40 @@ for i in subject_list:
 
 #%%
 # COMPARE R # 
-R_gpu = gpu_results['transformation_matrices'].get()
+# R_gpu = gpu_results['Rs'].get()
+R_gpu = []
+for subj in subject_list:
+    subj_str = f'{subj+1:02d}'
+    ref_str = f'{reference+1:02d}'
+
+    file_path = os.path.join(output_dir_name, 
+                            f"R_subj{subj_str}_{hyp_mode}_ref{ref_str}.h5")
+
+    R_gpu.append(load_h5py_data(file_path))
+
+R_gpu = np.stack(R_gpu)
 R_cpu = np.stack(cpu_results['transformation_matrices'])
 
 for i in subject_list:
     diff = R_cpu[i] - R_gpu[i]
-    plt.hist(diff.flatten(), bins=500) 
+
+    print(np.percentile(diff, 2.5))
+    print(np.percentile(diff, 97.5))
+
+    diff = diff.flatten()
+    print(min(diff))
+    print(max(diff))
+
+    plt.plot(diff, "bo", markersize=0.1)
     plt.show()
 
-    plt.imshow(R_cpu[i])
-    plt.show()
-    plt.imshow(R_gpu[i])
+    plt.hist(diff, bins=100) 
     plt.show()
 
     pearson_corr, p_value = pearsonr(R_cpu[i].flatten(), 
                                      R_gpu[i].flatten())
     print(pearson_corr)
     print(p_value)
-
 
 #%%
 # COMPARE COMMON MODEL # 

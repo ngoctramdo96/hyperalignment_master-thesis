@@ -1,6 +1,7 @@
 #%%
 import cupy as cp
 import gc
+import h5py
 
 #%%
 def reshape_data(data_batch):
@@ -949,3 +950,18 @@ def clean_gpu_memory(keep_vars=None):
     # Garbage collect and clear memory pool
     gc.collect()
     cp.get_default_memory_pool().free_all_blocks()
+
+
+def load_h5py_data(file_path):
+    data = {}
+    with h5py.File(file_path, 'r') as f:
+        def recursive_load(name, obj):
+            if isinstance(obj, h5py.Dataset):
+                data[name] = obj[:]
+        
+        f.visititems(recursive_load)
+
+    if len(data) == 1:
+        return next(iter(data.values()))
+    else:
+        return data
