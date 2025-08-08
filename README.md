@@ -37,8 +37,8 @@ Hyperalignment addresses this by finding transformations that map each individua
 CURRENT (for Farbod) 
 ```
 ├── preproc/                                # Preprocess NSD data 
-    ├── preproc_sanitycheck.py              # [TESTING] Visualisation and quality metrics for preprocessed data 
-    ├── preproc_utils.py                    # [TESTED] Support functions for preprocessing 
+    ├── preproc_sanitycheck.py              # [TESTED + DOCU] Visualisation and quality metrics for preprocessed data 
+    ├── preproc_utils.py                    # [TESTED + DOCU] Support functions for preprocessing 
     ├── preproc.py                          # [TESTED + DOCU] Data preprocessing 
 ├── gpu_hyperalign_utils.py                 # [TESTED + DOCU] Support functions for preprocessing 
 ├── gpu_HyperAlign.py                       # [WRITING]

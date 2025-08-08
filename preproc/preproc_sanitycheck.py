@@ -28,8 +28,8 @@ mni_nilearn = datasets.load_mni152_template(resolution=resolution)
 #%%
 # LOAD DATA #
 #############
-sub = "04"
-sess = "25" 
+sub = "03"
+sess = "23" 
 run = "14" #from session 21 to 30, run 1 and 14 are resting state 
 data_type = "timeseries" #timeseries or betas 
 
@@ -202,83 +202,85 @@ if data_type == "timeseries":
     # plotting.plot_img(slice, display_mode="ortho")
 
     # CHECK STD OF PREPROCESSED IMAGE 
-    print("Standard deviation")
-    std = prep_timeseries.get_fdata().std(axis=3)
-    for i in range(10):
-        plt.imshow(std[:, :, i])
-        plt.colorbar()
-        plt.show()
+    # print("Standard deviation")
+    # std = prep_timeseries.get_fdata().std(axis=3)
+    # for i in range(10):
+    #     plt.imshow(std[:, :, i])
+    #     plt.colorbar()
+    #     plt.show()
 
     # CHECK WITH PCA, expect to find uncorrelated components
-    print("PCA")
-    pca = PCA(n_components=50)
-    prep_data = prep_timeseries.get_fdata()
-    data_reduced = pca.fit_transform(prep_data.reshape(-1, prep_timeseries.shape[-1]).T)
-    correlation_matrix = np.corrcoef(data_reduced)
+    # print("PCA")
+    # pca = PCA(n_components=50)
+    # prep_data = prep_timeseries.get_fdata()
+    # data_reduced = pca.fit_transform(prep_data.reshape(-1, prep_timeseries.shape[-1]).T)
+    # correlation_matrix = np.corrcoef(data_reduced)
 
-    corr_flatten = correlation_matrix.flatten()
-    bins = np.linspace(min(corr_flatten), max(corr_flatten), 20)  # 5 bins, adjust as needed
-    counts, edges = np.histogram(corr_flatten, bins=bins)
+    # corr_flatten = correlation_matrix.flatten()
+    # bins = np.linspace(min(corr_flatten), max(corr_flatten), 20)  # 5 bins, adjust as needed
+    # counts, edges = np.histogram(corr_flatten, bins=bins)
 
-    total = len(corr_flatten)
-    percentages = (counts / total) * 100
-
-    # Create bar plot
-    plt.figure(figsize=(8, 6))
-    plt.bar(edges[:-1], percentages, width=np.diff(edges), color=['#FF6B6B', '#4ECDC4', '#45B7D1', '#96CEB4'], align='edge')
-    plt.xlabel('Value Range')
-    plt.xticks(edges, rotation=60)
-    plt.show()
-
-    # CHECK WITH iCA, expect to find uncorrelated and independant components
-    print("ICA")
-    ica = FastICA(n_components=50, random_state=42)  # random_state for reproducibility
-    data_reduced = ica.fit_transform(prep_data.reshape(-1, prep_timeseries.shape[-1]).T)
-    correlation_matrix = np.corrcoef(data_reduced)
-
-    corr_flatten = correlation_matrix.flatten()
-    bins = np.linspace(min(corr_flatten), max(corr_flatten), 20)  # 5 bins, adjust as needed
-    counts, edges = np.histogram(corr_flatten, bins=bins)
-
-    total = len(corr_flatten)
-    percentages = (counts / total) * 100
+    # total = len(corr_flatten)
+    # percentages = (counts / total) * 100
 
     # Create bar plot
-    plt.figure(figsize=(8, 6))
-    plt.bar(edges[:-1], percentages, width=np.diff(edges), color=['#FF6B6B', '#4ECDC4', '#45B7D1', '#96CEB4'], align='edge')
-    plt.xlabel('Value Range')
-    plt.xticks(edges, rotation=60)
-    plt.show()
+    # plt.figure(figsize=(8, 6))
+    # plt.bar(edges[:-1], percentages, width=np.diff(edges), color=['#FF6B6B', '#4ECDC4', '#45B7D1', '#96CEB4'], align='edge')
+    # plt.xlabel('Value Range')
+    # plt.xticks(edges, rotation=60)
+    # plt.show()
+
+    # # CHECK WITH iCA, expect to find uncorrelated and independant components
+    # print("ICA")
+    # ica = FastICA(n_components=50, random_state=42)  # random_state for reproducibility
+    # data_reduced = ica.fit_transform(prep_data.reshape(-1, prep_timeseries.shape[-1]).T)
+    # correlation_matrix = np.corrcoef(data_reduced)
+
+    # corr_flatten = correlation_matrix.flatten()
+    # bins = np.linspace(min(corr_flatten), max(corr_flatten), 20)  # 5 bins, adjust as needed
+    # counts, edges = np.histogram(corr_flatten, bins=bins)
+
+    # total = len(corr_flatten)
+    # percentages = (counts / total) * 100
+
+    # Create bar plot
+    # plt.figure(figsize=(8, 6))
+    # plt.bar(edges[:-1], percentages, width=np.diff(edges), color=['#FF6B6B', '#4ECDC4', '#45B7D1', '#96CEB4'], align='edge')
+    # plt.xlabel('Value Range')
+    # plt.xticks(edges, rotation=60)
+    # plt.show()
 
     # CHECK GLOBAL SIGNAL
-    print("Global Signal")
-    mask = datasets.load_mni152_brain_mask()
-    masker = NiftiMasker(mask_img=mask, standardize=False)
+    # print("Global Signal")
+    # mask = datasets.load_mni152_brain_mask()
+    # masker = NiftiMasker(mask_img=mask, standardize=False)
 
-    mean_ts_before = masker.fit_transform(ori_timeseries).mean(axis=1)
-    mean_ts_after = masker.transform(prep_timeseries).mean(axis=1)
+    # mean_ts_before = masker.fit_transform(ori_timeseries).mean(axis=1)
+    # mean_ts_after = masker.transform(prep_timeseries).mean(axis=1)
 
-    plt.figure(figsize=(10, 4))
-    plt.plot(mean_ts_before, label='Before Cleaning')
-    plt.plot(mean_ts_after, label='After Cleaning')
-    plt.title("Global Signal")
-    plt.legend()
-    plt.show()
+    # mean_ts_before -= mean_ts_before.mean()
+    # plt.figure(figsize=(10, 4))
+    # plt.plot(mean_ts_before, label='Before Cleaning')
+    # plt.plot(mean_ts_after, label='After Cleaning')
+    # plt.title("Global Signal")
+    # plt.legend()
+    # plt.show()
 
-    std_ts_before = masker.fit_transform(ori_timeseries).std(axis=1)
-    std_ts_after = masker.transform(prep_timeseries).std(axis=1)
+    # std_ts_before = masker.fit_transform(ori_timeseries).std(axis=1)
+    # std_ts_after = masker.transform(prep_timeseries).std(axis=1)
 
-    plt.figure(figsize=(10, 4))
-    plt.plot(std_ts_before, label='Before Cleaning')
-    plt.plot(std_ts_after, label='After Cleaning')
-    plt.legend()
-    plt.show()
+    # std_ts_before -= std_ts_before.mean()
+    # plt.figure(figsize=(10, 4))
+    # plt.plot(std_ts_before, label='Before Cleaning')
+    # plt.plot(std_ts_after, label='After Cleaning')
+    # plt.legend()
+    # plt.show()
 
-    ### MORE QC METRICS ### fix me: keep working here, need TEST, combining data_screening and preproc sanity check 
+    ### MORE QC METRICS ###
     print("Quality metrics")
     mni_1mm_img_path = os.path.join(prep_dir, "quality_control", "nsddata_timeseries_MNI", f'subj{sub}_timeseries_session{sess}_run{run}.nii.gz')                                               
     denoised_img_path = os.path.join(prep_dir, "quality_control", "nsddata_timeseries_denoised", f'subj{sub}_timeseries_session{sess}_run{run}.nii.gz')
-    ds_img_path = prep_dir
+    ds_img_path = os.path.join(prep_dir, f'subj{sub}_timeseries_session{sess}_run{run}_5mm.nii.gz')
 
     mask_1mm_path = os.path.join(base_path, "nsddata", "templates", "MNI152_T1_1mm_brain_mask.nii.gz")
     mask_prep_path = os.path.join(base_path, "nsddata", "templates", f"MNI152_T1_{resolution}mm_brain_mask.nii.gz")
@@ -290,18 +292,18 @@ if data_type == "timeseries":
     and then computing the root mean square (RMS) of these changes across all voxels in the brain for each time point.
     It is suitable for checking effect of the cleaning of motion signal.
     """
-    print("DAVARS")
-    dvars_values_mni = compute_dvars(mni_1mm_img_path, mask_1mm_path)
-    dvars_values_denoised = compute_dvars(denoised_img_path, mask_1mm_path)
-    dvars_values_ds = compute_dvars(ds_img_path, mask_prep_path)
+    # print("DAVARS")
+    # dvars_values_mni = compute_dvars(mni_1mm_img_path, mask_1mm_path)
+    # dvars_values_denoised = compute_dvars(denoised_img_path, mask_1mm_path)
+    # dvars_values_ds = compute_dvars(ds_img_path, mask_prep_path)
 
-    from scipy.stats import zscore
-    plt.figure(figsize=(15, 5))
-    plt.plot(dvars_values_mni, label="mni")
-    plt.plot(dvars_values_denoised, label="denoise")
-    plt.plot(dvars_values_ds, label="ds")
-    plt.legend()
-    plt.show()
+    # from scipy.stats import zscore
+    # plt.figure(figsize=(15, 5))
+    # plt.plot(dvars_values_mni, label="mni")
+    # plt.plot(dvars_values_denoised, label="denoise")
+    # plt.plot(dvars_values_ds, label="ds")
+    # plt.legend()
+    # plt.show()
 
     ### GLOBAL CORRELATION ###
     print("Global correlation")
@@ -357,3 +359,5 @@ if data_type == "timeseries":
                         colorbar=True,
                         cmap='viridis')
     plotting.show()
+
+#%%
