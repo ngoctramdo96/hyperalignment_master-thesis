@@ -26,8 +26,8 @@ data_type = "task"
 # LOAD DATA #
 #############
 
-sess = 21
-subject_list = range(3)
+sess = 24
+subject_list = range(5)
 
 if data_type == "task":
     file_names = [f"subj{subject+1:02d}_task_train.nii.gz" for subject in subject_list]
@@ -47,7 +47,7 @@ atlas = cp.load(os.path.join(template_dir,"harvard_oxford_atlas_5mm.npy"))[20:35
 #%% 
 ### ALIGNMENT - GPU  ###
 
-reference = 1
+reference = None
 hyp_mode = "spatial" #options: spatial, voxel_correlation, parcellation
 stride = 50
 radius = 2
@@ -65,7 +65,7 @@ svd_variance_threshold = cp.array([0.8])
 #                     atlas=atlas)
 
 
-# # gpu = aligner.preprocess_inputs_RHA(normalize_method=normalize_method, save=False).get()
+# gpu = aligner.preprocess_inputs_RHA(normalize_method=normalize_method, save=False).get()
 # gpu = aligner.preprocess_inputs_CHA(normalize_method="fisher_z", save=False)
 
 
@@ -203,7 +203,7 @@ for i in subject_list:
     # plt.show()
 
     pearson_corr, p_value = pearsonr(aligned_cpu[i].flatten(), 
-                                     aligned_gpu[i].flatten())
+                                     aligned_cpu[i+1].flatten())
     print(pearson_corr)
     print(p_value)
 
