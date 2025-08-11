@@ -86,7 +86,7 @@ def calculate_matrix_correlation(data1, data2, mode):
     denominator = cp.sqrt(cp.sum(data1_demeaned ** 2, axis=axis) * cp.sum(data2_demeaned ** 2, axis=axis))
 
     correlations = numerator / denominator
-    correlations = cp.nan_to_num(correlations, nan=0.0)
+    # correlations = cp.nan_to_num(correlations, nan=0.0)
 
     return correlations
 
@@ -375,6 +375,13 @@ def calculate_transmat(data, reference, svd_mode, n_components=20,
             _, S_temp, _ = tl.tenalg.svd_interface(X, method="truncated_svd", 
                                                    n_eigenvecs=max_components,
                                                    n_iter_mask_imputation=5)
+            
+            total_variance = cp.sum(S_temp ** 2)
+
+            if total_variance == 0 or cp.isnan(total_variance):
+                print("No variance explained (singular values sum to zero); returning identity matrix.")
+                return cp.eye(X.shape[0], X.shape[1])
+            
             explained_variance_ratio = (S_temp ** 2) / cp.sum(S_temp ** 2)
             cumulative_variance = cp.cumsum(explained_variance_ratio)
             n_components = cp.searchsorted(cumulative_variance, variance_threshold) + 1
@@ -957,7 +964,10 @@ def load_h5py_data(file_path):
     with h5py.File(file_path, 'r') as f:
         def recursive_load(name, obj):
             if isinstance(obj, h5py.Dataset):
-                data[name] = obj[:]
+                if obj.shape == ():  # scalar dataset
+                    data[name] = obj[()]
+                else:
+                    data[name] = obj[:]
         
         f.visititems(recursive_load)
 

@@ -214,7 +214,6 @@ class HyperAlign:
         # HYPERALIGNMENT TO COMMON MODEL
         if self.reference == "common":
             # FIRST ITERATION: Iteratively align each subject to mean of previously aligned data
-            print('Iter1')
             aligned_data_list = [preprocessed_data_list[0]] 
             for data in preprocessed_data_list[1:]:
                 reference = np.mean(aligned_data_list, axis=0)
@@ -227,7 +226,6 @@ class HyperAlign:
             # SUBSEQUENT ITERATIONS: Refine alignment by aligning each subject to the mean of all previously aligned data
             transformation_matrices = []
             for iter in range(2):
-                print(f'Iter{iter+2}')
                 reference = np.mean(aligned_data_list, axis=0)
                 aligned_data_list = []
                 for data in preprocessed_data_list:
@@ -411,7 +409,7 @@ class SL_HyperAlign(HyperAlign):
                                        svd_mode=svd_mode,
                                        svd_components=svd_components,
                                        svd_variance_threshold=svd_variance_threshold)
-            
+                        
             # Update transformation matrices
             for subj in range(self.n_subject):
                 for i, idx in enumerate(local_image_indices):
@@ -425,17 +423,20 @@ class SL_HyperAlign(HyperAlign):
                 
                 for key in ['initial_local_disparity', 'final_local_disparity']:
                     base_key = key.replace('local_', '')
-                    perf_metrics[key] = local_results['perf_metrics'][base_key][mask].mean()
+                    mean_value = local_results['perf_metrics'][base_key][mask].mean()
+                    perf_metrics.setdefault(key, []).append(mean_value)
                 
                 if self.hyp_mode == "parcellation":
                     for key in ['initial_local_isc', 'final_local_isc']:
                         base_key = key.replace('local_', '')
-                        perf_metrics[key] = np.mean(local_results['perf_metrics'][base_key])
+                        mean_value = np.nanmean(local_results['perf_metrics'][base_key])
+                        perf_metrics.setdefault(key, []).append(mean_value)
                 
                 elif self.hyp_mode == "spatial": 
                     for key in ['initial_local_isc', 'final_local_isc', 'initial_local_isc_rep_geo', 'final_local_isc_rep_geo']:
                         base_key = key.replace('local_', '')
-                        perf_metrics[key] = np.mean(local_results['perf_metrics'][base_key])
+                        mean_value = np.nanmean(local_results['perf_metrics'][base_key])
+                        perf_metrics.setdefault(key, []).append(mean_value)
 
             # Print progress
             progress = (center_idx + 1) / total_centers * 100

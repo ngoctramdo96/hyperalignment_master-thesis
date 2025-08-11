@@ -296,7 +296,7 @@ class SL_HyperAlign(HyperAlign):
         R_files = []
         for subj in range(self.n_subjects):
             subj_str = f"{subj+1:02d}"  
-            ref_str = f"{self.reference+1:02d}" if self.reference is not None else "common_model"
+            ref_str = f"{self.reference+1:02d}" if self.reference != "common" else "common_model"
             R_file = os.path.join(self.output_dir, f'R_subj{subj_str}_{self.hyp_mode}_ref{ref_str}.h5')
             
             R_file = h5py.File(R_file, 'w')
@@ -324,6 +324,9 @@ class SL_HyperAlign(HyperAlign):
                                     for coord in local_image_coords] #before masking
             index_mapping = create_index_mapping(self.brain_mask)  # Map before and after masking
             local_image_indices = map_indices(local_image_indices, index_mapping).get()  # Apply mapping
+
+            # Remove -1 values only after applying the mask
+            local_image_indices = [idx for idx in local_image_indices if idx != -1]
             
             # Extract local data
             if self.hyp_mode == "spatial":
@@ -378,24 +381,27 @@ class SL_HyperAlign(HyperAlign):
                         current_R[idx, jdx] += local_results['Rs'][subj, i, j]
                         
                 R_files[subj]['R'][:] = current_R
-                            
-            # Store performance metrics - note that local results already return in numpy format
+
+            # Store performance metrics
             if cal_perf_metrics: 
                 mask = ~np.eye(local_results['perf_metrics']['initial_disparity'].shape[0], dtype=bool)
                 
                 for key in ['initial_local_disparity', 'final_local_disparity']:
                     base_key = key.replace('local_', '')
-                    perf_metrics[key] = local_results['perf_metrics'][base_key][mask].mean()
+                    mean_value = local_results['perf_metrics'][base_key][mask].mean()
+                    perf_metrics.setdefault(key, []).append(mean_value)
                 
                 if self.hyp_mode == "parcellation":
                     for key in ['initial_local_isc', 'final_local_isc']:
                         base_key = key.replace('local_', '')
-                        perf_metrics[key] = np.mean(local_results['perf_metrics'][base_key])
+                        mean_value = np.nanmean(local_results['perf_metrics'][base_key])
+                        perf_metrics.setdefault(key, []).append(mean_value)
                 
                 elif self.hyp_mode == "spatial": 
                     for key in ['initial_local_isc', 'final_local_isc', 'initial_local_isc_rep_geo', 'final_local_isc_rep_geo']:
                         base_key = key.replace('local_', '')
-                        perf_metrics[key] = np.mean(local_results['perf_metrics'][base_key])
+                        mean_value = np.nanmean(local_results['perf_metrics'][base_key])
+                        perf_metrics.setdefault(key, []).append(mean_value)
 
             # Print progress
             progress = (center_idx + 1) / total_centers * 100
@@ -416,21 +422,20 @@ class SL_HyperAlign(HyperAlign):
             aligned_data_list.append(aligned_data)
             
             subj_str = f"{subj+1:02d}"  
-            ref_str = f"{self.reference+1:02d}" if self.reference is not None else "common_model"
-            aligned_path = os.path.join(self.output_dir, f'aligned_subj{subj_str}_{self.hyp_mode}_refsubj{ref_str}.h5')
+            ref_str = f"{self.reference+1:02d}" if self.reference != "common" else "common_model"
+            aligned_path = os.path.join(self.output_dir, f'aligned_subj{subj_str}_{self.hyp_mode}_refsubj-{ref_str}.h5')
             
             with h5py.File(aligned_path, 'w') as f:
                 f.create_dataset('aligned_data', data=aligned_data)
 
-            # SAVE PREPROCESSED DATA: #fix me, do this and test perf metric and common model
+            # SAVE PREPROCESSED DATA: #fix me, do this
 
         # SAVE PERFORMANCE METRICS
         if cal_perf_metrics:
             metrics_file_path = os.path.join(self.output_dir, f'perf_metrics_{self.hyp_mode}.h5')
             with h5py.File(metrics_file_path, 'w') as f:
-                perf_group = f.create_group('perf_metrics')
                 for key, value in perf_metrics.items():
-                    perf_group.create_dataset(key, data=value)
+                    f.create_dataset(key, data=value)
 
         # SAVE COMMON MODEL
         common_model = np.mean(np.stack(aligned_data_list), axis=0)

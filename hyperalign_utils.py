@@ -16,7 +16,7 @@ def calculate_matrix_correlation(data1, data2, mode):
             correlations.append(corr)
 
     # Replace NaNs with zero
-    correlations = np.nan_to_num(correlations, nan=0.0)
+    # correlations = np.nan_to_num(correlations, nan=0.0)
 
     return np.array(correlations)
 
@@ -142,6 +142,8 @@ def calculate_connectivity_matrix(data_list, target_list=None):
 
 import numpy as np
 from sklearn.utils.extmath import randomized_svd
+from sklearn.decomposition import TruncatedSVD
+
 
 def calculate_transmat(data, reference, svd_mode="truncated", n_components=20, variance_threshold=None, max_components=100):
     """
@@ -169,9 +171,22 @@ def calculate_transmat(data, reference, svd_mode="truncated", n_components=20, v
     elif svd_mode == "truncated":
         # If variance_threshold is set, compute a larger number of components to estimate explained variance
         if variance_threshold is not None:
-            _, S_temp, _ = randomized_svd(X, n_components=max_components, n_iter=5, random_state=42)
-            explained_variance_ratio = (S_temp ** 2) / np.sum(S_temp ** 2)
-            cumulative_variance = np.cumsum(explained_variance_ratio)
+            # _, S_temp, _ = randomized_svd(X, n_components=max_components, n_iter=5, random_state=42)
+            svd = TruncatedSVD(n_components=max_components, n_iter=5, random_state=42)
+            svd.fit(X)
+
+            S_temp = svd.singular_values_
+
+            # Check total variance explained
+            total_variance = np.sum(S_temp ** 2)
+            if total_variance == 0 or np.isnan(total_variance):
+                print("No variance explained (singular values sum to zero); returning identity matrix.")
+                return np.eye(X.shape[0], X.shape[1])
+
+            # Find number of components 
+            cumulative_variance = np.cumsum(svd.explained_variance_ratio_)
+            # explained_variance_ratio = (S_temp ** 2) / np.sum(S_temp ** 2)
+            # cumulative_variance = np.cumsum(explained_variance_ratio)
             n_components = np.searchsorted(cumulative_variance, variance_threshold) + 1
             n_components = n_components[0]
             
@@ -256,7 +271,6 @@ def calculate_isc_rep_geometry(data_list, ref_subject="common", fisher_z=True):
 
         # Compute ISC as correlation of vectorized upper triangles
         isc.append(np.corrcoef(ref_vectorized, target_vectorized)[0,1])
-
     
     if fisher_z:
         isc[isc==1]=0.99

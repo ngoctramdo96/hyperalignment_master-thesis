@@ -45,9 +45,9 @@ atlas = cp.load(os.path.join(template_dir,"harvard_oxford_atlas_5mm.npy"))[20:35
 
 
 #%% 
-### ALIGNMENT - GPU  ###
+### ALIGNMENT ###
 
-reference = None
+reference = "common"
 hyp_mode = "spatial" #options: spatial, voxel_correlation, parcellation
 stride = 50
 radius = 2
@@ -56,8 +56,9 @@ svd_mode = "truncated"
 svd_components = cp.array([10])
 svd_variance_threshold = cp.array([0.8])
 
+#%%
 
-# ALIGNMENT
+# ALIGNMENT - GPU #
 # aligner = HyperAlign(train_data,
 #                     reference=reference, 
 #                     hyp_mode=hyp_mode,
@@ -176,7 +177,7 @@ print(np.allclose(gpu, cpu))
 aligned_gpu = []
 for subj in subject_list:
     subj_str = f'{subj+1:02d}'
-    ref_str = f'{reference+1:02d}'
+    ref_str = f'{reference+1:02d}' if reference != "common" else "common_model"
 
     file_path = os.path.join(output_dir_name, 
                             f"aligned_subj{subj_str}_{hyp_mode}_refsubj{ref_str}.h5")
@@ -194,7 +195,7 @@ for i in subject_list:
     # print(max(diff))
     # print(min(diff))
 
-    # plt.hist(diff, bins=500) 
+    # plt.hist(diff, bins=50) 
     # plt.show()
 
     # plt.imshow(aligned_cpu[i])
@@ -203,9 +204,9 @@ for i in subject_list:
     # plt.show()
 
     pearson_corr, p_value = pearsonr(aligned_cpu[i].flatten(), 
-                                     aligned_cpu[i+1].flatten())
+                                     aligned_gpu[i].flatten())
     print(pearson_corr)
-    print(p_value)
+    # print(p_value)
 
 #%%
 # COMPARE R # 
@@ -213,7 +214,7 @@ for i in subject_list:
 R_gpu = []
 for subj in subject_list:
     subj_str = f'{subj+1:02d}'
-    ref_str = f'{reference+1:02d}'
+    ref_str = f'{reference+1:02d}' if reference != "common" else "common_model"
 
     file_path = os.path.join(output_dir_name, 
                             f"R_subj{subj_str}_{hyp_mode}_ref{ref_str}.h5")
@@ -230,27 +231,29 @@ for i in subject_list:
     print(np.percentile(diff, 97.5))
 
     diff = diff.flatten()
-    print(min(diff))
-    print(max(diff))
+    # print(min(diff))
+    # print(max(diff))
 
-    plt.plot(diff, "bo", markersize=0.1)
-    plt.show()
+    # plt.plot(diff, "bo", markersize=0.1)
+    # plt.show()
 
-    plt.hist(diff, bins=100) 
-    plt.show()
+    # plt.hist(diff, bins=100) 
+    # plt.show()
 
     pearson_corr, p_value = pearsonr(R_cpu[i].flatten(), 
                                      R_gpu[i].flatten())
     print(pearson_corr)
-    print(p_value)
+    # print(p_value)
 
 #%%
 # COMPARE COMMON MODEL # 
-common_model_gpu = gpu_results['common_model'].get()
+file_path = os.path.join(output_dir_name, f"commonmodel_{hyp_mode}.h5")
+common_model_gpu = load_h5py_data(file_path)
+
 common_model_cpu = cpu_results['common_model']
 
 diff = common_model_cpu - common_model_gpu
-plt.hist(diff.flatten(), bins=500)  # 30 bins, you can adjust this number
+plt.hist(diff.flatten(), bins=50) 
 plt.show()
 
 plt.imshow(common_model_gpu)
@@ -265,10 +268,16 @@ print(p_value)
 
 #%%
 # perf metric
-for key in gpu_results['perf_metrics'].keys():
+from gpu_hyperalign_utils import load_h5py_data
+file_path = os.path.join(output_dir_name, f"perf_metrics_{hyp_mode}.h5")
+gpu_perf_metrics = load_h5py_data(file_path)
+
+for key in gpu_perf_metrics:
     print(key)
-    diff = gpu_results['perf_metrics'][key].get() - cpu_results['perf_metrics'][key]
-    print(diff)
+    diff = gpu_perf_metrics[key] - cpu_results['perf_metrics'][key]
+    plt.plot(diff)
+    plt.show()
+    print(np.nanmean(diff))
 
 #%%
 import psutil
