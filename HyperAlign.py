@@ -4,7 +4,7 @@ Due to computer's limited power, there are two times in the pipeline that data w
 - After hyperalignment
 """
 
-from gpu_hyperalign_utils import *
+from HyperAlign_utils import *
 from math import prod
 import os 
 import cupy as cp
@@ -208,7 +208,8 @@ class HyperAlign:
                     aligned_data[i,:,:] = data @ R
                     
                     # Store transformation matrix if last iteration
-                    Rs[i] = R if iter == 1
+                    if iter == 1:
+                        Rs[i] = R 
                         
             # COMMON MODEL as the last iteration's reference
             common_model = reference
@@ -352,13 +353,13 @@ class SL_HyperAlign(HyperAlign):
             
             # Extract local data
             if self.hyp_mode == "spatial":
-                if (len(local_image_indices) > self.n_t):
+                if (len(local_image_indices) < self.n_t):
                     local_image_data = cp.array(preprocessed_data[:, :, local_image_indices])
                 else:
                     continue
                 
             elif self.hyp_mode == "parcellation":
-                if len(local_image_indices) > len(cp.unique(self.atlas)):
+                if len(local_image_indices) < len(cp.unique(self.atlas)):
                     local_image_data = cp.array(preprocessed_data[:, :, local_image_indices])
                 else:
                     continue

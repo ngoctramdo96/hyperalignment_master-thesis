@@ -391,13 +391,13 @@ class SL_HyperAlign(HyperAlign):
             
             # Extract local data
             if self.hyp_mode == "spatial":
-                if (len(local_image_indices) > self.n_timepoints):
+                if (len(local_image_indices) < self.n_timepoints):
                     local_image_data = [data[:, local_image_indices] for data in preprocessed_data_list]
                 else:
                     continue
                 
             elif self.hyp_mode == "parcellation":
-                if len(local_image_indices) > len(np.unique(self.atlas)):
+                if len(local_image_indices) < len(np.unique(self.atlas)):
                     local_image_data = [data[:, local_image_indices] for data in preprocessed_data_list]
                 else:
                     continue
