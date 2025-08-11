@@ -404,7 +404,7 @@ def calculate_transmat(data, reference, svd_mode, n_components=20,
     return U @ Vt
 
 ##### TEST #####
-# svd_mode = "full"
+# svd_mode = "truncated"
 # n_components = 4
 # variance_threshold = 0.7
 # select_vox = 200
