@@ -30,7 +30,7 @@ Hyperalignment addresses this by finding transformations that map each individua
     ├── preproc_sanitycheck.py              # Visualisation and quality metrics for preprocessed data 
     ├── preproc_utils.py                    # Support functions for preprocessing 
     ├── preproc.py                          # Data preprocessing 
-├── main/                                   # Analysis and testing notebooks 
+├── main/                                   # Perform hyperalignment and Analysis
 └── README.md                               # This file 
 ```
 
@@ -47,11 +47,10 @@ CURRENT (for Farbod)
 ├── hyperalign_utils.py                     #
 ├── HyperAlign.py                           #
 ├── image_reconstruction_test.py            #
-├── instruction_getNSD_with_AWSCLI.txt      #
+├── instruction_getNSD_with_AWSCLI.txt      # Instruction on how to get NSD data via AWSCLI
 ├── main_cross.py                           #
 ├── main_resting-state.py                   #
 ├── main_task.py                            #
-
 ├── test_synthetic_data.py              # 
 ├── wholebrain_atlas_creation.py        #
 └── README.md                           # This file 
