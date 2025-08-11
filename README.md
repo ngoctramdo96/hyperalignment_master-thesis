@@ -40,20 +40,23 @@ CURRENT (for Farbod)
     ├── preproc_sanitycheck.py              # [TESTED + DOCU] Visualisation and quality metrics for preprocessed data 
     ├── preproc_utils.py                    # [TESTED + DOCU] Support functions for preprocessing 
     ├── preproc.py                          # [TESTED + DOCU] Data preprocessing 
-├── gpu_hyperalign_utils.py                 # [TESTED + DOCU] Support functions for preprocessing 
-├── gpu_HyperAlign.py                       # [TESTED + DOCU] HyperAlign class and SL_Hyperalign class for performing (searchlight)-hyperalignment 
-├── gpu_main_TEST.py                        #
+├── hyperalignment_cpu/                     # Core implementation scripts for hyperalignment cpu
+    ├── main_cross.py                       #
+    ├── main_resting-state.py               #
+    ├── main_task.py                        #
+    ├── hyperalign_utils.py                     #
+    ├── HyperAlign.py                           #
+
+
+├── HyperAlign_utils.py                     # [TESTED + DOCU] Support functions for preprocessing 
+├── HyperAlign.py                           # [TESTED + DOCU] HyperAlign class and SL_Hyperalign class for performing (searchlight)-hyperalignment 
+├── compare_gpu_cpu.py                      # [DONE COMPARISION]
 ├── hyperalign_image_reconstruction.py      #
-├── hyperalign_utils.py                     #
-├── HyperAlign.py                           #
 ├── image_reconstruction_test.py            #
 ├── instruction_getNSD_with_AWSCLI.txt      # Instruction on how to get NSD data via AWSCLI
-├── main_cross.py                           #
-├── main_resting-state.py                   #
-├── main_task.py                            #
-├── test_synthetic_data.py              # 
-├── wholebrain_atlas_creation.py        #
-└── README.md                           # This file 
+├── test_synthetic_data.py                  # 
+├── wholebrain_atlas_creation.py            #
+└── README.md                               # This file 
 
 ```
 
