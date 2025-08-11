@@ -380,7 +380,6 @@ def calculate_transmat(data, reference, svd_mode, n_components=20,
             total_variance = cp.sum(S_temp ** 2)
 
             if total_variance == 0 or cp.isnan(total_variance):
-                print("No variance explained (singular values sum to zero); returning identity matrix.")
                 return cp.eye(X.shape[0], X.shape[1])
             
             explained_variance_ratio = (S_temp ** 2) / cp.sum(S_temp ** 2)

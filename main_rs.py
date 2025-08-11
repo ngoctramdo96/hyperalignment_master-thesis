@@ -51,11 +51,10 @@ atlas = np.load(os.path.join(template_dir,"harvard_oxford_atlas_5mm.npy"))
 ### ALIGNMENT ###
 reference = "common"
 hyp_mode = "parcellation"
-stride = 2
-radius = 1                      # Note: A radius of 1 yields a 3x3x3 cube, make sure less voxels in one sl that num of targets
+stride = 40000
+radius = 10                     # Note: A radius of 1 yields a 3x3x3 cube, make sure less voxels in one sl that num of targets
 normalize_method = "fisher_z"
 svd_mode = "truncated"
-svd_components = 10
 svd_variance_threshold = 0.8
 
 if svd_variance_threshold is not None:
@@ -72,14 +71,13 @@ aligner = SL_HyperAlign(train_data,
                         stride=stride,
                         radius=radius,
                         brain_mask=brain_mask, 
-                        atlas=atlas)
+                        atlas=atlas,
+                        output_dir = output_dir)
 
 aligner.preprocess_inputs_CHA(normalize_method=normalize_method)
 
 #%%
-aligner.sl_align(output_dir=output_dir, svd_mode=svd_mode, 
-                svd_components=svd_components, 
-                svd_variance_threshold=svd_variance_threshold)
+aligner.sl_align(svd_mode=svd_mode, svd_variance_threshold=svd_variance_threshold)
 
 
 #%%

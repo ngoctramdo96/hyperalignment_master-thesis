@@ -68,8 +68,7 @@ class HyperAlign:
             within="columns"
         )
 
-        self.preprocessed_data = data_normalized.get()
-        clean_gpu_memory(keep_vars=None)
+        self.preprocessed_data = data_normalized
 
         return self.preprocessed_data
     
@@ -346,16 +345,16 @@ class SL_HyperAlign(HyperAlign):
             
             # Extract local data
             if self.hyp_mode == "spatial":
-                if (len(local_image_indices) < self.n_t):
-                    local_image_data = cp.array(preprocessed_data[:, :, local_image_indices])
-                else:
-                    continue
+                # if (len(local_image_indices) < self.n_t):
+                local_image_data = cp.array(preprocessed_data[:, :, local_image_indices])
+                # else:
+                #     continue
                 
             elif self.hyp_mode == "parcellation":
-                if len(local_image_indices) < len(cp.unique(self.atlas)):
-                    local_image_data = cp.array(preprocessed_data[:, :, local_image_indices])
-                else:
-                    continue
+                # if len(local_image_indices) < len(cp.unique(self.atlas)):
+                local_image_data = cp.array(preprocessed_data[:, :, local_image_indices])
+                # else:
+                #     continue
                 
             elif self.hyp_mode == "voxel_correlation":
                 i, j = np.ix_(local_image_indices, local_image_indices)
