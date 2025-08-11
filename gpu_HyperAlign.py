@@ -292,7 +292,9 @@ class SL_HyperAlign(HyperAlign):
         # Ensure output_dir exists
         os.makedirs(self.output_dir, exist_ok=True)
 
-        # SET UP TRANSFORMATION MATRICES STORAGE
+        # SET UP STORAGE
+
+        # transformation matrices
         R_files = []
         for subj in range(self.n_subjects):
             subj_str = f"{subj+1:02d}"  
@@ -303,7 +305,14 @@ class SL_HyperAlign(HyperAlign):
             R_file.create_dataset('R', data=np.eye(int(self.n_voxels), dtype='float32'))
             R_files.append(R_file)
 
-        # SET UP PERFORMANCE METRICS STORAGE
+        # common model
+        if self.reference == "common":
+            common_model_file = os.path.join(self.output_dir, f'commonmodel_{self.hyp_mode}.h5')
+            
+            common_model_file = h5py.File(common_model_file, 'w')
+            common_model_file.create_dataset('common_model', data=np.zeros(shape=preprocessed_data[0, :, :].shape, dtype='float32'))
+
+        # performance metrics
         perf_metrics = {}
 
         # SEARCHLIGHT ALIGNMENT
@@ -372,7 +381,7 @@ class SL_HyperAlign(HyperAlign):
                                        svd_components=svd_components,
                                        svd_variance_threshold=svd_variance_threshold)
 
-            # Update transformation matrices
+            # Update transformation matrices and common model
             for subj in range(self.n_subjects):
                 current_R = R_files[subj]['R'][:]
 
@@ -381,6 +390,11 @@ class SL_HyperAlign(HyperAlign):
                         current_R[idx, jdx] += local_results['Rs'][subj, i, j]
                         
                 R_files[subj]['R'][:] = current_R
+
+            if self.reference == "common":
+                for i, idx in enumerate(local_image_indices):
+                    common_model_file['common_model'][:, idx] += local_results['common_model'][:, i]
+            
 
             # Store performance metrics
             if cal_perf_metrics: 
@@ -409,15 +423,25 @@ class SL_HyperAlign(HyperAlign):
                 last_printed += 5
                 print(f"Processed {progress:.2f}% searchlights")
         
+        # CALCULATE AND SAVE FINAL RESULTS
         aligned_data_list = []
+
         for subj in range(self.n_subjects):
-            # NORMALIZE TRANSFORMATION MATRICES
+            # normalize transformation matrices
             R = R_files[subj]['R'][:]
             if correct_R == "zscore":
                 R = normalize(cp.array(R), within="columns").get()
-            R_files[subj]['R'][:] = R
+            
+            # normalize common model
+                if self.reference == "common":
+                    common_model = common_model_file['common_model'][:]
+                    common_model = normalize(cp.array(common_model), within="columns").get()
 
-            # PERFORM ALIGNMENT     
+            # save 
+            R_files[subj]['R'][:] = R
+            common_model_file['common_model'][:] = common_model
+
+            # perform alignment and save aligned data
             aligned_data = self.preprocessed_data[subj, :, :] @ R
             aligned_data_list.append(aligned_data)
             
@@ -428,20 +452,20 @@ class SL_HyperAlign(HyperAlign):
             with h5py.File(aligned_path, 'w') as f:
                 f.create_dataset('aligned_data', data=aligned_data)
 
-            # SAVE PREPROCESSED DATA: #fix me, do this
+            # save preprocessed data: 
+            prep_path = os.path.join(self.output_dir, f'prep_subj{subj_str}_{self.hyp_mode}.h5')
+            
+            with h5py.File(prep_path, 'w') as f:
+                f.create_dataset('prep_data', data=self.preprocessed_data[subj, :, :])
 
-        # SAVE PERFORMANCE METRICS
+
+        # save performance metrics 
         if cal_perf_metrics:
             metrics_file_path = os.path.join(self.output_dir, f'perf_metrics_{self.hyp_mode}.h5')
             with h5py.File(metrics_file_path, 'w') as f:
                 for key, value in perf_metrics.items():
                     f.create_dataset(key, data=value)
 
-        # SAVE COMMON MODEL
-        common_model = np.mean(np.stack(aligned_data_list), axis=0)
-        common_model_file_path = os.path.join(self.output_dir, f'commonmodel_{self.hyp_mode}.h5')
-        with h5py.File(common_model_file_path, 'w') as f:
-            f.create_dataset('common_model', data=common_model)
 
         clean_gpu_memory(keep_vars=None)
 

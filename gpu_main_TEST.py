@@ -149,6 +149,22 @@ cpu_results = aligner_cpu.sl_align(cal_perf_metrics=True,
               svd_components=svd_components.get(), 
               svd_variance_threshold=svd_variance_threshold.get())
 
+#%%
+# TEST NEW COMMON MODEL #
+print("with common model")
+for i in subject_list:
+    print(pearsonr(cpu_results['common_model'][0].flatten(), 
+    cpu_results['aligned_data_list'][i].flatten())[0])
+
+print("with each other")
+for i in subject_list:
+    print(pearsonr(cpu_results['aligned_data_list'][i].flatten(), 
+    cpu_results['aligned_data_list'][i+1].flatten())[0])
+
+for i in subject_list:
+    print(pearsonr(aligner_cpu.preprocessed_data_list[i].flatten(), 
+    aligner_cpu.preprocessed_data_list[i+1].flatten())[0])
+
 
 #%%
 # COMPARE PREP RHA and CHA #
@@ -168,6 +184,31 @@ for i in subject_list:
     print(p_value)
 
 print(np.allclose(gpu, cpu))
+
+#%%
+# TEST SAVING PREP - CPU #
+prep_cpu = []
+for subj in subject_list:
+    subj_str = f'{subj+1:02d}'
+
+    file_path = os.path.join(output_dir_name_cpu, 
+                            f"prep_subj{subj_str}_{hyp_mode}.h5")
+    prep_cpu.append(load_h5py_data(file_path))
+
+np.all(prep_cpu[0] == aligner_cpu.preprocessed_data_list[0])
+
+#%%
+# TEST SAVING PREP - GPU # 
+prep_gpu = []
+for subj in subject_list:
+    subj_str = f'{subj+1:02d}'
+
+    file_path = os.path.join(output_dir_name, 
+                            f"prep_subj{subj_str}_{hyp_mode}.h5")
+    prep_gpu.append(load_h5py_data(file_path))
+
+np.all(prep_gpu[0] == aligner.preprocessed_data[0, :, :])
+
 #%%
 # COMPARE ALIGNED DATA # 
 
@@ -180,7 +221,7 @@ for subj in subject_list:
     ref_str = f'{reference+1:02d}' if reference != "common" else "common_model"
 
     file_path = os.path.join(output_dir_name, 
-                            f"aligned_subj{subj_str}_{hyp_mode}_refsubj{ref_str}.h5")
+                            f"aligned_subj{subj_str}_{hyp_mode}_refsubj-{ref_str}.h5")
     aligned_gpu.append(load_h5py_data(file_path))
 
 aligned_gpu = np.stack(aligned_gpu)
@@ -250,7 +291,7 @@ for i in subject_list:
 file_path = os.path.join(output_dir_name, f"commonmodel_{hyp_mode}.h5")
 common_model_gpu = load_h5py_data(file_path)
 
-common_model_cpu = cpu_results['common_model']
+common_model_cpu = cpu_results['common_model'][0]
 
 diff = common_model_cpu - common_model_gpu
 plt.hist(diff.flatten(), bins=50) 
@@ -266,6 +307,21 @@ pearson_corr, p_value = pearsonr(common_model_cpu.flatten(),
 print(pearson_corr)
 print(p_value)
 
+# TEST NEW COMMON MODEL FOR GPU #
+print("with common model")
+for i in subject_list:
+    print(pearsonr(common_model_gpu.flatten(), 
+    aligned_gpu[i, :, :].flatten())[0])
+
+print("with each other")
+for i in subject_list:
+    print(pearsonr(aligned_gpu[i, :, :].flatten(), 
+    aligned_gpu[i+1, :, :].flatten())[0])
+
+for i in subject_list:
+    print(pearsonr(aligner.preprocessed_data[i, :, :].flatten(), 
+    aligner.preprocessed_data[i+1, :, :].flatten())[0])
+
 #%%
 # perf metric
 from gpu_hyperalign_utils import load_h5py_data
@@ -275,8 +331,8 @@ gpu_perf_metrics = load_h5py_data(file_path)
 for key in gpu_perf_metrics:
     print(key)
     diff = gpu_perf_metrics[key] - cpu_results['perf_metrics'][key]
-    plt.plot(diff)
-    plt.show()
+    # plt.plot(diff)
+    # plt.show()
     print(np.nanmean(diff))
 
 #%%
