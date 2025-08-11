@@ -41,7 +41,7 @@ CURRENT (for Farbod)
     ├── preproc_utils.py                    # [TESTED + DOCU] Support functions for preprocessing 
     ├── preproc.py                          # [TESTED + DOCU] Data preprocessing 
 ├── gpu_hyperalign_utils.py                 # [TESTED + DOCU] Support functions for preprocessing 
-├── gpu_HyperAlign.py                       # [TESTED]
+├── gpu_HyperAlign.py                       # [TESTED + DOCU] HyperAlign class and SL_Hyperalign class for performing (searchlight)-hyperalignment 
 ├── gpu_main_TEST.py                        #
 ├── hyperalign_image_reconstruction.py      #
 ├── hyperalign_utils.py                     #
@@ -52,7 +52,6 @@ CURRENT (for Farbod)
 ├── main_resting-state.py                   #
 ├── main_task.py                            #
 
-├── temp.py                             # please ignore
 ├── test_synthetic_data.py              # 
 ├── wholebrain_atlas_creation.py        #
 └── README.md                           # This file 
