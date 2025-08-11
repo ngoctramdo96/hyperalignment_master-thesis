@@ -41,7 +41,7 @@ CURRENT (for Farbod)
     ├── preproc_utils.py                    # [TESTED + DOCU] Support functions for preprocessing 
     ├── preproc.py                          # [TESTED + DOCU] Data preprocessing 
 ├── gpu_hyperalign_utils.py                 # [TESTED + DOCU] Support functions for preprocessing 
-├── gpu_HyperAlign.py                       # [WRITING]
+├── gpu_HyperAlign.py                       # [TESTED]
 ├── gpu_main_TEST.py                        #
 ├── hyperalign_image_reconstruction.py      #
 ├── hyperalign_utils.py                     #
