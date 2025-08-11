@@ -1,9 +1,3 @@
-"""
-Due to computer's limited power, there are two times in the pipeline that data was pulled from GPU to CPU for storage
-- After preprocessing the data
-- After hyperalignment
-"""
-
 from HyperAlign_utils import *
 from math import prod
 import os 
@@ -135,8 +129,7 @@ class HyperAlign:
 
 
         # Step 5: Normalize connectivity matrix
-        self.preprocessed_data = normalize(preprocessed_data, method=normalize_method, within="columns").get()
-        clean_gpu_memory(keep_vars=None)
+        self.preprocessed_data = normalize(preprocessed_data, method=normalize_method, within="columns")
         
         return self.preprocessed_data
 

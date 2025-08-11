@@ -2,6 +2,7 @@
 import cupy as cp
 import gc
 import h5py
+import numpy as np
 
 #%%
 def reshape_data(data_batch):
@@ -9,7 +10,7 @@ def reshape_data(data_batch):
     Reshapes 5D fMRI data from (subject, x, y, z, t) to 3D (subject, t, voxel) format.
 
     Parameters:
-        data_batch (cp.ndarray): Input fMRI data with shape (subject, x, y, z, t).
+        data_batch (array): Input fMRI data with shape (subject, x, y, z, t).
 
     Returns:
         cp.ndarray: Reshaped data with shape (subject, t, voxel).
@@ -117,16 +118,16 @@ def brain_masking(data_batch, brain_mask):
     Applies a brain mask to fMRI data to exclude non-brain voxels.
 
     Parameters:
-            data_batch (cp.ndarray): A 3D array of shape (subject, time, voxel)
-            brain_mask (cp.ndarray): A 1D or 3D array indicating brain voxels.
+            data_batch (array): A 3D array of shape (subject, time, voxel)
+            brain_mask (array): A 1D or 3D array indicating brain voxels.
 
     Returns
-        cp.ndarray: Masked fMRI data of shape (subject, time, n_voxels)
+        array: Masked fMRI data of shape (subject, time, n_voxels)
                     `n_voxels` is the number of voxels within the brain mask.
     """
 
     # Convert brain_mask to 1D boolean array
-    brain_mask = cp.asarray(brain_mask)
+    brain_mask = np.asarray(brain_mask)
     if brain_mask.ndim == 3:
         brain_mask = brain_mask.flatten().astype(bool)
     elif brain_mask.ndim != 1:
@@ -163,13 +164,13 @@ def normalize(data_batch, method='zscore', within='columns'):
     Normalizes each 2D data matrix in a 3D batch using the specified method.
 
     Parameters
-        data_batch (cp.ndarray): A 3D array of shape (subject, dim1, dim2)
+        data_batch (array): A 3D array of shape (subject, dim1, dim2)
         method (str): Normalization method: 'zscore' (default), 'euclidean', 'fisher_z'
         within (str): Direction along which to normalize:
             - 'columns' (default): Normalize across rows (i.e., within each column) [axis=1].
             - 'rows': Normalize across columns (i.e., within each row) [axis=2].
     Returns
-        cp.ndarray: Normalized data with the same shape as `data_batch`.
+        array: Normalized data with the same shape as `data_batch`.
 
     """
     valid_methods = {"euclidean", "zscore", "fisher_z"}
@@ -185,26 +186,26 @@ def normalize(data_batch, method='zscore', within='columns'):
 
     # Fisher 
     if method == "fisher_z":
-        if not cp.all((data_batch >= -1) & (data_batch <= 1)):
+        if not np.all((data_batch >= -1) & (data_batch <= 1)):
             raise ValueError("fisher_z method requires data values strictly between -1 and +1")
         
         data_batch[data_batch == 1] = 0.99
         data_batch[data_batch == -1] = -0.99
-        normalized_data_batch = cp.arctanh(data_batch)
+        normalized_data_batch = np.arctanh(data_batch)
         return normalized_data_batch
 
     # Center the data along the specified axis
-    data_centered = data_batch - cp.mean(data_batch, axis=axis, keepdims=True)
+    data_centered = data_batch - np.mean(data_batch, axis=axis, keepdims=True)
 
     # Compute normalization factor
     if method == 'euclidean':
-        data_norm = cp.linalg.norm(data_centered, axis=axis, keepdims=True)
-        data_norm = cp.where(data_norm == 0, 1e-10, data_norm)  # avoid division by zero
+        data_norm = np.linalg.norm(data_centered, axis=axis, keepdims=True)
+        data_norm = np.where(data_norm == 0, 1e-10, data_norm)  # avoid division by zero
         normalized_data_batch = data_centered / data_norm
 
     elif method == "zscore":
-        data_std = cp.std(data_centered, axis=axis, keepdims=True)
-        data_std = cp.where(data_std == 0, 1e-10, data_std)
+        data_std = np.std(data_centered, axis=axis, keepdims=True)
+        data_std = np.where(data_std == 0, 1e-10, data_std)
         normalized_data_batch = data_centered / data_std
 
     return normalized_data_batch
@@ -257,13 +258,13 @@ def calculate_connectivity_matrix(data_batch, target_batch=None):
     Calculates correlation-based connectivity matrices from fMRI time-series data.
 
     Parameters:
-        data_batch (cp.ndarray): A 3D array of shape (subjects, timepoints, voxels).
-        target_batch (cp.ndarray): A 3D array of shape (subjects, timepoints, num_targets).
+        data_batch (array): A 3D array of shape (subjects, timepoints, voxels).
+        target_batch (array): A 3D array of shape (subjects, timepoints, num_targets).
             If provided, the function computes the correlation between each target and each voxel in `data_batch`. 
             If None (default), voxel-to-voxel correlation is computed.
 
     Returns:
-        conn_mats (cp.ndarray): A 3D CuPy array of connectivity matrices for each subject.
+        conn_mats (array): A 3D CuPy array of connectivity matrices for each subject.
         Shape:
         - (subject, voxels, voxels) if `target_batch` is None.
         - (subject, num_targets, voxels) if `target_batch` is provided.
@@ -276,25 +277,25 @@ def calculate_connectivity_matrix(data_batch, target_batch=None):
 
     # voxel-to-voxel connectivity
     if target_batch is None:
-        conn_mats = cp.empty((num_subj, num_voxels, num_voxels), dtype=cp.float32)
+        conn_mats = np.empty((num_subj, num_voxels, num_voxels), dtype=cp.float32)
 
         for i in range(num_subj):
             data = data_batch[i]
-            corr = cp.corrcoef(data, rowvar=False)
-            corr = cp.nan_to_num(corr, nan=0.0)
-            cp.fill_diagonal(corr, 1.0)
+            corr = np.corrcoef(data, rowvar=False)
+            corr = np.nan_to_num(corr, nan=0.0)
+            np.fill_diagonal(corr, 1.0)
             conn_mats[i] = corr
 
     # target-to-voxel connectivity
     else:
         num_targets = target_batch.shape[2]
-        conn_mats = cp.empty((num_subj, num_targets, num_voxels), dtype=cp.float32)
+        conn_mats = np.empty((num_subj, num_targets, num_voxels), dtype=cp.float32)
 
         for i in range(num_subj):
             data = data_batch[i]
             targets = target_batch[i]
-            corr = cp.corrcoef(targets, data, rowvar=False)[:num_targets, num_targets:]
-            corr = cp.nan_to_num(corr, nan=0.0)
+            corr = np.corrcoef(targets, data, rowvar=False)[:num_targets, num_targets:]
+            corr = np.nan_to_num(corr, nan=0.0)
             conn_mats[i] = corr
 
     return conn_mats
@@ -661,17 +662,17 @@ def define_targets(data_batch, atlas, brain_mask):
     restricted to brain-masked voxels.
 
     Parameters
-        data_batch : cp.ndarray
-            A 3D CuPy array of shape (n_subjects, n_timepoints, n_voxels).
-        atlas : cp.ndarray
-            A 1D or 3D CuPy array with integer region labels. If 3D, it is flattened internally.
-        brain_mask : cp.ndarray
-            A binary (0 or 1) CuPy array of the same shape as `atlas` indicating which voxels
+        data_batch : array
+            A 3D array of shape (n_subjects, n_timepoints, n_voxels).
+        atlas : array
+            A 1D or 3D array with integer region labels. If 3D, it is flattened internally.
+        brain_mask : array
+            A binary (0 or 1) array of the same shape as `atlas` indicating which voxels
             should be included in the analysis. If 3D, it is also flattened internally.
 
     Returns
-        cp.ndarray
-            A 3D CuPy array of shape (n_subjects, n_timepoints, n_regions), where each element
+        array
+            A 3D array of shape (n_subjects, n_timepoints, n_regions), where each element
             represents the average signal across voxels within a given region for each subject
             and timepoint.
 
@@ -694,7 +695,7 @@ def define_targets(data_batch, atlas, brain_mask):
     atlas_masked = atlas[brain_mask == 1]
 
     # Get unique regions excluding background (0)
-    regions = cp.unique(atlas_masked)
+    regions = np.unique(atlas_masked)
     regions = regions[regions != 0]
     n_regions = len(regions)
     if n_regions == 0:
@@ -703,19 +704,19 @@ def define_targets(data_batch, atlas, brain_mask):
     n_subjects, n_timepoints, _ = data_batch.shape
 
     # Preallocate output: subjects x timepoints x regions
-    target_timeseries = cp.empty((n_subjects, n_timepoints, n_regions), dtype=cp.float32)
+    target_timeseries = np.empty((n_subjects, n_timepoints, n_regions), dtype=cp.float32)
 
     for i, region_label in enumerate(regions):
         region_voxel_indices = (atlas_masked == region_label)  # shape: (n_masked_voxels,)
-        if not cp.any(region_voxel_indices):
-            target_timeseries[:, :, i] = cp.nan 
+        if not np.any(region_voxel_indices):
+            target_timeseries[:, :, i] = np.nan 
             continue
 
         # Extract data for region: (n_subjects, n_timepoints, n_region_voxels)
         region_data = data_batch[:, :, region_voxel_indices]
 
         # Average across voxels (last axis)
-        region_mean = cp.mean(region_data, axis=2)
+        region_mean = np.mean(region_data, axis=2)
 
         # Store
         target_timeseries[:, :, i] = region_mean

@@ -40,11 +40,11 @@ for subject in subjects:
     ]
     
     subject_data = np.concatenate(runs_data, axis=-1)  # [x, y, z, t_total]
-    train_data.append(subject_data)
+    train_data.append(np.array(subject_data))
 
 train_data = np.stack(train_data)
 
-brain_mask = datasets.load_mni152_brain_mask(resolution=5).get_fdata()
+brain_mask = np.array(datasets.load_mni152_brain_mask(resolution=5).get_fdata())
 atlas = np.load(os.path.join(template_dir,"harvard_oxford_atlas_5mm.npy"))
 
 #%% 
@@ -76,6 +76,7 @@ aligner = SL_HyperAlign(train_data,
 
 aligner.preprocess_inputs_CHA(normalize_method=normalize_method)
 
+#%%
 aligner.sl_align(output_dir=output_dir, svd_mode=svd_mode, 
                 svd_components=svd_components, 
                 svd_variance_threshold=svd_variance_threshold)
