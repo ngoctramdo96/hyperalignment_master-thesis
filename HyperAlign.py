@@ -134,7 +134,7 @@ class HyperAlign:
 
 
     def align(self, cal_perf_metrics=True, preprocessed_data=None, # for using inside searchlight 
-              svd_mode="truncated", svd_components=30, svd_variance_threshold=0.8):
+              svd_mode="truncated", svd_max_components=100, svd_variance_threshold=0.8):
         """
         Perform hyperalignment across subjects.
 
@@ -183,9 +183,8 @@ class HyperAlign:
                 # print(mean_data)
                 
                 R = calculate_transmat(data, reference, svd_mode, 
-                                       n_components=svd_components, 
-                                       variance_threshold=svd_variance_threshold, 
-                                       max_components=50)
+                                       max_components=svd_max_components, 
+                                       variance_threshold=svd_variance_threshold)
                 aligned_data[i+1,:,:] = data @ R
                 
             # SUBSEQUENT ITERATIONS: Refine alignment by aligning each subject to the mean of all previously aligned data
@@ -194,9 +193,8 @@ class HyperAlign:
 
                 for i, data in enumerate(preprocessed_data):
                     R = calculate_transmat(data, reference, svd_mode,
-                                           n_components=svd_components, 
-                                           variance_threshold=svd_variance_threshold, 
-                                           max_components=50)
+                                           max_components=svd_max_components, 
+                                           variance_threshold=svd_variance_threshold)
                     aligned_data[i,:,:] = data @ R
                     
                     # Store transformation matrix if last iteration
@@ -211,9 +209,8 @@ class HyperAlign:
             reference = preprocessed_data[self.reference, :, :]
             for i, data in enumerate(preprocessed_data):
                 R = calculate_transmat(data, reference, svd_mode,
-                                       n_components=svd_components, 
-                                       variance_threshold=svd_variance_threshold, 
-                                       max_components=50)
+                                       max_components=svd_max_components,
+                                       variance_threshold=svd_variance_threshold)
                 aligned_data[i,:,:] = data @ R
                 Rs[i] = R
 
@@ -272,7 +269,7 @@ class SL_HyperAlign(HyperAlign):
             
 
     def sl_align(self, correct_R=True, cal_perf_metrics=True, svd_mode="truncated", 
-                 svd_components=30, svd_variance_threshold=0.8):
+                 svd_max_components=100, svd_variance_threshold=0.8):
         """
         Run searchlight-based hyperalignment across the brain.
 
@@ -333,6 +330,13 @@ class SL_HyperAlign(HyperAlign):
         # Hyperalign each searchlight
         last_printed = 0
         for center_idx, center in enumerate(centers):
+
+            # Print progress
+            progress = (center_idx) / total_centers * 100
+            if progress - last_printed >= 5:
+                last_printed += 5
+                print(f"Processed {progress:.2f}% searchlights")
+
             # Get neighboring voxels and keep only brain coordinates
             local_image_coords = get_searchlight_indices(center, self.image_shape, self.radius)
             local_image_indices = [voxel_tracking(tuple(coord), self.image_shape, "coord_to_index")
@@ -340,22 +344,15 @@ class SL_HyperAlign(HyperAlign):
             index_mapping = create_index_mapping(self.brain_mask)  # Map before and after masking
             local_image_indices = map_indices(local_image_indices, index_mapping).get()  # Apply mapping
 
-            # Remove -1 values - correspond to non-brain voxels
+            # Remove -1 values - correspond to non-brain voxels, then skip loop if no indices found 
             local_image_indices = [idx for idx in local_image_indices if idx != -1]
+            if not local_image_indices:
+                continue 
             
             # Extract local data
-            if self.hyp_mode == "spatial":
-                # if (len(local_image_indices) < self.n_t):
+            if self.hyp_mode == "spatial" or self.hyp_mode == "parcellation":
                 local_image_data = cp.array(preprocessed_data[:, :, local_image_indices])
-                # else:
-                #     continue
-                
-            elif self.hyp_mode == "parcellation":
-                # if len(local_image_indices) < len(cp.unique(self.atlas)):
-                local_image_data = cp.array(preprocessed_data[:, :, local_image_indices])
-                # else:
-                #     continue
-                
+
             elif self.hyp_mode == "voxel_correlation":
                 i, j = np.ix_(local_image_indices, local_image_indices)
                 local_image_data = cp.array(preprocessed_data[:, i, j]) #select a square submatrix
@@ -364,7 +361,7 @@ class SL_HyperAlign(HyperAlign):
             local_results = self.align(preprocessed_data=local_image_data, 
                                        cal_perf_metrics=cal_perf_metrics,
                                        svd_mode=svd_mode,
-                                       svd_components=svd_components,
+                                       svd_max_components=svd_max_components,
                                        svd_variance_threshold=svd_variance_threshold)
 
             # Update transformation matrices and common model
@@ -403,11 +400,8 @@ class SL_HyperAlign(HyperAlign):
                         mean_value = np.nanmean(local_results['perf_metrics'][base_key])
                         perf_metrics.setdefault(key, []).append(mean_value)
 
-            # Print progress
-            progress = (center_idx + 1) / total_centers * 100
-            if progress - last_printed >= 5 or progress == 100:
-                last_printed += 5
-                print(f"Processed {progress:.2f}% searchlights")
+        print(f"Processed 100% searchlights")
+
 
         # CALCULATE AND SAVE FINAL RESULTS
         aligned_data_list = []

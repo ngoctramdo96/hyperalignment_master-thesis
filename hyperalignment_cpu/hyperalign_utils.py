@@ -145,7 +145,7 @@ from sklearn.utils.extmath import randomized_svd
 from sklearn.decomposition import TruncatedSVD
 
 
-def calculate_transmat(data, reference, svd_mode="truncated", n_components=20, variance_threshold=None, max_components=100):
+def calculate_transmat(data, reference, svd_mode="truncated", variance_threshold=0.8, max_components=100):
     """
     Compute the orthogonal Procrustes transformation matrix with optional variance-based component selection.
 
@@ -169,42 +169,29 @@ def calculate_transmat(data, reference, svd_mode="truncated", n_components=20, v
     if svd_mode == "full":
         U, S, Vt = np.linalg.svd(X, full_matrices=False)
     elif svd_mode == "truncated":
-        # If variance_threshold is set, compute a larger number of components to estimate explained variance
-        if variance_threshold is not None:
-            # _, S_temp, _ = randomized_svd(X, n_components=max_components, n_iter=5, random_state=42)
-            svd = TruncatedSVD(n_components=max_components, n_iter=5, random_state=42)
-            svd.fit(X)
+        # compute a larger number of components to estimate explained variance
+        svd = TruncatedSVD(n_components=max_components, n_iter=5, random_state=42)
+        svd.fit(X)
 
-            S_temp = svd.singular_values_
+        S_temp = svd.singular_values_
 
-            # Check total variance explained
-            total_variance = np.sum(S_temp ** 2)
-            if total_variance == 0 or np.isnan(total_variance):
-                print("No variance explained (singular values sum to zero); returning identity matrix.")
-                return np.eye(X.shape[0], X.shape[1])
+        # Check total variance explained
+        total_variance = np.sum(S_temp ** 2)
+        if total_variance == 0 or np.isnan(total_variance):
+            print("No variance explained (singular values sum to zero); returning identity matrix.")
+            return np.eye(X.shape[0], X.shape[1])
 
-            # Find number of components 
-            cumulative_variance = np.cumsum(svd.explained_variance_ratio_)
-            # explained_variance_ratio = (S_temp ** 2) / np.sum(S_temp ** 2)
-            # cumulative_variance = np.cumsum(explained_variance_ratio)
-            n_components = np.searchsorted(cumulative_variance, variance_threshold) + 1
-            n_components = n_components[0]
-            
-            # Handle case where threshold not met
-            if n_components > len(cumulative_variance):
-                n_components = len(cumulative_variance)[0]
-                variance_captured = cumulative_variance[-1]
-            else:
-                variance_captured = cumulative_variance[n_components-1]
+        # Find number of components 
+        cumulative_variance = np.cumsum(svd.explained_variance_ratio_)
+        n_components = np.searchsorted(cumulative_variance, variance_threshold) + 1
+        n_components = n_components[0]
+        variance_captured = cumulative_variance[n_components-1]
 
-            print('Final number of components used for SVD:', n_components,
-                'explains {:.4f} of variance.'.format(variance_captured))
-            
-            # Re-run randomized_svd with final n_components
-            U, S, Vt = randomized_svd(X, n_components=n_components, n_iter=5, random_state=42)
-        else:
-            U, S, Vt = randomized_svd(X, n_components=n_components, n_iter=5, random_state=42)
-
+        print('Final number of components used for SVD:', n_components,
+            'explains {:.4f} of variance.'.format(variance_captured))
+        
+        # Re-run randomized_svd with final n_components
+        U, _, Vt = randomized_svd(X, n_components=n_components, n_iter=5, random_state=42)
 
     return U @ Vt
 

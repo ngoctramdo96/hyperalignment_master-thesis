@@ -330,8 +330,7 @@ def calculate_connectivity_matrix(data_batch, target_batch=None):
 import tensorly as tl
 tl.set_backend('cupy')
 
-def calculate_transmat(data, reference, svd_mode, n_components=20, 
-                       variance_threshold=None, max_components=100):
+def calculate_transmat(data, reference, svd_mode, variance_threshold=0.8, max_components=100):
     
     """
     Computes an orthogonal transformation matrix using Procrustes alignment
@@ -363,6 +362,9 @@ def calculate_transmat(data, reference, svd_mode, n_components=20,
     - Assumes timepoints / targets are along the first dimension (rows).
     """
 
+    if not isinstance(variance_threshold, cp.ndarray):
+        variance_threshold = cp.asarray(variance_threshold)
+
     X = data.T @ reference
 
     # Full SVD
@@ -371,30 +373,23 @@ def calculate_transmat(data, reference, svd_mode, n_components=20,
     
     # Truncated SVD
     elif svd_mode == "truncated":
-        if variance_threshold is not None:
-            # Fit with max_components to estimate explained variance
-            _, S_temp, _ = tl.tenalg.svd_interface(X, method="truncated_svd", 
-                                                   n_eigenvecs=max_components,
-                                                   n_iter_mask_imputation=5)
-            
-            total_variance = cp.sum(S_temp ** 2)
+        # Fit with max_components to estimate explained variance
+        _, S_temp, _ = tl.tenalg.svd_interface(X, method="truncated_svd", 
+                                                n_eigenvecs=max_components,
+                                                n_iter_mask_imputation=5)
+        
+        total_variance = cp.sum(S_temp ** 2)
 
-            if total_variance == 0 or cp.isnan(total_variance):
-                return cp.eye(X.shape[0], X.shape[1])
-            
-            explained_variance_ratio = (S_temp ** 2) / cp.sum(S_temp ** 2)
-            cumulative_variance = cp.cumsum(explained_variance_ratio)
-            n_components = cp.searchsorted(cumulative_variance, variance_threshold) + 1
-            n_components = n_components[0]
-
-            if n_components > len(cumulative_variance):
-                n_components = len(cumulative_variance)
-                variance_captured = cumulative_variance[-1].item()
-            else:
-                variance_captured = cumulative_variance[n_components-1].item()
-            
-            print('Final number of components used for SVD:', n_components,
-                  'explains {:.4f} of variance.'.format(variance_captured))
+        if total_variance == 0 or cp.isnan(total_variance):
+            return cp.eye(X.shape[0], X.shape[1])
+        
+        explained_variance_ratio = (S_temp ** 2) / cp.sum(S_temp ** 2)
+        cumulative_variance = cp.cumsum(explained_variance_ratio)
+        n_components = cp.searchsorted(cumulative_variance, variance_threshold) + 1
+        variance_captured = cumulative_variance[n_components-1].item()
+        
+        # print('Final number of components used for SVD:', n_components,
+        #         'explains {:.4f} of variance.'.format(variance_captured))
         
         # Refit with final n_components
         U, _, Vt = tl.tenalg.svd_interface(X, method="truncated_svd", 

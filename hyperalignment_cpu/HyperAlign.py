@@ -196,7 +196,8 @@ class HyperAlign:
             
         return self.preprocessed_data_list
 
-    def align(self, cal_perf_metrics=True, preprocessed_data_list=None, svd_mode="truncated", svd_components=30, svd_variance_threshold=0.8):
+    def align(self, cal_perf_metrics=True, preprocessed_data_list=None, svd_mode="truncated", 
+              svd_max_components=30, svd_variance_threshold=0.8):
         """
         Perform hyperalignment on preprocessed fMRI data.
         Aligns data to a common model (iterative mean) or a specific subject's data,
@@ -218,9 +219,8 @@ class HyperAlign:
             for data in preprocessed_data_list[1:]:
                 reference = np.mean(aligned_data_list, axis=0)
                 R = calculate_transmat(data, reference, svd_mode, 
-                                       n_components=svd_components, 
                                        variance_threshold=svd_variance_threshold, 
-                                       max_components=50)
+                                       max_components=svd_max_components)
                 aligned_data_list.append(data @ R)
                 
             # SUBSEQUENT ITERATIONS: Refine alignment by aligning each subject to the mean of all previously aligned data
@@ -230,9 +230,8 @@ class HyperAlign:
                 aligned_data_list = []
                 for data in preprocessed_data_list:
                     R = calculate_transmat(data, reference, svd_mode,
-                                           n_components=svd_components, 
                                            variance_threshold=svd_variance_threshold, 
-                                           max_components=50)
+                                           max_components=svd_max_components)
                     aligned_data_list.append(data @ R)
                     
                     # Store transformation matrix if last iteration
@@ -249,9 +248,8 @@ class HyperAlign:
             Rs = []
             for data in preprocessed_data_list:
                 R = calculate_transmat(data, reference, svd_mode,
-                                       n_components=svd_components, 
                                        variance_threshold=svd_variance_threshold, 
-                                       max_components=50)
+                                       max_components=svd_max_components)
                 aligned_data_list.append(data @ R)
                 Rs.append(R)
             common_model = reference
@@ -327,7 +325,8 @@ class SL_HyperAlign(HyperAlign):
         self.stride = stride
         self.radius = radius 
         
-    def sl_align(self, correct_R="zscore", cal_perf_metrics=True, svd_mode="truncated", svd_components=30, svd_variance_threshold=0.8):
+    def sl_align(self, correct_R="zscore", cal_perf_metrics=True, svd_mode="truncated", 
+                 svd_max_components=30, svd_variance_threshold=0.8):
         """
         Perform searchlight-based hyperalignment on preprocessed fMRI data.
 
@@ -379,6 +378,13 @@ class SL_HyperAlign(HyperAlign):
         # Hyperalign each searchlight
         last_printed = 0
         for center_idx, center in enumerate(centers):
+
+            # Print progress
+            progress = (center_idx) / total_centers * 100
+            if progress - last_printed >= 5:
+                last_printed += 5
+                print(f"Processed {progress:.2f}% searchlights")
+
             # Get neighboring voxels and keep only brain coordinates
             local_image_coords = get_searchlight_indices(center, self.image_shape, self.radius)
             local_image_indices = [voxel_tracking(tuple(coord), self.image_shape, "coord_to_index") 
@@ -388,20 +394,13 @@ class SL_HyperAlign(HyperAlign):
             
             # Remove None values only after applying the mask
             local_image_indices = [idx for idx in local_image_indices if idx is not None]
+            if not local_image_indices:
+                continue 
             
             # Extract local data
-            if self.hyp_mode == "spatial":
-                if (len(local_image_indices) < self.n_timepoints):
-                    local_image_data = [data[:, local_image_indices] for data in preprocessed_data_list]
-                else:
-                    continue
-                
-            elif self.hyp_mode == "parcellation":
-                if len(local_image_indices) < len(np.unique(self.atlas)):
-                    local_image_data = [data[:, local_image_indices] for data in preprocessed_data_list]
-                else:
-                    continue
-                
+            if self.hyp_mode == "spatial" or self.hyp_mode == "parcellation":
+                local_image_data = [data[:, local_image_indices] for data in preprocessed_data_list]
+
             elif self.hyp_mode == "voxel_correlation":
                 local_image_data = [data[np.ix_(local_image_indices, local_image_indices)]
                                     for data in preprocessed_data_list]
@@ -410,7 +409,7 @@ class SL_HyperAlign(HyperAlign):
             local_results = self.align(preprocessed_data_list=local_image_data, 
                                        cal_perf_metrics=cal_perf_metrics,
                                        svd_mode=svd_mode,
-                                       svd_components=svd_components,
+                                       svd_max_components=svd_max_components,
                                        svd_variance_threshold=svd_variance_threshold)
                         
             # Update transformation matrices and common model
@@ -444,12 +443,8 @@ class SL_HyperAlign(HyperAlign):
                         mean_value = np.nanmean(local_results['perf_metrics'][base_key])
                         perf_metrics.setdefault(key, []).append(mean_value)
 
-            # Print progress
-            progress = (center_idx + 1) / total_centers * 100
-            if progress - last_printed >= 5:
-                last_printed += 5
-                print(f"Processed {progress:.2f}% searchlights")
-        
+        print(f"Processed 100% searchlights")
+
         # NORMALIZE TRANSFORMATION MATRICES AND COMMON MODEL:
         if correct_R in ["zscore", "euclidean"]:
             for subj in range(self.n_subject):
