@@ -368,7 +368,7 @@ def calculate_transmat(data, reference, svd_mode, variance_threshold=0.8, max_co
     if not isinstance(variance_threshold, cp.ndarray):
         variance_threshold = cp.asarray(variance_threshold)
 
-    X = data.T @ reference
+    X = cp.matmul(data.T, reference)
 
     # Full SVD
     if svd_mode == "full":
@@ -399,7 +399,7 @@ def calculate_transmat(data, reference, svd_mode, variance_threshold=0.8, max_co
                                     n_eigenvecs=n_components,
                                     n_iter_mask_imputation=5)
 
-    return U @ Vt
+    return cp.matmul(U, Vt)
 
 ##### TEST #####
 # svd_mode = "truncated"

@@ -53,8 +53,8 @@ atlas = np.load(os.path.join(template_dir,"harvard_oxford_atlas_5mm.npy"))
 ### ALIGNMENT ###
 reference = "common"
 hyp_mode = "parcellation"
-stride = 2
-radius = 2 #cube of 5x5x5               
+stride = 15
+radius = 9 # cube10x10x10              
 normalize_method = "fisher_z"
 svd_mode = "truncated"
 svd_variance_threshold = 0.8
@@ -67,7 +67,6 @@ else:
     output_dir_name = f'resting_hyp-{hyp_mode}_stride{stride}_radius{radius}'
 
 output_dir = os.path.join(base_path, output_dir_name)
-
 
 aligner = SL_HyperAlign(train_data,
                         reference=reference, 
