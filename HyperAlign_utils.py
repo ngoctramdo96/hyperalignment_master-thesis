@@ -327,6 +327,9 @@ def calculate_connectivity_matrix(data_batch, target_batch=None):
 
 
 #%%
+import warnings
+warnings.filterwarnings('ignore', module='tensorly.*')
+
 import tensorly as tl
 tl.set_backend('cupy')
 
