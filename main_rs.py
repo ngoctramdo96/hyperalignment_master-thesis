@@ -53,20 +53,12 @@ atlas = np.load(os.path.join(template_dir,"harvard_oxford_atlas_5mm.npy"))
 ### ALIGNMENT ###
 reference = "common"
 hyp_mode = "parcellation"
-stride = 15
-radius = 9 # cube10x10x10              
+stride = 9 
+radius = 5  #cube of 9x9x9            
 normalize_method = "fisher_z"
 svd_mode = "truncated"
 svd_variance_threshold = 0.8
 svd_max_components = 68 # 68 targets in the atlas 
-
-
-if svd_variance_threshold is not None:
-    output_dir_name = f'resting_hyp-{hyp_mode}_stride{stride}_radius{radius}'
-else:
-    output_dir_name = f'resting_hyp-{hyp_mode}_stride{stride}_radius{radius}'
-
-output_dir = os.path.join(base_path, output_dir_name)
 
 aligner = SL_HyperAlign(train_data,
                         reference=reference, 
@@ -74,14 +66,24 @@ aligner = SL_HyperAlign(train_data,
                         stride=stride,
                         radius=radius,
                         brain_mask=brain_mask, 
-                        atlas=atlas,
-                        output_dir = output_dir)
+                        atlas=atlas)
 
-aligner.preprocess_inputs_CHA(normalize_method=normalize_method)
+prep_dir = os.path.join(base_path, "ha_preproc_train")
+# aligner.preprocess_inputs_CHA(normalize_method=normalize_method, 
+#                               save=True, output_dir=prep_path)
 
+del train_data # after preprocess for hyperalignment the aligner should call all data from prep_dir_train
+                # so no need to keep the train data in memory
+                # normally if preprocess input is called, train data got deleted internally 
+ 
 #%%
+output_dir_name = f'resting_hyp-{hyp_mode}_stride{stride}_radius{radius}'
+output_dir = os.path.join(base_path, output_dir_name)
+
 aligner.sl_align(svd_mode=svd_mode, 
                  svd_max_components=svd_max_components,
-                 svd_variance_threshold=svd_variance_threshold)
+                 svd_variance_threshold=svd_variance_threshold,
+                 prep_data_dir=prep_dir,
+                 output_dir=output_dir)
 
 #%%

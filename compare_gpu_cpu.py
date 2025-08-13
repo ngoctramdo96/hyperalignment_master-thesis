@@ -324,7 +324,7 @@ for i in subject_list:
 
 #%%
 # perf metric
-from gpu_hyperalign_utils import load_h5py_data
+from hyperalign_utils import load_h5py_data
 file_path = os.path.join(output_dir_name, f"perf_metrics_{hyp_mode}.h5")
 gpu_perf_metrics = load_h5py_data(file_path)
 
