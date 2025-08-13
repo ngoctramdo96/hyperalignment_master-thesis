@@ -73,7 +73,7 @@ class HyperAlign:
         # SAVE
         if save:
             for subj in range(self.n_subjects):
-                subj_str = subj+1
+                subj_str = f'{subj+1:02d}'
                 prep_path = os.path.join(output_dir, f'prep_subj{subj_str}_{self.hyp_mode}.h5')
                 with h5py.File(prep_path, 'w') as f:
                     f.create_dataset('prep_data', data=data_normalized[subj, :, :])
@@ -147,7 +147,7 @@ class HyperAlign:
         # SAVE: 
         if save:
             for subj in range(self.n_subjects):
-                subj_str = subj+1
+                subj_str = f'{subj+1:02d}'
                 prep_path = os.path.join(output_dir, f'prep_subj{subj_str}_{self.hyp_mode}.h5')
                 with h5py.File(prep_path, 'w') as f:
                     f.create_dataset('prep_data', data=data_normalized2[subj, :, :])
@@ -319,7 +319,7 @@ class SL_HyperAlign(HyperAlign):
 
             # --- Preprocessed input files ---
             prep_path = os.path.join(prep_data_dir, f'prep_subj{subj_str}_{self.hyp_mode}.h5')
-            prep_h5s.append(h5py.File(prep_path, 'r'))
+            prep_files.append(h5py.File(prep_path, 'r'))
 
             # --- Transformation matrix output files ---
             ref_str = f"{self.reference+1:02d}" if self.reference != "common" else "common_model"
