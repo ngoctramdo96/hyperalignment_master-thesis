@@ -58,7 +58,7 @@ radius = 5  #cube of 9x9x9
 normalize_method = "fisher_z"
 svd_mode = "truncated"
 svd_variance_threshold = 0.8
-svd_max_components = 68 # 68 targets in the atlas 
+svd_max_components = 50 # 68 targets in the atlas 
 
 aligner = SL_HyperAlign(train_data,
                         reference=reference, 

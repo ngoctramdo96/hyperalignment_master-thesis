@@ -388,9 +388,13 @@ def calculate_transmat(data, reference, svd_mode, variance_threshold=0.8, max_co
         
         explained_variance_ratio = (S_temp ** 2) / cp.sum(S_temp ** 2)
         cumulative_variance = cp.cumsum(explained_variance_ratio)
-        n_components = cp.searchsorted(cumulative_variance, variance_threshold) + 1
+        n_components = min(cp.searchsorted(cumulative_variance, variance_threshold) + 1,
+                        len(cumulative_variance))
         variance_captured = cumulative_variance[n_components-1].item()
-        
+
+        if cumulative_variance[-1] < variance_threshold:
+            print(f"Warning: Only {cumulative_variance[-1]:.4f} variance explained with max_components={max_components}.")
+
         # print('Final number of components used for SVD:', n_components,
         #         'explains {:.4f} of variance.'.format(variance_captured))
         
