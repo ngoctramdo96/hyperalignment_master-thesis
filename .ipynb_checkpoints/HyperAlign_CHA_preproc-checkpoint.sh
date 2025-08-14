@@ -30,7 +30,7 @@ module load miniconda
 source $CONDA_ROOT/bin/activate master-thesis
 
 #Execute Python script with proper argument passing
-python -u HyperAlign_CHA_preproc.py | tee "logs/HyperAlign_preproc/HyperAlign_preproc_${SLURM_JOB_ID}.debug.log"
+python -u HyperAlign_CHA_preproc.py | tee "logs/HyperAlign_preproc/HyperAlign_CHA_preproc_${SLURM_JOB_ID}.debug.log"
 
 echo "==== Job finished at $(date) ===="
 

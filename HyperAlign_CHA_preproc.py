@@ -1,57 +1,81 @@
-# IMPORT PACKAGES #
-################### 
+import re
 import os 
-import numpy as np
+import numpy as np 
 from HyperAlign_class import * 
-from nilearn import datasets
+from nilearn import datasets 
 import nibabel as nib
 
-
 def main():
-    # USER'S INPUT #
-    ################
+
+    ## USER's INPUTS
+    data_type = "resting-state"  # "task" or "resting-state"
     input_path = os.path.join(os.getcwd(), "data_input")
-    output_path = os.path.join(os.getcwd(), "data_output/train")
+    output_path = os.path.join(os.getcwd(), "data_output", "train", f"fc_{data_type}")
 
     subjects = range(8)
     sessions = [21, 22]
-    runs = [1, 14]
 
     # for hyperalignment 
-    reference = "common"
-    hyp_mode = "parcellation"
+    reference = "common" 
+    hyp_mode = "parcellation" 
     normalize_method = "fisher_z"
 
     # load brain mask and atlas 
-    brain_mask = np.array(datasets.load_mni152_brain_mask(resolution=5).get_fdata())
-    atlas = np.load(os.path.join(input_path,"harvard_oxford_atlas_5mm.npy"))
+    brain_mask = np.array(datasets.load_mni152_brain_mask(resolution=5).get_fdata()) 
+    atlas = np.load(os.path.join(input_path,"harvard_oxford_atlas_5mm.npy")) 
 
-    # Create input_path if it doesn't exist
-    if not os.path.exists(input_path):
-        os.makedirs(input_path)
-    
-    # Create output_path if it doesn't exist
-    if not os.path.exists(output_path):
+    ### PREPARATION ###
+    # Create path if it doesn't exist 
+    if not os.path.exists(input_path): 
+        os.makedirs(input_path) 
+    if not os.path.exists(output_path): 
         os.makedirs(output_path)
 
-    # LOAD DATA, BRAIN MASK AND ATLAS #
-    ###################################
+    # Prepare runs list differently based on data_type
+    if data_type == "resting-state":
+        runs = [1, 14]  # fixed runs
+    else:
+        # We will find runs by searching files for each subject/session dynamically
+        runs = None  # placeholder
 
-    # load data  
+    ### LOAD DATA ###
     data = []
 
     for subject in subjects:
-        runs_data = [
-            nib.load(os.path.join(
-                input_path,
-                f"subj{subject+1:02d}_timeseries_session{session:02d}_run{run:02d}_5mm.nii.gz"
-            )).get_fdata()
-            for session in sessions
-            for run in runs_rest
-        ]
-        
-        subject_data = np.concatenate(runs_data, axis=-1)  # [x, y, z, t_total]
-        data.append(np.array(subject_data))
+        runs_data = []
+        for session in sessions:
+            if data_type == "resting-state":
+                # Just load runs 1 and 14
+                runs_to_load = runs
+            else:
+                # Search input_path for files matching subj/session but runs NOT 1 or 14
+                # File pattern: subjXX_timeseries_sessionYY_runZZ_5mm.nii.gz
+                files = os.listdir(input_path)
+                # regex to extract run number
+                pattern = re.compile(
+                    rf"subj{subject+1:02d}_timeseries_session{session:02d}_run(\d+)_5mm.nii.gz"
+                )
+                runs_to_load = []
+                for f in files:
+                    m = pattern.match(f)
+                    if m:
+                        run_num = int(m.group(1))
+                        if run_num not in [1, 14]:
+                            runs_to_load.append(run_num)
+
+                # Sort runs to keep consistent order
+                runs_to_load = sorted(runs_to_load)
+
+            # Load data for these runs and this session
+            for run in runs_to_load:
+                file_path = os.path.join(
+                    input_path,
+                    f"subj{subject+1:02d}_timeseries_session{session:02d}_run{run:02d}_5mm.nii.gz"
+                )
+                runs_data.append(nib.load(file_path).get_fdata())
+
+        subject_data = np.concatenate(runs_data, axis=-1)  # concatenate along time dimension
+        data.append(subject_data)
 
     data = np.stack(data)
 
@@ -63,7 +87,7 @@ def main():
                             atlas=atlas)
     
     aligner.preprocess_inputs_CHA(normalize_method=normalize_method, 
-                                  save=True, output_dir=ouput_path)
+                                  save=True, output_dir=output_path)
 
 
 if __name__ == "__main__":
