@@ -68,7 +68,7 @@ aligner = SL_HyperAlign(train_data,
                         brain_mask=brain_mask, 
                         atlas=atlas)
 
-prep_dir = os.path.join(base_path, "ha_preproc_train")
+# prep_dir = os.path.join(base_path, "ha_preproc_train")
 # aligner.preprocess_inputs_CHA(normalize_method=normalize_method, 
 #                               save=True, output_dir=prep_path)
 

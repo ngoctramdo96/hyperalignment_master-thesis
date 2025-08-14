@@ -277,19 +277,16 @@ class SL_HyperAlign(HyperAlign):
     defined by a given radius and stride.
     """
 
-    def __init__(self, data_batch, reference, stride, radius, 
-                 hyp_mode="spatial", brain_mask=None, atlas=None, image_shape=None):
+    def __init__(self, data_batch, reference, hyp_mode="spatial", brain_mask=None, atlas=None, image_shape=None):
         """
         Initialize the SL_HyperAlign class.
         """
         super().__init__(data_batch, reference=reference, hyp_mode=hyp_mode, 
                         brain_mask=brain_mask, atlas=atlas, image_shape=image_shape)
-        self.stride = stride
-        self.radius = radius 
         self.n_t = data_batch.shape[-1]            
 
-    def sl_align(self, correct_R=True, cal_perf_metrics=True, svd_mode="truncated", 
-                 svd_max_components=100, svd_variance_threshold=0.8, 
+    def sl_align(self, stride, radius, correct_R=True, cal_perf_metrics=True, 
+                 svd_mode="truncated", svd_max_components=100, svd_variance_threshold=0.8, 
                  prep_data_dir=None, output_dir=None):
         """
         Run searchlight-based hyperalignment across the brain.
@@ -346,7 +343,7 @@ class SL_HyperAlign(HyperAlign):
         x, y, z = cp.meshgrid(cp.arange(self.image_shape[0]), 
                               cp.arange(self.image_shape[1]),
                               cp.arange(self.image_shape[2]), indexing="ij")
-        centers = cp.column_stack((x.ravel(), y.ravel(), z.ravel()))[::self.stride]
+        centers = cp.column_stack((x.ravel(), y.ravel(), z.ravel()))[::stride]
         total_centers = len(centers)
         print("Number of centers: ", total_centers)
 
@@ -361,7 +358,7 @@ class SL_HyperAlign(HyperAlign):
                 print(f"Processed {progress:.2f}% searchlights")
 
             # Get neighboring voxels and keep only brain coordinates
-            local_image_coords = get_searchlight_indices(center, self.image_shape, self.radius)
+            local_image_coords = get_searchlight_indices(center, self.image_shape, radius)
             local_image_indices = [voxel_tracking(tuple(coord), self.image_shape, "coord_to_index")
                                     for coord in local_image_coords] #before masking
             index_mapping = create_index_mapping(self.brain_mask)  # Map before and after masking
