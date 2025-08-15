@@ -25,13 +25,12 @@ class HyperAlign:
         self.hyp_mode = hyp_mode
 
         self.image_shape = image_shape if image_shape is not None else data_batch.shape[1:-1]
-        print(n_subjects)
         self.n_subjects = n_subjects if n_subjects is not None else data_batch.shape[0] # t is timepoint/target
 
         if self.brain_mask is not None:
             self.n_voxels = cp.sum(self.brain_mask)
         else:
-            self.n_voxels = math.prod(self.image_shape)
+            self.n_voxels = prod(self.image_shape)
 
     def preprocess_inputs_RHA(self, save=False, output_dir=None):
         """
@@ -51,8 +50,6 @@ class HyperAlign:
         if self.hyp_mode not in valid_modes:
             raise ValueError(f"hyp_mode must be {valid_modes} for RHA")
         
-        # Ensure dir exists
-        os.makedirs(output_dir, exist_ok=True)
             
         # Step 1: Reshape data
         if self.data_batch[0].ndim == 4:
@@ -73,6 +70,7 @@ class HyperAlign:
 
         # SAVE
         if save:
+            os.makedirs(output_dir, exist_ok=True)
             for subj in range(self.n_subjects):
                 subj_str = f'{subj+1:02d}'
                 prep_path = os.path.join(output_dir, f'prep_subj{subj_str}_{self.hyp_mode}.h5')
@@ -106,9 +104,7 @@ class HyperAlign:
         valid_methods = {"zscore", "fisher_z"}
         if normalize_method not in valid_methods:
             raise ValueError(f"normalize_method must be one of {valid_methods}")
-        
-        # Ensure dir exists
-        os.makedirs(output_dir, exist_ok=True)
+
 
         # Step 1: Reshape data
         if self.data_batch[0].ndim == 4:
@@ -147,6 +143,7 @@ class HyperAlign:
 
         # SAVE: 
         if save:
+            os.makedirs(output_dir, exist_ok=True)
             for subj in range(self.n_subjects):
                 subj_str = f'{subj+1:02d}'
                 prep_path = os.path.join(output_dir, f'prep_subj{subj_str}_{self.hyp_mode}.h5')
@@ -366,7 +363,7 @@ class SL_HyperAlign(HyperAlign):
 
             # Remove -1 values - correspond to non-brain voxels, then skip loop if no indices found 
             local_image_indices = [idx for idx in local_image_indices if idx != -1]
-            if not local_image_indices:
+            if not local_image_indices or len(local_image_indices) < 10:
                 continue 
 
             # Extract local data

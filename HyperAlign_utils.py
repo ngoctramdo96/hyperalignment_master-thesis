@@ -779,7 +779,7 @@ def get_searchlight_indices(center, image_shape, radius):
 
     # Define volume bounds from image shape
     min_coords = cp.array([0, 0, 0])
-    max_coords = cp.array([s - 1 for s in image_shape[:-1]])
+    max_coords = cp.array([s - 1 for s in image_shape[:3]])
 
     # Generate ranges for each dimension
     x_range = cp.arange(center[0].item() - radius, center[0].item() + radius + 1)
