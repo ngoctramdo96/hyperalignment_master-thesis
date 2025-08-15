@@ -6,8 +6,8 @@ from nilearn import datasets
 def main():
 
     ## USER's INPUTS
-    input_path = os.path.join(os.getcwd(), "data_output", "prep_train", f"fc-resting-state")
-    output_path = os.path.join(os.getcwd(), "data_output", "res_train", f"fc-resting-state")
+    input_path = os.path.join(os.getcwd(), "data_output", "prep_train", f"fc_resting-state")
+    output_path = os.path.join(os.getcwd(), "data_output", "res_train", f"fc_resting-state")
 
     # subjects = range(8)
     # sessions = [21, 22]

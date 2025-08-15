@@ -5,6 +5,7 @@
 #SBATCH --error=logs/HyperAlign_main_rs/HyperAlign_main_rs_%j.err
 #SBATCH --time=00:30:00
 #SBATCH --cpus-per-task=1
+#SBATCH --gpus=1
 #SBATCH --mem=128GB
 #SBATCH --partition=normal
 #SBATCH --mail-user=tram.do@uni-marburg.de

@@ -432,7 +432,7 @@ class SL_HyperAlign(HyperAlign):
                         mean_value = np.nanmean(metric) if metric.size != 0 and np.any(~np.isnan(metric)) else np.nan
                         perf_metrics.setdefault(key, []).append(mean_value)
 
-        print(f"Processed 100% searchlights")
+        print("Processed 100% searchlights")
 
 
         # CALCULATE AND SAVE FINAL RESULTS
