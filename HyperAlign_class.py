@@ -452,7 +452,7 @@ class SL_HyperAlign(HyperAlign):
             common_model_file['common_model'][:] = common_model
 
             # perform alignment and save aligned data
-            preprocessed_data = prep_files['prep_data'][:]
+            preprocessed_data = prep_files[subject]['prep_data'][:]
             aligned_data = preprocessed_data @ R
             
             subj_str = f"{subj+1:02d}" 
