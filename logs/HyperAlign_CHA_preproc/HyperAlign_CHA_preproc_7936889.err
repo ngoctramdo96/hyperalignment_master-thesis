@@ -1,0 +1,9 @@
+ 
+To activate the conda environment, type
+'source $CONDA_ROOT/bin/activate'
+ 
+ 
+To activate the conda environment, type
+'source $CONDA_ROOT/bin/activate'
+ 
+tee: logs/HyperAlign_preproc/HyperAlign_CHA_preproc_7936889.debug.log: No such file or directory

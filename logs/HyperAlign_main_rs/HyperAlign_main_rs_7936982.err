@@ -1,0 +1,23 @@
+ 
+To activate the conda environment, type
+'source $CONDA_ROOT/bin/activate'
+ 
+ 
+To activate the conda environment, type
+'source $CONDA_ROOT/bin/activate'
+ 
+Traceback (most recent call last):
+  File "HyperAlign_main_rs_cluster.py", line 51, in <module>
+    main()
+  File "HyperAlign_main_rs_cluster.py", line 42, in main
+    aligner.sl_align(stride=stride,
+  File "/home/dotr/hyperalignment_rfmri/HyperAlign_class.py", line 319, in sl_align
+    prep_files.append(h5py.File(prep_path, 'r'))
+  File "/home/dotr/.conda/envs/master-thesis/lib/python3.8/site-packages/h5py/_hl/files.py", line 562, in __init__
+    fid = make_fid(name, mode, userblock_size, fapl, fcpl, swmr=swmr)
+  File "/home/dotr/.conda/envs/master-thesis/lib/python3.8/site-packages/h5py/_hl/files.py", line 235, in make_fid
+    fid = h5f.open(name, flags, fapl=fapl)
+  File "h5py/_objects.pyx", line 54, in h5py._objects.with_phil.wrapper
+  File "h5py/_objects.pyx", line 55, in h5py._objects.with_phil.wrapper
+  File "h5py/h5f.pyx", line 102, in h5py.h5f.open
+FileNotFoundError: [Errno 2] Unable to synchronously open file (unable to open file: name = '/home/dotr/hyperalignment_rfmri/data_output/prep_train/resting-state/prep_subj01_parcellation.h5', errno = 2, error message = 'No such file or directory', flags = 0, o_flags = 0)

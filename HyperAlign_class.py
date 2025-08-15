@@ -6,8 +6,8 @@ import numpy as np
 import h5py
 
 class HyperAlign:
-    def __init__(self, data_batch, reference, hyp_mode="spatial", 
-                 brain_mask=None, image_shape=None, atlas=None,
+    def __init__(self, data_batch, reference, hyp_mode="spatial",
+                 n_subjects=None, brain_mask=None, image_shape=None, atlas=None,
                  output_dir=None, preprocessed_data=None):
         """
         Hyperalignment for multi-subject fMRI data.
@@ -24,13 +24,14 @@ class HyperAlign:
         self.atlas = atlas
         self.hyp_mode = hyp_mode
 
-        self.image_shape = image_shape if image_shape is not None else data_batch.shape[1:]
-        self.n_subjects, x, y, z, self.n_t = data_batch.shape # t is timepoint/target
+        self.image_shape = image_shape if image_shape is not None else data_batch.shape[1:-1]
+        print(n_subjects)
+        self.n_subjects = n_subjects if n_subjects is not None else data_batch.shape[0] # t is timepoint/target
 
         if self.brain_mask is not None:
             self.n_voxels = cp.sum(self.brain_mask)
         else:
-            self.n_voxels = x * y * z
+            self.n_voxels = math.prod(self.image_shape)
 
     def preprocess_inputs_RHA(self, save=False, output_dir=None):
         """
@@ -277,13 +278,12 @@ class SL_HyperAlign(HyperAlign):
     defined by a given radius and stride.
     """
 
-    def __init__(self, data_batch, reference, hyp_mode="spatial", brain_mask=None, atlas=None, image_shape=None):
+    def __init__(self, data_batch, reference, hyp_mode="spatial", n_subjects=None, brain_mask=None, atlas=None, image_shape=None):
         """
         Initialize the SL_HyperAlign class.
         """
-        super().__init__(data_batch, reference=reference, hyp_mode=hyp_mode, 
+        super().__init__(data_batch, reference=reference, hyp_mode=hyp_mode, n_subjects=n_subjects,
                         brain_mask=brain_mask, atlas=atlas, image_shape=image_shape)
-        self.n_t = data_batch.shape[-1]            
 
     def sl_align(self, stride, radius, correct_R=True, cal_perf_metrics=True, 
                  svd_mode="truncated", svd_max_components=100, svd_variance_threshold=0.8, 
