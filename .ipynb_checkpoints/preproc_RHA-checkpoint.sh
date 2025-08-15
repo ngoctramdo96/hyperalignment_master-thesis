@@ -1,8 +1,8 @@
 #!/bin/bash
-#SBATCH --job-name=HyperAlign_preproc_CHA
+#SBATCH --job-name=preproc_RHA
 #SBATCH --ntasks=1
-#SBATCH --output=logs/HyperAlign_preproc_CHA/HyperAlign_preproc_CHA_%j.out
-#SBATCH --error=logs/HyperAlign_preproc_CHA/HyperAlign_preproc_CHA_%j.err
+#SBATCH --output=logs/preproc_RHA/preproc_RHA_%j.out
+#SBATCH --error=logs/preproc_RHA/preproc_RHA_%j.err
 #SBATCH --time=00:30:00
 #SBATCH --cpus-per-task=1
 #SBATCH --mem=128GB
@@ -30,7 +30,7 @@ module load miniconda
 source $CONDA_ROOT/bin/activate master-thesis
 
 #Execute Python script with proper argument passing
-python -u HyperAlign_preproc_CHA.py | tee "logs/HyperAlign_preproc_CHA/HyperAlign_preproc_CHA_${SLURM_JOB_ID}.debug.log"
+python -u preproc_RHA.py | tee "logs/preproc_RHA/preproc_RHA_${SLURM_JOB_ID}.debug.log"
 
 echo "==== Job finished at $(date) ===="
 
