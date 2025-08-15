@@ -8,19 +8,13 @@ def main():
     ## USER's INPUTS
     input_path = os.path.join(os.getcwd(), "data_output", "prep_train", f"fc_resting-state")
     output_path = os.path.join(os.getcwd(), "data_output", "res_train", f"fc_resting-state")
-
-    # subjects = range(8)
-    # sessions = [21, 22]
-
-    subjects = range(2)
-    sessions = [21, 22]
     
     # for hyperalignment 
+    n_subjects = 8
     reference = "common" 
     hyp_mode = "parcellation" 
     normalize_method = "fisher_z"
-    # stride = 9 
-    stride = 40000
+    stride = 9 
     radius = 5  #cube of 9x9x9            
     svd_mode = "truncated"
     svd_variance_threshold = 0.8
@@ -29,11 +23,10 @@ def main():
     # load brain mask for looping over centers containing brain tissues  
     brain_mask = np.array(datasets.load_mni152_brain_mask(resolution=5).get_fdata()) 
     
-    
     ## PERFORM ALIGNMENT 
-    aligner = SL_HyperAlign(data_batch=None, #auto load,
+    aligner = SL_HyperAlign(data_batch=None, #auto load preprocessed data from directory given below 
                             image_shape = brain_mask.shape,
-                            n_subjects = len(subjects), 
+                            n_subjects = n_subjects, 
                             reference=reference, 
                             hyp_mode=hyp_mode,
                             brain_mask=brain_mask)

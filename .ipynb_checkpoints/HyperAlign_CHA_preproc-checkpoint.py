@@ -8,7 +8,7 @@ import nibabel as nib
 def main():
 
     ## USER's INPUTS
-    data_type = "resting-state"  # "task" or "resting-state"
+    data_type = "task"  # "task" or "resting-state"
     input_path = os.path.join(os.getcwd(), "data_input")
     output_path = os.path.join(os.getcwd(), "data_output", "prep_train", f"fc_{data_type}")
 

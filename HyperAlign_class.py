@@ -468,15 +468,13 @@ class SL_HyperAlign(HyperAlign):
                 for key, value in perf_metrics.items():
                     f.create_dataset(key, data=value)
 
-        # Close all transformation files
+        # Close all files
         for f in R_files:
             f.close()
 
-        # Close all input HDF5 files
         for f in prep_files:
             f.close()
 
-        # Close common model file if used
         if self.reference == "common":
             common_model_file.close()
 
