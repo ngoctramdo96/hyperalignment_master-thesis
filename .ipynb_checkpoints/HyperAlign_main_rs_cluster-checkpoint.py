@@ -11,7 +11,7 @@ def main():
     
     # for hyperalignment 
     n_subjects = 8
-    reference = "common" 
+    reference = "common" #or integer #note:index start from 0
     hyp_mode = "parcellation" 
     normalize_method = "fisher_z"
     stride = 9 

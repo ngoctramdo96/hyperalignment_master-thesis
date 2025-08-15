@@ -10,10 +10,10 @@ def main():
     ## USER's INPUTS
     data_type = "task"  # "task" or "resting-state"
     input_path = os.path.join(os.getcwd(), "data_input")
-    output_path = os.path.join(os.getcwd(), "data_output", "prep_train", f"fc_{data_type}")
+    output_path = os.path.join(os.getcwd(), "data_output", "prep_test", f"fc_{data_type}") # session 21,22 for train, 23,24,25 for test
 
     subjects = range(8)
-    sessions = [21, 22]
+    sessions = [23,24,25] # session 21,22 for train, 23,24,25 for test
 
     # for hyperalignment 
     reference = "common" 
@@ -26,8 +26,6 @@ def main():
 
     ### PREPARATION ###
     # Create path if it doesn't exist 
-    if not os.path.exists(input_path): 
-        os.makedirs(input_path) 
     if not os.path.exists(output_path): 
         os.makedirs(output_path)
 

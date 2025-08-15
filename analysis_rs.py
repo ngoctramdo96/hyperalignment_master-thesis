@@ -1,9 +1,3 @@
-#%%
-
-
-#%%
-
-##### CHECK WITHIN TRAINING DATA L#####
 
 # Load the file
 data_aft_train = []

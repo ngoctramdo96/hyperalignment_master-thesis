@@ -1,0 +1,49 @@
+import os 
+import numpy as np 
+from HyperAlign_class import * 
+from nilearn import datasets 
+import nibabel as nib
+
+def main():
+
+    ## USER's INPUTS
+    train_or_test = "test"
+    data_type = "task" 
+    
+    input_path = os.path.join(os.getcwd(), "data_input")
+    output_path = os.path.join(os.getcwd(), "data_output", f"prep_{train_or_test}", f"response_{data_type}") 
+
+    subjects = range(8)
+
+    # for hyperalignment 
+    reference = "common" 
+    hyp_mode = "spatial" 
+
+    # load brain mask 
+    brain_mask = np.array(datasets.load_mni152_brain_mask(resolution=5).get_fdata()) 
+
+    ### PREPARATION ###
+    # Create path if it doesn't exist 
+    if not os.path.exists(output_path): 
+        os.makedirs(output_path)
+
+    ### LOAD DATA ###
+    data = []
+
+    for subject in subjects:
+        file_path = os.path.join(input_path, f"subj{subject+1:02d}_{data_type}_{train_or_test}.nii.gz")
+        subject_data = nib.load(file_path).get_fdata()
+        data.append(subject_data)
+
+    data = np.stack(data)
+
+    ### PREPARE DATA FOR ALIGNMENT ###
+    aligner = SL_HyperAlign(data,
+                            reference=reference, 
+                            hyp_mode=hyp_mode,
+                            brain_mask=brain_mask)
+    
+    aligner.preprocess_inputs_RHA(save=True, output_dir=output_path)
+
+if __name__ == "__main__":
+    main()
