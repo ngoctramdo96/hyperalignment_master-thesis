@@ -961,41 +961,5 @@ def clean_gpu_memory(keep_vars=None):
     cp.get_default_memory_pool().free_all_blocks()
 
 
-def load_h5py_data(file_path):
-    data = {}
-    with h5py.File(file_path, 'r') as f:
-        def recursive_load(name, obj):
-            if isinstance(obj, h5py.Dataset):
-                if obj.shape == ():  # scalar dataset
-                    data[name] = obj[()]
-                else:
-                    data[name] = obj[:]
-        
-        f.visititems(recursive_load)
 
-    if len(data) == 1:
-        return next(iter(data.values()))
-    else:
-        return data
     
-
-import psutil
-from pynvml import *
-
-def print_cpu_memory():
-    mem = psutil.virtual_memory()
-    print("=== CPU Memory (RAM) ===")
-    print(f"Total RAM:     {mem.total / 1024**3:.2f} GB")
-    print(f"Available RAM: {mem.available / 1024**3:.2f} GB")
-    print(f"Used RAM:      {mem.used / 1024**3:.2f} GB")
-    print(f"RAM Usage:     {mem.percent:.2f}%")
-    print()
-
-def print_gpu_memory():
-    nvmlInit()
-    handle = nvmlDeviceGetHandleByIndex(0)
-    mem_info = nvmlDeviceGetMemoryInfo(handle)
-    print("=== GPU Memory ===")
-    print(f"Total GPU memory: {mem_info.total / 1024**3:.2f} GB")
-    print(f"Free GPU memory:  {mem_info.free / 1024**3:.2f} GB")
-    print(f"Used GPU memory:  {mem_info.used / 1024**3:.2f} GB")

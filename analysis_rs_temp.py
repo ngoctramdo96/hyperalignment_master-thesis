@@ -1,37 +1,4 @@
 
-# Load the file
-data_aft_train = []
-for i in subject_list:
-    if reference == "common":
-        reference_str = reference
-    else:
-        reference = f'{reference+1:02d}'
-    
-    file_path = os.path.join(output_dir, f'aligned_subj{i+1:02d}_{hyp_mode}_refsubj{reference_str}.h5')
-    data_aft_train.append(load_h5py_data(file_path))
-
-data_bef_train = aligner.preprocessed_data_list
-
-#%%
-if len(subject_list) > 2:
-    isc_before = calculate_isc(data_bef_train, isc_type="row", ref_subject = reference, fisher_z=False)
-    isc_after = calculate_isc(data_aft_train, isc_type="row", ref_subject = reference, fisher_z=False)
-    title = f"ISC before and after between one subject and the reference: {reference}"
-else:
-    isc_before = calculate_matrix_correlation(data_bef_train[0], data_bef_train[1], mode="row")
-    isc_after = calculate_matrix_correlation(data_aft_train[0], data_aft_train[1], mode="row")
-    title = f"ISC before and after between 2 subjects"
-
-plt.figure(figsize=(10, 6))
-plt.scatter(isc_before, isc_after, label='Before vs After', color='purple', marker='o', s=1)
-plt.plot([-1,1], [-1,1], color='red', linestyle='--')
-plt.title(title)
-plt.xlabel('ISC Before')
-plt.ylabel('ISC After')
-
-plt.legend()
-plt.show()
-
 print("Mean ISC before: ", np.mean(isc_before))
 print("Mean ISC after: ", np.mean(isc_after))
 
