@@ -1,6 +1,0 @@
-==== Job started on hmemnode01 at Thu Aug 14 16:13:12 CEST 2025 ====
-SLURM_JOB_ID: 7936889
-SLURM_SUBMIT_DIR: /home/dotr/hyperalignment_rfmri
-SLURM_CPUS_PER_TASK: 1
-SLURM_MEM_PER_NODE: 131072
-SLURM_NTASKS: 1
