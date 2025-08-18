@@ -4,7 +4,7 @@
 #SBATCH --output=logs/main_CHA/main_CHA_%j.out
 #SBATCH --error=logs/main_CHA/main_CHA_%j.err
 #SBATCH --time=24:00:00
-#SBATCH --cpus-per-task=1
+#SBATCH --cpus-per-task=16
 #SBATCH --gpus=1
 #SBATCH --mem=128GB
 #SBATCH --partition=normal
@@ -31,7 +31,7 @@ module load miniconda
 source $CONDA_ROOT/bin/activate master-thesis
 
 # Execute Python script
-python -u main_CHA_cluster.py | tee "logs/main_CHA/main_CHA_${SLURM_JOB_ID}.debug.log"
+python -u main_CHA.py | tee "logs/main_CHA/main_CHA_${SLURM_JOB_ID}.debug.log"
 
 echo "==== Job finished at $(date) ===="
 

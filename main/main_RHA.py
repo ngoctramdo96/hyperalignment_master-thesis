@@ -25,7 +25,7 @@ def main():
     radius = 5 # cube of 11x11x11(center voxel + 5 in all direction) (voxel unit)            
     svd_mode = "truncated" # "truncated" or "full" but "full" normally lead to instability and not convergence
     svd_variance_threshold = 0.8 
-    svd_max_components = 50 # 69 targets in the atlas 
+    svd_max_components = 50 # 86 stimuli in the data, choose 50 for equivalent with CHA
 
     # load brain mask for looping over centers containing brain tissues  
     brain_mask = np.array(datasets.load_mni152_brain_mask(resolution=5).get_fdata()) 
@@ -37,7 +37,6 @@ def main():
                             reference=reference, 
                             hyp_mode=hyp_mode,
                             brain_mask=brain_mask)
-
 
     aligner.sl_align(stride=stride,
                      radius=radius,
