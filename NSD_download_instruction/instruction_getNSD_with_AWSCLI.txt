@@ -20,7 +20,7 @@ aws s3 cp s3://your-bucket-name/path/to/files/ "C:\your\local\folder" --recursiv
   --include "timeseries_session21_run1[0-3].nii.gz"
 
 
----------------------------------------
+--------------------------------------- SOME EXAMPLES -----------------------------------------------------------------------
 aws s3 cp s3://natural-scenes-dataset/nsddata/ppdata/subj07/func1mm/ "C:\Users\Tram\Desktop\hyperalignment_rfmri\natural-scenes-dataset\nsddata\ppdata\subj07\func1mm" --recursive --no-sign-request
 
 

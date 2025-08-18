@@ -1,7 +1,10 @@
 import os 
 import numpy as np 
-from HyperAlign_class import * 
 from nilearn import datasets 
+
+import sys
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'hyperalignment')))
+from HyperAlign_class import * 
 
 def main():
 

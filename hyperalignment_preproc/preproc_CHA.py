@@ -1,9 +1,13 @@
 import re
 import os 
-import numpy as np 
-from HyperAlign_class import * 
+import numpy as np
 from nilearn import datasets 
 import nibabel as nib
+
+import sys
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'hyperalignment')))
+from HyperAlign_class import * 
+
 
 def main():
 
