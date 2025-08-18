@@ -10,6 +10,8 @@ from HyperAlign_class import *
 def main():
 
     ## USER's INPUTS
+
+    # paths for loading and storage
     train_or_test = "test"
     data_type = "task" 
     
@@ -18,7 +20,7 @@ def main():
 
     subjects = range(8)
 
-    # for hyperalignment 
+    # hyperalignment params
     reference = "common" 
     hyp_mode = "spatial" 
 
@@ -40,7 +42,7 @@ def main():
 
     data = np.stack(data)
 
-    ### PREPARE DATA FOR ALIGNMENT ###
+    ### PROCESS DATA FOR ALIGNMENT ###
     aligner = SL_HyperAlign(data,
                             reference=reference, 
                             hyp_mode=hyp_mode,

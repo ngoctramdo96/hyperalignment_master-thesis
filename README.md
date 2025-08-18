@@ -24,30 +24,30 @@ Hyperalignment addresses this by finding transformations that map each individua
 ## Repository Structure
 
 ```
-├── analysis/                                # Inspect the hyperalignment results and perform cross modal hypralignment 
+├── analysis/                               # Inspect the hyperalignment results and perform cross modal hypralignment 
 
-├── hyperalignment/                         # Core implementation scripts for hyperalignment
-    ├── HyperAlign_utils.py                 # [TESTED + DOCU] Support functions for preprocessing 
-    ├── HyperAlign_class.py                 # [TESTED + DOCU] HyperAlign class and SL_Hyperalign class for performing (searchlight)-hyperalignment 
+├── hyperalignment/                         # [DONE] Core implementation scripts for hyperalignment
+    ├── HyperAlign_utils.py                 # Support functions for preprocessing 
+    ├── HyperAlign_class.py                 # HyperAlign class and SL_Hyperalign class for performing (searchlight)-hyperalignment 
 
-├── hyperalignment_preproc/                 # Preprocess 4D fMRI data as inputs for hyperalignment 
-    ├── atlas_creation.py                   # [TESTED + DOCU] Preprocess Harvard Atlas from nilearn for hyperalignment 
-    ├── preproc_CHA.py                      # [TESTED] Preprocess for connectivity-based hyperalignment 
-    ├── preproc_CHA.sh                      # [TESTED] Preprocess for connectivity-based hyperalignment 
-    ├── preproc_RHA.py                      # [TESTED] Preprocess for response-based hyperalignment 
-    ├── preproc_RHA.sh                      # [TESTED] Preprocess for response-based hyperalignment
+├── hyperalignment_preproc/                 # [DONE] Preprocess 4D fMRI data as inputs for hyperalignment 
+    ├── atlas_creation.py                   # Preprocess Harvard Atlas from nilearn for hyperalignment 
+    ├── preproc_CHA.py                      # Preprocess for connectivity-based hyperalignment 
+    ├── preproc_CHA.sh                      # Preprocess for connectivity-based hyperalignment 
+    ├── preproc_RHA.py                      # Preprocess for response-based hyperalignment 
+    ├── preproc_RHA.sh                      # Preprocess for response-based hyperalignment
 
-├── main/
-    ├── main_CHA.py                         # [TESTED] Perform connectivity-based hyperalignment
-    ├── main_CHA.sh                         # [TESTED] Perform connectivity-based hyperalignment
+├── main/                                   # Perform hyperalignment 
+    ├── main_CHA.py                         # [TESTED + DOCU] Perform connectivity-based hyperalignment
+    ├── main_CHA.sh                         # [TESTED + DOCU] Perform connectivity-based hyperalignment
 
 ├──NSD_download_instruction/                # [DONE] Instruction to download NSD data with AWSCLI
     ├── instruction_getNSD_with_AWSCLI.txt  
 
-├── preproc_fMRI/                           # Preprocess NSD data 
-    ├── preproc_sanitycheck.py              # [TESTED + DOCU] Visualisation and quality metrics for preprocessed data 
-    ├── preproc_utils.py                    # [TESTED + DOCU] Support functions for preprocessing 
-    ├── preproc.py                          # [TESTED + DOCU] Data preprocessing 
+├── preproc_fMRI/                           # [DONE] Preprocess NSD data 
+    ├── preproc_sanitycheck.py              # Visualisation and quality metrics for preprocessed data 
+    ├── preproc_utils.py                    # Support functions for preprocessing 
+    ├── preproc.py                          # Data preprocessing 
 
 └── README.md                               # This file 
 

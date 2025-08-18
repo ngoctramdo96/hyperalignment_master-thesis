@@ -1,3 +1,4 @@
+### LOAD PACKAGES ### 
 import re
 import os 
 import numpy as np
@@ -12,6 +13,8 @@ from HyperAlign_class import *
 def main():
 
     ## USER's INPUTS
+
+    # paths 
     data_type = "task"  # "task" or "resting-state"
     input_path = os.path.join(os.getcwd(), "data_input")
     output_path = os.path.join(os.getcwd(), "data_output", "prep_test", f"fc_{data_type}") # session 21,22 for train, 23,24,25 for test
@@ -19,7 +22,7 @@ def main():
     subjects = range(8)
     sessions = [23,24,25] # session 21,22 for train, 23,24,25 for test
 
-    # for hyperalignment 
+    # hyperalignment params
     reference = "common" 
     hyp_mode = "parcellation" 
     normalize_method = "fisher_z"
@@ -65,7 +68,6 @@ def main():
                         if run_num not in [1, 14]:
                             runs_to_load.append(run_num)
 
-                # Sort runs to keep consistent order
                 runs_to_load = sorted(runs_to_load)
 
             # Load data for these runs and this session
@@ -81,7 +83,7 @@ def main():
 
     data = np.stack(data)
 
-    ### PREPARE DATA FOR ALIGNMENT ###
+    ### PROCESS DATA FOR ALIGNMENT ###
     aligner = SL_HyperAlign(data,
                             reference=reference, 
                             hyp_mode=hyp_mode,

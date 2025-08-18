@@ -9,19 +9,20 @@ from HyperAlign_class import *
 def main():
 
     ## USER's INPUTS
+
+    # paths for loading inputs and storage of results
     data_type = "resting-state" # "resting-state" or "task"
     input_path = os.path.join(os.getcwd(), "data_output", "prep_train", f"fc_{data_type}")
     output_path = os.path.join(os.getcwd(), "data_output", "res_train", f"fc_{data_type}")
     
-    # for hyperalignment 
+    # hyperalignment params 
     n_subjects = 8
     reference = "common" #or integer #note:index start from 0
-    hyp_mode = "parcellation" 
-    normalize_method = "fisher_z"
+    hyp_mode = "parcellation" # "parcellation" or "voxel_correlation" but "voxel_correlation" can lead to large matrix and unstable svd 
     stride = 9 
-    radius = 5  #cube of 9x9x9            
-    svd_mode = "truncated"
-    svd_variance_threshold = 0.8
+    radius = 5 # cube of 11x11x11(center voxel + 5 in all direction) (voxel unit)            
+    svd_mode = "truncated" # "truncated" or "full" but "full" normally lead to instability and not convergence
+    svd_variance_threshold = 0.8 
     svd_max_components = 50 # 69 targets in the atlas 
 
     # load brain mask for looping over centers containing brain tissues  

@@ -30,7 +30,7 @@ module load miniconda
 # Initialize conda
 source $CONDA_ROOT/bin/activate master-thesis
 
-#Execute Python script with proper argument passing
+# Execute Python script
 python -u main_CHA_cluster.py | tee "logs/main_CHA/main_CHA_${SLURM_JOB_ID}.debug.log"
 
 echo "==== Job finished at $(date) ===="

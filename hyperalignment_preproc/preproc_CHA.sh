@@ -29,7 +29,7 @@ module load miniconda
 # Initialize conda
 source $CONDA_ROOT/bin/activate master-thesis
 
-#Execute Python script with proper argument passing
+# Execute Python script
 python -u preproc_CHA.py | tee "logs/preproc_CHA/preproc_CHA_${SLURM_JOB_ID}.debug.log"
 
 echo "==== Job finished at $(date) ===="
