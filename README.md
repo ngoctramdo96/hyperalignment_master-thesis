@@ -31,7 +31,7 @@ Hyperalignment addresses this by finding transformations that map each individua
     ├── HyperAlign_class.py                 # [TESTED + DOCU] HyperAlign class and SL_Hyperalign class for performing (searchlight)-hyperalignment 
 
 ├── hyperalignment_preproc/                 # Preprocess 4D fMRI data as inputs for hyperalignment 
-    ├── atlas_creation.py                   # [TESTED] Preprocess Harvard Atlas from nilearn for hyperalignment 
+    ├── atlas_creation.py                   # [TESTED + DOCU] Preprocess Harvard Atlas from nilearn for hyperalignment 
     ├── preproc_CHA.py                      # [TESTED] Preprocess for connectivity-based hyperalignment 
     ├── preproc_CHA.sh                      # [TESTED] Preprocess for connectivity-based hyperalignment 
     ├── preproc_RHA.py                      # [TESTED] Preprocess for response-based hyperalignment 

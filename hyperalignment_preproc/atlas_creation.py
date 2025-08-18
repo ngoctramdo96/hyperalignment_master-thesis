@@ -61,18 +61,14 @@ import matplotlib.pyplot as plt
 # Create figure and axis objects
 fig, ax = plt.subplots(1, 2, figsize=(12, 6))
 
-# Plot the first image
 im1 = ax[0].imshow(combined_data[:, :, 45])
 ax[0].set_title('Combined Image')
 
-# Plot the second image
 im2 = ax[1].imshow(resampled_data[:, :, 20])
 ax[1].set_title('Resampled Image')
 
-# Add a shared colorbar for both images
 fig.colorbar(im2, ax=ax, orientation='horizontal', fraction=0.02, pad=0.1)
 
-# Show the plot
 plt.tight_layout()
 plt.show()
 
@@ -83,7 +79,7 @@ resampled_img.to_filename(path)
 path = os.path.join(template_dir, "harvard_oxford_atlas_5mm.npy")
 np.save(path, resampled_data)
 
-path = os.path.join(template_dir, 'final_labels.tsv')
+path = os.path.join(template_dir, 'harvard_oxford_atlas_5mm_labels.tsv')
 pd.DataFrame(final_labels, columns=['Label']).to_csv(path, index=False, header=True, sep='\t')
 
 #%%
