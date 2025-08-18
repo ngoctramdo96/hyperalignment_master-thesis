@@ -1,0 +1,158 @@
+import numpy as np
+import h5py
+import nibabel as nib
+
+def calculate_matrix_correlation(data1, data2, mode):
+    """
+    Calculates the correlation between corresponding rows or columns of two matrices.
+
+    Parameters:
+        data1, data2 (np.ndarray): Input matrices.
+        mode (str): Use "column" to compute correlation between corresponding columns,
+                    or "row" to compute between corresponding rows.
+
+    Returns:
+        np.ndarray: 1D array of correlation coefficients between the corresponding
+                    rows or columns of `data1` and `data2`.
+                    NaNs are replaced with 0.0.
+    """
+    if mode == "column":
+        axis = 0
+    elif mode == "row":
+        axis = 1
+    else:
+        raise ValueError("mode must be column or row")
+    
+    # Demean
+    data1_mean = np.mean(data1, axis=axis, keepdims=True)
+    data2_mean = np.mean(data2, axis=axis, keepdims=True)
+    data1_demeaned = data1 - data1_mean
+    data2_demeaned = data2 - data2_mean
+
+    # Calculate correlation
+    numerator = np.sum(data1_demeaned * data2_demeaned, axis=axis)
+    denominator = np.sqrt(np.sum(data1_demeaned ** 2, axis=axis) * np.sum(data2_demeaned ** 2, axis=axis))
+
+    correlations = numerator / denominator
+    # correlations = np.nan_to_num(correlations, nan=0.0)
+
+    return correlations
+
+def load_h5py_data(file_path):
+    data = {}
+    with h5py.File(file_path, 'r') as f:
+        def recursive_load(name, obj):
+            if isinstance(obj, h5py.Dataset):
+                if obj.shape == ():  # scalar dataset
+                    data[name] = obj[()]
+                else:
+                    data[name] = obj[:]
+        
+        f.visititems(recursive_load)
+
+    if len(data) == 1:
+        return next(iter(data.values()))
+    else:
+        return data
+
+def calculate_isc(data_batch, isc_type="row", ref_subject="common", fisher_z=False):
+    """
+    Computes Inter-Subject Correlation (ISC) for fMRI time-series.
+
+    Parameters
+        data_batch (np.ndarray): A 3D CuPy array of shape (n_subjects, n_timepoints/n_targets/n_voxels, n_voxels).
+        isc_type (str): Direction of correlation: "row" or "column". Default is 'row'.
+        ref_subject (str): Reference against which each subject is correlated:
+            - 'common': Use leave-one-out average of other subjects (default).
+            - int: Index of a specific subject to be used as fixed reference.
+        fisher_z (bool): If True, applies Fisher z-transform (arctanh) to correlation values.
+
+    Returns
+        np.ndarray: 1D CuPy array of ISC values.
+    """
+
+    valid_types = {"column", "row"}
+    if isc_type not in valid_types:
+        raise ValueError(f"isc_type must be one of {valid_types}")
+
+    n_subjects = data_batch.shape[0]
+    isc = np.empty(n_subjects, dtype=np.float32)
+
+    if isinstance(ref_subject, str) and ref_subject == "common":
+        # Use leave-one-out average of other subjects
+        for i in range(n_subjects):
+            others_idx = np.arange(n_subjects) != i
+            others = data_batch[others_idx]  # shape (n_subjects-1, n_timepoints, n_voxels)
+
+            if others.shape[0] == 1:
+                ref_data = others[0]
+            else:
+                ref_data = np.mean(others, axis=0)  # mean over subjects; shape (n_timepoints, n_voxels)
+
+            subject_data = data_batch[i]  # shape (n_timepoints, n_voxels)
+            isc_vals = calculate_matrix_correlation(subject_data, ref_data, mode=isc_type)
+            isc[i] = np.nanmean(isc_vals)
+    else:
+        # Fixed reference subject (integer index)
+        ref_data = data_batch[ref_subject]
+        for i in range(n_subjects):
+            if i == ref_subject:
+                isc[i] = 0.99 if fisher_z else 1
+            else:
+                subject_data = data_batch[i]
+                isc_vals = calculate_matrix_correlation(subject_data, ref_data, mode=isc_type)
+                isc[i] = np.nanmean(isc_vals)
+
+    if fisher_z:
+        isc = np.arctanh(isc)
+
+    return isc
+
+
+def reconstruct_img(data_2D, original_shape, affine,
+                    brain_mask, save_nifti=False, save_path=None):
+    """
+
+    """
+    # Initialize the full 2D image with non-brain voxels excluded previously
+    x,y,z,t = original_shape
+    data_2D_full = np.zeros(shape = (t, x*y*z))
+    
+    brain_mask = brain_mask.flatten()
+    brain_voxels = np.where(brain_mask == 1)[0]  # Get indices of valid voxels
+    
+    # Fill the full 2D image with the hyperaligned data
+    for data_index, voxel_index in enumerate(brain_voxels):
+        data_2D_full[:, voxel_index] = data_2D[:, data_index]
+    
+    # Convert 2D to 4D
+    reconstructed_img = data_2D_full.T.reshape(original_shape)
+    
+    if save_nifti:
+        nifti_img = nib.Nifti1Image(reconstructed_img, affine=affine)
+        nib.save(nifti_img, save_path)
+
+    return reconstructed_img
+
+
+
+
+#### TEST ####
+# import numpy as np
+# data_4D = np.random.rand(2, 2, 3, 2)  # Example 4D data
+# reshaped_data = data_4D.reshape(-1, 2).T
+
+# brain_mask = np.ones(shape=(2,2,3))
+# brain_mask[0, 0, 0] = 0
+# brain_mask[1, 0, 1] = 0
+# brain_mask_flattened = brain_mask.flatten()
+
+# reshaped_data[:, np.where(brain_mask_flattened==0)]=0
+# reshaped_data_no_zeros = reshaped_data[:, ~np.all(reshaped_data == 0, axis=0)]
+# reshaped_data_no_zeros.shape
+
+# data_4D_reconstructed = reconstruct_img(reshaped_data_no_zeros, original_shape=data_4D.shape, affine=None,
+#                     brain_mask=brain_mask, save_nifti=False, save_path=None)
+
+# np.all(data_4D_reconstructed == data_4D)
+

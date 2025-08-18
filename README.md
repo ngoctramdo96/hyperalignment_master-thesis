@@ -40,6 +40,8 @@ Hyperalignment addresses this by finding transformations that map each individua
 ├── main/                                   # Perform hyperalignment 
     ├── main_CHA.py                         # [TESTED + DOCU] Perform connectivity-based hyperalignment
     ├── main_CHA.sh                         # [TESTED + DOCU] Perform connectivity-based hyperalignment
+    ├── main_RHA.py                         # [DOCU] Perform response-based hyperalignment
+    ├── main_RHA.sh                         # [DOCU] Perform response-based hyperalignment
 
 ├──NSD_download_instruction/                # [DONE] Instruction to download NSD data with AWSCLI
     ├── instruction_getNSD_with_AWSCLI.txt  
