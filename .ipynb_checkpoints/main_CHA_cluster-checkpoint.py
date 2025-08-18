@@ -6,8 +6,9 @@ from nilearn import datasets
 def main():
 
     ## USER's INPUTS
-    input_path = os.path.join(os.getcwd(), "data_output", "prep_train", f"fc_resting-state")
-    output_path = os.path.join(os.getcwd(), "data_output", "res_train", f"fc_resting-state")
+    data_type = "resting-state" # "resting-state" or "task"
+    input_path = os.path.join(os.getcwd(), "data_output", "prep_train", f"fc_{data_type}")
+    output_path = os.path.join(os.getcwd(), "data_output", "res_train", f"fc_{data_type}")
     
     # for hyperalignment 
     n_subjects = 8

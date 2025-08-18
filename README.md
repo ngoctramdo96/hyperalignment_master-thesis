@@ -24,7 +24,6 @@ Hyperalignment addresses this by finding transformations that map each individua
 ## Repository Structure - tbd
 
 ```
-├── hyperalignment_cpu/                     # Core implementation scripts for hyperalignment 
 ├── hyperalignment_gpu/                     # Core implementation scripts for hyperalignment
 ├── preproc/                                # Preprocess NSD data 
     ├── preproc_sanitycheck.py              # Visualisation and quality metrics for preprocessed data 
@@ -36,7 +35,8 @@ Hyperalignment addresses this by finding transformations that map each individua
 
 CURRENT (for Farbod) 
 ```
-├── preproc/                                # Preprocess NSD data 
+├──NSD_download_instruction #
+├── preproc_fMRI/                           # Preprocess NSD data 
     ├── preproc_sanitycheck.py              # [TESTED + DOCU] Visualisation and quality metrics for preprocessed data 
     ├── preproc_utils.py                    # [TESTED + DOCU] Support functions for preprocessing 
     ├── preproc.py                          # [TESTED + DOCU] Data preprocessing 
@@ -49,10 +49,9 @@ CURRENT (for Farbod)
 
 
 ├── HyperAlign_utils.py                     # [TESTED + DOCU] Support functions for preprocessing 
-├── HyperAlign.py                           # [TESTED + DOCU] HyperAlign class and SL_Hyperalign class for performing (searchlight)-hyperalignment 
-├── compare_gpu_cpu.py                      # [DONE COMPARISION]
-├── hyperalign_image_reconstruction.py      #
-├── image_reconstruction_test.py            #
+├── HyperAlign_class.py                     # [TESTED + DOCU] HyperAlign class and SL_Hyperalign class for performing (searchlight)-hyperalignment 
+├── hyperalign_image_reconstruction.py      # [DEVELOPING]
+├── image_reconstruction_test.py            # [DEVELOPING]
 ├── instruction_getNSD_with_AWSCLI.txt      # Instruction on how to get NSD data via AWSCLI
 ├── test_synthetic_data.py                  # 
 ├── wholebrain_atlas_creation.py            #
