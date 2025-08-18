@@ -23,8 +23,8 @@ Hyperalignment addresses this by finding transformations that map each individua
 
 ## Repository Structure
 
-├── analysis                                # Inspect the hyperalignment results and perform cross modal hypralignment 
-
+```
+├── analysis/                                # Inspect the hyperalignment results and perform cross modal hypralignment 
 
 ├── hyperalignment/                         # Core implementation scripts for hyperalignment
     ├── HyperAlign_utils.py                 # [TESTED + DOCU] Support functions for preprocessing 
@@ -48,8 +48,6 @@ Hyperalignment addresses this by finding transformations that map each individua
     ├── preproc_sanitycheck.py              # [TESTED + DOCU] Visualisation and quality metrics for preprocessed data 
     ├── preproc_utils.py                    # [TESTED + DOCU] Support functions for preprocessing 
     ├── preproc.py                          # [TESTED + DOCU] Data preprocessing 
-
-├── visualization_hyp_concept/              # NO NEED TO BE IN THE PUBLIC REPO 
 
 └── README.md                               # This file 
 
