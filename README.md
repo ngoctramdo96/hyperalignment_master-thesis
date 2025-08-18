@@ -51,20 +51,10 @@ Hyperalignment addresses this by finding transformations that map each individua
 
 ├── visualization_hyp_concept/              # NO NEED TO BE IN THE PUBLIC REPO 
 
-
-
-
-├── hyperalign_image_reconstruction.py      # [DEVELOPING]
-├── image_reconstruction_test.py            # [DEVELOPING]
-├── instruction_getNSD_with_AWSCLI.txt      # Instruction on how to get NSD data via AWSCLI
-├── test_synthetic_data.py                  # 
-├── wholebrain_atlas_creation.py            #
 └── README.md                               # This file 
 
 ```
 
-## NOTE - need to be fixed
-- For convenience: 
-    data is processes with subject id starting from 0 index
-    in the export file name, subject = subject + 1 for consistency
-
+## NOTE 
+For scripts in the preproc_fMRI folder, use 1-based subject numbering (start at 1). For all other scripts, use 0-based numbering (start at 0).
+Exported data will always use 1-based numbering to match the NSD subject IDs.
