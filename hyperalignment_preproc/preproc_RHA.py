@@ -14,9 +14,10 @@ def main():
     # paths for loading and storage
     train_or_test = "test"
     data_type = "task" 
-    
-    input_path = os.path.join(os.getcwd(), "data_input")
-    output_path = os.path.join(os.getcwd(), "data_output", f"prep_{train_or_test}", f"response_{data_type}") 
+
+    base_path = '/home/dotr/hyperalignment_rfmri'
+    input_path = os.path.join(base_path, "data_input")
+    output_path = os.path.join(base_path, "data_output", f"prep_{train_or_test}", f"response_{data_type}") 
 
     subjects = range(8)
 

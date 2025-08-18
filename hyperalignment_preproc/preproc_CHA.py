@@ -15,9 +15,11 @@ def main():
     ## USER's INPUTS
 
     # paths 
+    base_path = '/home/dotr/hyperalignment_rfmri'
     data_type = "task"  # "task" or "resting-state"
-    input_path = os.path.join(os.getcwd(), "data_input")
-    output_path = os.path.join(os.getcwd(), "data_output", "prep_test", f"fc_{data_type}") # session 21,22 for train, 23,24,25 for test
+    
+    input_path = os.path.join(base_path, "data_input")
+    output_path = os.path.join(base_path, "data_output", "prep_test", f"fc_{data_type}") # session 21,22 for train, 23,24,25 for test
 
     subjects = range(8)
     sessions = [23,24,25] # session 21,22 for train, 23,24,25 for test
