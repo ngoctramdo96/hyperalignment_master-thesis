@@ -4,7 +4,7 @@
 #SBATCH --output=logs/main_RHA/main_RHA_%j.out
 #SBATCH --error=logs/main_RHA/main_RHA_%j.err
 #SBATCH --time=24:00:00
-#SBATCH --cpus-per-task=16
+#SBATCH --cpus-per-task=8
 #SBATCH --gpus=1
 #SBATCH --mem=64GB
 #SBATCH --partition=normal

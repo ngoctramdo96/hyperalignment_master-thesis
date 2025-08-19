@@ -1,24 +1,6 @@
 
-print("Mean ISC before: ", np.mean(isc_before))
-print("Mean ISC after: ", np.mean(isc_after))
 
-# Signal 
-voxel_to_draw=np.random.randint(0, data_bef_train[0].shape[0], 3)
 
-for v in voxel_to_draw:
-    fig, ax = plt.subplots(1, 2, figsize=(12, 6))
-
-    ax[0].plot(data_bef_train[0][v, :])
-    ax[0].plot(data_bef_train[1][v, :])
-    ax[0].set_title("Preprocessed Data")
-
-    ax[1].plot(data_aft_train[0][v, :])
-    ax[1].plot(data_aft_train[1][v, :])
-    ax[1].set_title("Aligned Data")
-
-    # Show the plot
-    plt.tight_layout()
-    plt.show()
     
 #%%
 ###### CROSS-VALIDATION

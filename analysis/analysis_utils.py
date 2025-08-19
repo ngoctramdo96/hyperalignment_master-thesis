@@ -60,7 +60,7 @@ def calculate_isc(data_batch, isc_type="row", ref_subject="common", fisher_z=Fal
     Computes Inter-Subject Correlation (ISC) for fMRI time-series.
 
     Parameters
-        data_batch (np.ndarray): A 3D CuPy array of shape (n_subjects, n_timepoints/n_targets/n_voxels, n_voxels).
+        data_batch (np.ndarray): A 3D array of shape (n_subjects, n_timepoints/n_targets/n_voxels, n_voxels).
         isc_type (str): Direction of correlation: "row" or "column". Default is 'row'.
         ref_subject (str): Reference against which each subject is correlated:
             - 'common': Use leave-one-out average of other subjects (default).
@@ -68,7 +68,7 @@ def calculate_isc(data_batch, isc_type="row", ref_subject="common", fisher_z=Fal
         fisher_z (bool): If True, applies Fisher z-transform (arctanh) to correlation values.
 
     Returns
-        np.ndarray: 1D CuPy array of ISC values.
+        np.ndarray: 1D array of ISC values.
     """
 
     valid_types = {"column", "row"}
