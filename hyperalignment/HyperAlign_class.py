@@ -316,7 +316,7 @@ class SL_HyperAlign(HyperAlign):
             prep_files.append(h5py.File(prep_path, 'r'))
 
             # --- Transformation matrix output files ---
-            ref_str = f"{self.reference+1:02d}" if self.reference != "common" else "common_model"
+            ref_str = f"{self.reference+1:02d}" if self.reference != "common" else self.reference
             R_path = os.path.join(output_dir, f'R_subj{subj_str}_{self.hyp_mode}_ref{ref_str}.h5')
             
             R_file = h5py.File(R_path, 'w')
@@ -326,9 +326,9 @@ class SL_HyperAlign(HyperAlign):
         # common model
         if self.reference == "common":
             shape = prep_files[0]['prep_data'].shape
-            common_model_path = os.path.join(output_dir, f'commonmodel_{self.hyp_mode}.h5')
+            common_model_path = os.path.join(output_dir, f'common-model_{self.hyp_mode}.h5')
             common_model_file = h5py.File(common_model_path, 'w')
-            common_model_file.create_dataset('common_model', data=np.zeros(shape=shape, dtype='float32'))
+            common_model_file.create_dataset('common-model', data=np.zeros(shape=shape, dtype='float32'))
 
 
         # performance metrics
@@ -406,7 +406,7 @@ class SL_HyperAlign(HyperAlign):
 
             if self.reference == "common":
                 for i, idx in enumerate(local_image_indices):
-                    common_model_file['common_model'][:, idx] += local_results['common_model'][:, i]
+                    common_model_file['common-model'][:, idx] += local_results['common-model'][:, i]
             
 
             # Store local performance metrics
@@ -444,20 +444,20 @@ class SL_HyperAlign(HyperAlign):
             
             # normalize common model
                 if self.reference == "common":
-                    common_model = common_model_file['common_model'][:]
+                    common_model = common_model_file['common-model'][:]
                     common_model = normalize(cp.array(common_model), within="columns").get()
 
             # save 
             R_files[subj]['R'][:] = R
-            common_model_file['common_model'][:] = common_model
+            common_model_file['common-model'][:] = common_model
 
             # perform alignment and save aligned data
             preprocessed_data = prep_files[subject]['prep_data'][:]
             aligned_data = preprocessed_data @ R
             
             subj_str = f"{subj+1:02d}" 
-            ref_str = f"{self.reference+1:02d}" if self.reference != "common" else "common_model"
-            aligned_path = os.path.join(output_dir, f'aligned_subj{subj_str}_{self.hyp_mode}_refsubj-{ref_str}.h5')
+            ref_str = f"{self.reference+1:02d}" if self.reference != "common" else self.reference
+            aligned_path = os.path.join(output_dir, f'aligned_subj{subj_str}_{self.hyp_mode}_ref-{ref_str}.h5')
             with h5py.File(aligned_path, 'w') as f:
                 f.create_dataset('aligned_data', data=aligned_data)
 
