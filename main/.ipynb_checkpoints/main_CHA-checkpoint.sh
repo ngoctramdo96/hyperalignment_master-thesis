@@ -4,13 +4,13 @@
 #SBATCH --output=logs/main_CHA/main_CHA_%j.out
 #SBATCH --error=logs/main_CHA/main_CHA_%j.err
 #SBATCH --time=24:00:00
-#SBATCH --cpus-per-task=16
+#SBATCH --cpus-per-task=8
 #SBATCH --gpus=1
-#SBATCH --mem=128GB
+#SBATCH --mem=64GB
 #SBATCH --partition=normal
 #SBATCH --mail-user=tram.do@uni-marburg.de
 #SBATCH --mail-type=END
-#SBATCH --chdir=/home/dotr/hyperalignment_rfmri/
+#SBATCH --chdir=/home/dotr/hyperalignment_rfmri/main/
 
 # Fail on errors and undefined variables
 set -euo pipefail
