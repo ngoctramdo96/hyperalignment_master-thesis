@@ -127,12 +127,12 @@ def reconstruct_img(data_2D, original_shape, affine,
     
     # Convert 2D to 4D
     reconstructed_img = data_2D_full.T.reshape(original_shape)
-    
-    if save_nifti:
-        nifti_img = nib.Nifti1Image(reconstructed_img, affine=affine)
-        nib.save(nifti_img, save_path)
+    reconstructed_nifti_img = nib.Nifti1Image(reconstructed_img, affine=affine)
 
-    return reconstructed_img
+    if save_nifti:
+        nib.save(reconstructed_nifti_img, save_path)
+
+    return reconstructed_nifti_img
 
 
 

@@ -3,7 +3,7 @@
 #SBATCH --ntasks=1
 #SBATCH --output=logs/main_RHA/main_RHA_%j.out
 #SBATCH --error=logs/main_RHA/main_RHA_%j.err
-#SBATCH --time=24:00:00
+#SBATCH --time=70:00:00
 #SBATCH --cpus-per-task=8
 #SBATCH --gpus=1
 #SBATCH --mem=64GB
@@ -14,6 +14,12 @@
 
 # Fail on errors and undefined variables
 set -euo pipefail
+
+#SBATCH --output=slurm-%j.out
+
+echo "Job running on node: $(hostname)"
+nvidia-smi
+
 
 # Debugging output
 echo "==== Job started on $(hostname) at $(date) ===="

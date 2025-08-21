@@ -406,7 +406,7 @@ class SL_HyperAlign(HyperAlign):
 
             if self.reference == "common":
                 for i, idx in enumerate(local_image_indices):
-                    common_model_file['common-model'][:, idx] += local_results['common-model'][:, i]
+                    common_model_file['common-model'][:, idx] += local_results['common_model'][:, i]
             
 
             # Store local performance metrics
