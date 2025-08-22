@@ -14,7 +14,6 @@ def calculate_matrix_correlation(data1, data2, mode):
     Returns:
         np.ndarray: 1D array of correlation coefficients between the corresponding
                     rows or columns of `data1` and `data2`.
-                    NaNs are replaced with 0.0.
     """
     if mode == "column":
         axis = 0
@@ -54,6 +53,52 @@ def load_h5py_data(file_path):
         return next(iter(data.values()))
     else:
         return data
+
+def calculate_isc_matrix(data_batch, isc_type="row", ref_subject="common", fisher_z=False):
+    """
+    """
+    
+    valid_types = {"column", "row"}
+    if isc_type not in valid_types:
+        raise ValueError(f"isc_type must be one of {valid_types}")
+
+    n_subject, n_t, n_voxel = data_batch.shape
+    
+    if isc_type == "row":
+        isc = np.empty((n_subject, n_t), dtype=np.float32)
+    elif isc_type == "column":
+        isc = np.empty((n_subject, n_voxel), dtype=np.float32)
+
+    if isinstance(ref_subject, str) and ref_subject == "common":
+        # Use leave-one-out average of other subjects
+        for i in range(n_subject):
+            others_idx = np.arange(n_subject) != i
+            others = data_batch[others_idx]  # shape (n_subjects-1, n_timepoints/targets, n_voxels)
+
+            if others.shape[0] == 1:
+                ref_data = others[0]
+            else:
+                ref_data = np.mean(others, axis=0)  # mean over subjects; shape (n_timepoints, n_voxels)
+
+            subject_data = data_batch[i]  # shape (n_timepoints, n_voxels)
+            isc_vals = calculate_matrix_correlation(subject_data, ref_data, mode=isc_type)
+            isc[i, :] = isc_vals
+    else:
+        # Fixed reference subject (integer index)
+        ref_data = data_batch[ref_subject]
+        for i in range(n_subject):
+            if i == ref_subject:
+                isc[i] = 0.99 if fisher_z else 1
+            else:
+                subject_data = data_batch[i]
+                isc_vals = calculate_matrix_correlation(subject_data, ref_data, mode=isc_type)
+                isc[i, :] = isc_vals
+
+    if fisher_z:
+        isc = np.arctanh(isc)
+
+    return isc
+
 
 def calculate_isc(data_batch, isc_type="row", ref_subject="common", fisher_z=False):
     """
@@ -109,13 +154,13 @@ def calculate_isc(data_batch, isc_type="row", ref_subject="common", fisher_z=Fal
     return isc
 
 
-def reconstruct_img(data_2D, original_shape, affine,
+def reconstruct_img(data_2D, img_shape, affine,
                     brain_mask, save_nifti=False, save_path=None):
     """
 
     """
     # Initialize the full 2D image with non-brain voxels excluded previously
-    x,y,z,t = original_shape
+    x,y,z,t = img_shape
     data_2D_full = np.zeros(shape = (t, x*y*z))
     
     brain_mask = brain_mask.flatten()
@@ -126,7 +171,7 @@ def reconstruct_img(data_2D, original_shape, affine,
         data_2D_full[:, voxel_index] = data_2D[:, data_index]
     
     # Convert 2D to 4D
-    reconstructed_img = data_2D_full.T.reshape(original_shape)
+    reconstructed_img = data_2D_full.T.reshape(img_shape)
     reconstructed_nifti_img = nib.Nifti1Image(reconstructed_img, affine=affine)
 
     if save_nifti:

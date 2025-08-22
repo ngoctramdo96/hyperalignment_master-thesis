@@ -67,7 +67,6 @@ def calculate_matrix_correlation(data1, data2, mode):
     Returns:
         cp.ndarray: 1D array of correlation coefficients between the corresponding
                     rows or columns of `data1` and `data2`.
-                    NaNs are replaced with 0.0.
     """
     if mode == "column":
         axis = 0
