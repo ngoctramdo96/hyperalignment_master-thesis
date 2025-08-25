@@ -160,9 +160,19 @@ def reconstruct_img(data_2D, img_shape, affine,
 
     """
     # Initialize the full 2D image with non-brain voxels excluded previously
-    x,y,z,t = img_shape
+    if len(img_shape) == 3:
+        x,y,z = img_shape
+        t = 1
+    elif len(img_shape) == 4:
+        x,y,z,t = img_shape
+        
     data_2D_full = np.zeros(shape = (t, x*y*z))
-    
+
+    # Add axis in case data_2D is 1 dim
+    if len(data_2D.shape) == 1:
+        data_2D = data_2D[np.newaxis, :]
+
+    # prep brain mask 
     brain_mask = brain_mask.flatten()
     brain_voxels = np.where(brain_mask == 1)[0]  # Get indices of valid voxels
     
