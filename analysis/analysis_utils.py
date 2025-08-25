@@ -181,6 +181,50 @@ def reconstruct_img(data_2D, img_shape, affine,
     return reconstructed_nifti_img
 
 
+def calculate_isc_rep_geometry(data_batch, ref_subject="common", fisher_z=True):
+    n_subjects, n_timepoints, n_voxels = data_batch.shape
+
+    # Create empty correlation matrices for each subject
+    targets = np.empty((n_subjects, n_voxels, n_voxels), dtype=np.float32)
+
+    for i in range(n_subjects):
+        corr = np.corrcoef(data_batch[i], rowvar=False)  # shape (n_vox, n_vox)
+        targets[i] = corr
+    
+    # Create empty isc array: 
+    isc = np.empty(n_subjects)
+
+    # Determine upper triangle indices (excluding diagonal)
+    triu_indices = np.triu_indices(n_voxels, k=1)
+
+
+    for i in range(n_subjects):
+        target = targets[i]
+        if isinstance(ref_subject, str) and ref_subject == "common":
+            # Leave-one-out mean reference
+            others = np.stack([targets[j] for j in range(n_subjects) if j != i], axis=0)
+            ref = np.mean(others, axis=0)
+        else:
+            # Fixed reference
+            ref = targets[ref_subject]
+
+        # Vectorize upper triangles
+        ref_vectorized = ref[triu_indices]
+        target_vectorized = target[triu_indices]
+
+        del target, ref
+
+        # Compute ISC as correlation between vectorized upper triangles
+        isc[i] = np.corrcoef(ref_vectorized, target_vectorized)[0, 1]
+
+    if fisher_z:
+        isc[isc==1]=0.99
+        isc = np.arctanh(isc)
+
+    return isc
+
+
+
 #### TEST ####
 # import numpy as np
 # data_4D = np.random.rand(2, 2, 3, 2)  # Example 4D data

@@ -317,7 +317,7 @@ class SL_HyperAlign(HyperAlign):
 
             # --- Transformation matrix output files ---
             ref_str = f"{self.reference+1:02d}" if self.reference != "common" else self.reference
-            R_path = os.path.join(output_dir, f'R_subj{subj_str}_{self.hyp_mode}_ref{ref_str}.h5')
+            R_path = os.path.join(output_dir, f'R_subj{subj_str}_{self.hyp_mode}_ref-{ref_str}.h5')
             
             R_file = h5py.File(R_path, 'w')
             R_file.create_dataset('R', data=np.eye(int(self.n_voxels), dtype='float32'))
