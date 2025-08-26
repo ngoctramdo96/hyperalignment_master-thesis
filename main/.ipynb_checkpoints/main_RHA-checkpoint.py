@@ -14,8 +14,8 @@ def main():
     data_type = "task"
     
     base_path = '/home/dotr/hyperalignment_rfmri'
-    input_path = os.path.join(base_path, "data_output", "prep_train", f"response_{data_type}")
-    output_path = os.path.join(base_path, "data_output", "res_train", f"response_{data_type}")
+    input_path = os.path.join(base_path, "data_output", "prep_train", f"beta_{data_type}")
+    output_path = os.path.join(base_path, "data_output", "res_train", f"beta_{data_type}")
     
     # hyperalignment params 
     n_subjects = 8
