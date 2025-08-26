@@ -1,6 +1,8 @@
 import numpy as np
 import h5py
 import nibabel as nib
+from nilearn import plotting
+
 
 def calculate_matrix_correlation(data1, data2, mode):
     """
@@ -189,6 +191,70 @@ def reconstruct_img(data_2D, img_shape, affine,
         nib.save(reconstructed_nifti_img, save_path)
 
     return reconstructed_nifti_img
+
+
+def save_interactive_viewers(images, titles, filename, vmin=None, vmax=0.5, cmap='jet'):
+    """
+    Save an interactive HTML file with nilearn.view_img viewers for multiple images
+    arranged in 2 columns.
+
+    Parameters
+    ----------
+    images : list of Nifti-like images to display
+    titles : list of section titles for each image
+    vmin : float, optional, min value for colormap scaling
+    vmax : float, default=0.5, max value for colormap scaling
+    cmap : str, default='jet', colormap to use
+    """
+
+    import warnings
+    warnings.filterwarnings("ignore", category=UserWarning, message=".*partition.*MaskedArray.*")
+    warnings.filterwarnings("ignore", category=UserWarning, message=".*created more than 10 nilearn views.*")
+    warnings.filterwarnings("ignore", category=UserWarning, message=".*Non-finite values detected.*")
+
+    # Create viewers
+    viewers = [
+        plotting.view_img(img, cmap=cmap, vmin=vmin, vmax=vmax)
+        for img in images
+    ]
+
+    # Build HTML content in a 2-column layout
+    sections = "\n".join(
+        f"<div class='viewer'><h2>{title}</h2>{view._repr_html_()}</div>"
+        for title, view in zip(titles, viewers)
+    )
+
+    html_content = f"""
+    <html>
+      <head>
+        <title>Interactive Viewer</title>
+        <style>
+          body {{
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+          }}
+          .viewer {{
+            flex: 1 1 calc(50% - 20px); /* 2 columns */
+            box-sizing: border-box;
+          }}
+          .viewer h2 {{
+            text-align: center;
+          }}
+        </style>
+      </head>
+      <body>
+        {sections}
+      </body>
+    </html>
+    """
+
+    # Write to file
+    with open(filename, "w") as f:
+        f.write(html_content)
+
+    print(f"Interactive HTML saved: {filename}")
+
 
 
 def calculate_isc_rep_geometry(data_batch, ref_subject="common", fisher_z=True):
