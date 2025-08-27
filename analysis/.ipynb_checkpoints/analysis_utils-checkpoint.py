@@ -193,7 +193,7 @@ def reconstruct_img(data_2D, img_shape, affine,
     return reconstructed_nifti_img
 
 
-def save_interactive_viewers(images, titles, filename, vmin=None, vmax=0.5, cmap='jet', bg_img='MNI152'):
+def save_interactive_viewers(images, titles, filename, vmin=None, vmax=None, cmap='jet', bg_img='MNI152'):
     """
     Save an interactive HTML file with nilearn.view_img viewers for multiple images
     arranged in 2 columns.
