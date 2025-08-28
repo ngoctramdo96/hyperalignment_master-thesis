@@ -314,7 +314,7 @@ def save_interactive_viewers(images, titles, filename, cmap='jet', bg_img='MNI15
 
 
 def calculate_isc_rep_geometry(data_batch, ref_subject="common", fisher_z=True):
-    n_subjects, n_timepoints, n_voxels = data_batch.shape
+    n_subjects, n_t, n_voxels = data_batch.shape
 
     # Create empty correlation matrices for each subject
     targets = np.empty((n_subjects, n_voxels, n_voxels), dtype=np.float32)
@@ -338,21 +338,27 @@ def calculate_isc_rep_geometry(data_batch, ref_subject="common", fisher_z=True):
             ref = np.mean(others, axis=0)
         else:
             # Fixed reference
+            if i == ref_subject:
+            isc[i] = 1.0
+                continue
+
             ref = targets[ref_subject]
 
         # Vectorize upper triangles
         ref_vectorized = ref[triu_indices]
         target_vectorized = target[triu_indices]
-
         del target, ref
 
-        # Compute ISC as correlation between vectorized upper triangles
-        isc[i] = np.corrcoef(ref_vectorized, target_vectorized)[0, 1]
+        mask = ~np.isnan(ref_vectorized) & ~np.isnan(target_vectorized)
+        if np.sum(mask) < 2:   # need at least 2 values
+            isc[i] = np.nan
+        else:
+            isc[i] = np.corrcoef(ref_vectorized[mask], target_vectorized[mask])[0, 1]
 
     if fisher_z:
-        isc[isc==1]=0.99
+        isc = np.clip(isc, -0.99, 0.99)
         isc = np.arctanh(isc)
-
+        
     return isc
 
 

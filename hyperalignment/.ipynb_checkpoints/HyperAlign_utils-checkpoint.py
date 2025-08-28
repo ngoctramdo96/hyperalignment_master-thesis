@@ -587,7 +587,12 @@ def calculate_isc_rep_geometry(data_batch, ref_subject="common", fisher_z=True):
             others = cp.stack([targets[j] for j in range(n_subjects) if j != i], axis=0)
             ref = cp.mean(others, axis=0)
         else:
-            # Fixed reference
+            # Fixed reference subject
+            if i == ref_subject:
+                # Correlation of subject with itself = 1
+                isc[i] = 1.0
+                continue
+            
             ref = targets[ref_subject]
 
         # Vectorize upper triangles
@@ -595,12 +600,13 @@ def calculate_isc_rep_geometry(data_batch, ref_subject="common", fisher_z=True):
         target_vectorized = target[triu_indices]
 
         # Compute ISC as correlation between vectorized upper triangles
-        isc[i] = cp.corrcoef(ref_vectorized, target_vectorized)[0, 1]
+        mask = ~cp.isnan(ref_vectorized) & ~cp.isnan(target_vectorized)
+        isc[i] = cp.corrcoef(ref_vectorized[mask], target_vectorized[mask])[0, 1]
 
     if fisher_z:
-        isc[isc==1]=0.99
+        isc = cp.clip(isc, -0.99, 0.99)
         isc = cp.arctanh(isc)
-
+        
     return isc
 
 ### TEST ###
