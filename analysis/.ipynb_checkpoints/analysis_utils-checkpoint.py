@@ -3,6 +3,57 @@ import h5py
 import nibabel as nib
 from nilearn import plotting
 
+def normalize(data_batch, method='zscore', within='columns'):
+    """
+    Normalizes each 2D data matrix in a 3D batch using the specified method.
+
+    Parameters
+        data_batch (array): A 3D array of shape (subject, dim1, dim2)
+        method (str): Normalization method: 'zscore' (default), 'euclidean', 'fisher_z'
+        within (str): Direction along which to normalize:
+            - 'columns' (default): Normalize across rows (i.e., within each column) [axis=1].
+            - 'rows': Normalize across columns (i.e., within each row) [axis=2].
+    Returns
+        array: Normalized data with the same shape as `data_batch`.
+
+    """
+    valid_methods = {"euclidean", "zscore", "fisher_z"}
+    if method not in valid_methods:
+        raise ValueError(f"method must be one of {valid_methods}")
+
+    if within == 'columns':
+        axis = 1
+    elif within == 'rows':
+        axis = 2
+    else:
+        raise ValueError("along must be 'rows' or 'columns'")
+
+    # Fisher 
+    if method == "fisher_z":
+        if not np.all((data_batch >= -1) & (data_batch <= 1)):
+            raise ValueError("fisher_z method requires data values strictly between -1 and +1")
+        
+        data_batch[data_batch == 1] = 0.99
+        data_batch[data_batch == -1] = -0.99
+        normalized_data_batch = np.arctanh(data_batch)
+        return normalized_data_batch
+
+    # Center the data along the specified axis
+    data_centered = data_batch - np.mean(data_batch, axis=axis, keepdims=True)
+
+    # Compute normalization factor
+    if method == 'euclidean':
+        data_norm = np.linalg.norm(data_centered, axis=axis, keepdims=True)
+        data_norm = np.where(data_norm == 0, 1e-10, data_norm)  # avoid division by zero
+        normalized_data_batch = data_centered / data_norm
+
+    elif method == "zscore":
+        data_std = np.std(data_centered, axis=axis, keepdims=True)
+        data_std = np.where(data_std == 0, 1e-10, data_std)
+        normalized_data_batch = data_centered / data_std
+
+    return normalized_data_batch
+
 
 def calculate_matrix_correlation(data1, data2, mode):
     """
@@ -193,7 +244,8 @@ def reconstruct_img(data_2D, img_shape, affine,
     return reconstructed_nifti_img
 
 
-def save_interactive_viewers(images, titles, filename, vmin=None, vmax=None, cmap='jet', bg_img='MNI152'):
+def save_interactive_viewers(images, titles, filename, cmap='jet', bg_img='MNI152',
+                             threshold=1e-06, vmin=None, vmax=None):
     """
     Save an interactive HTML file with nilearn.view_img viewers for multiple images
     arranged in 2 columns.
@@ -211,10 +263,14 @@ def save_interactive_viewers(images, titles, filename, vmin=None, vmax=None, cma
     warnings.filterwarnings("ignore", category=UserWarning, message=".*partition.*MaskedArray.*")
     warnings.filterwarnings("ignore", category=UserWarning, message=".*created more than 10 nilearn views.*")
     warnings.filterwarnings("ignore", category=UserWarning, message=".*Non-finite values detected.*")
+    warnings.filterwarnings("ignore", category=UserWarning, message=".*vmin cannot be chosen when cmap is symmetric*")
+
 
     # Create viewers
     viewers = [
-        plotting.view_img(img, cmap=cmap, vmin=vmin, vmax=vmax, bg_img=bg_img)
+        plotting.view_img(img, cmap=cmap, bg_img=bg_img, threshold=threshold,
+                          cut_coords=(0, 0, 0), vmin=vmin, vmax=vmax)
+
         for img in images
     ]
 
