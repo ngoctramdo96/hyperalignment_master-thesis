@@ -9,7 +9,7 @@
 #SBATCH --partition=normal
 #SBATCH --mail-user=tram.do@uni-marburg.de
 #SBATCH --mail-type=END
-#SBATCH --chdir=/home/dotr/hyperalignment_rfmri/
+#SBATCH --chdir=/home/dotr/hyperalignment_rfmri/hyperalignment_preproc
 
 # Fail on errors and undefined variables
 set -euo pipefail
