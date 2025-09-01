@@ -11,7 +11,7 @@ def main():
     ## USER's INPUTS
 
     # paths for loading inputs and storage of results
-    data_type = "resting-state" # "resting-state" or "task"
+    data_type = "task" # "resting-state" or "task"
     base_path = '/home/dotr/hyperalignment_rfmri'
     input_path = os.path.join(base_path, "data_output", "prep_train", f"fc_{data_type}")
     output_path = os.path.join(base_path, "data_output", "res_train", f"fc_{data_type}")
