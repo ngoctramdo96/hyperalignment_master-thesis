@@ -392,7 +392,6 @@ def region_average(data_batch, atlas, brain_mask):
         raise ValueError(f"atlas and brain_mask must have the same shape, got {atlas.shape} and {brain_mask.shape}")
 
     # Masked atlas (ignore background=0 and outside brain)
-    atlas_masked = atlas.copy()
     atlas_masked = atlas[brain_mask == 1]
 
     # Get unique regions excluding background
@@ -404,7 +403,7 @@ def region_average(data_batch, atlas, brain_mask):
     n_subjects, n_timepoints, n_voxels = data_batch.shape
 
     # Preallocate output
-    region_timeseries = np.full((n_subjects, n_timepoints, n_voxels), np.nan)
+    region_timeseries = np.zeros((n_subjects, n_timepoints, n_voxels))
 
     for region_label in regions:
         region_voxel_indices = np.where(atlas_masked == region_label)[0]
