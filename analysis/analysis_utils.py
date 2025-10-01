@@ -362,26 +362,14 @@ def calculate_isc_rep_geometry(data_batch, ref_subject="common", fisher_z=True):
     return isc
 
 
+def load_and_align(beta, path, subj_str, kind, reference):
+    """Helper to load transformation matrix and align beta map."""
+    fname = f"R_subj{subj_str}_parcellation_ref-{reference}.h5" if "fc" in kind else f"R_subj{subj_str}_spatial_ref-{reference}.h5"
+    file = os.path.join(path, fname)
+    R = load_h5py_data(file)
+    return beta @ R
+
 def region_average(data_batch, atlas, brain_mask):
-    """
-    Computes voxelwise target time series where each voxel's value is replaced by
-    the mean time series of the region it belongs to (based on atlas),
-    restricted to brain-masked voxels.
-
-    Parameters
-        data_batch : array
-            A 3D array of shape (n_subjects, n_timepoints, n_voxels).
-        atlas : array
-            A 1D or 3D array with integer region labels. If 3D, it is flattened internally.
-        brain_mask : array
-            A binary (0 or 1) array of the same shape as `atlas` indicating which voxels
-            should be included in the analysis. If 3D, it is also flattened internally.
-
-    Returns
-        array
-            A 3D array of shape (n_subjects, n_timepoints, n_voxels), where each voxel
-            has been replaced with the average signal of its region.
-    """
 
     if atlas.ndim == 3:
         atlas = atlas.flatten()
@@ -401,11 +389,12 @@ def region_average(data_batch, atlas, brain_mask):
         raise ValueError("No valid regions found in the atlas after masking.")
 
     n_subjects, n_timepoints, n_voxels = data_batch.shape
+    n_regions = len(regions)
 
     # Preallocate output
-    region_timeseries = np.zeros((n_subjects, n_timepoints, n_voxels))
+    region_timeseries = np.zeros((n_subjects, n_timepoints, n_regions))
 
-    for region_label in regions:
+    for i, region_label in enumerate(regions):
         region_voxel_indices = np.where(atlas_masked == region_label)[0]
         if len(region_voxel_indices) == 0:
             continue
@@ -415,11 +404,71 @@ def region_average(data_batch, atlas, brain_mask):
 
         # Average across voxels (last axis) → (n_subjects, n_timepoints)
         region_mean = np.mean(region_data, axis=2)
+        print(region_mean.shape)
 
         # Assign mean back to all voxels in the region
-        region_timeseries[:, :, region_voxel_indices] = region_mean[:, :, None]
+        region_timeseries[:, :, i] = region_mean
 
     return region_timeseries
+
+# def region_average(data_batch, atlas, brain_mask):
+#     """
+#     Computes voxelwise target time series where each voxel's value is replaced by
+#     the mean time series of the region it belongs to (based on atlas),
+#     restricted to brain-masked voxels.
+
+#     Parameters
+#         data_batch : array
+#             A 3D array of shape (n_subjects, n_timepoints, n_voxels).
+#         atlas : array
+#             A 1D or 3D array with integer region labels. If 3D, it is flattened internally.
+#         brain_mask : array
+#             A binary (0 or 1) array of the same shape as `atlas` indicating which voxels
+#             should be included in the analysis. If 3D, it is also flattened internally.
+
+#     Returns
+#         array
+#             A 3D array of shape (n_subjects, n_timepoints, n_voxels), where each voxel
+#             has been replaced with the average signal of its region.
+#     """
+
+#     if atlas.ndim == 3:
+#         atlas = atlas.flatten()
+#     if brain_mask.ndim == 3:
+#         brain_mask = brain_mask.flatten()
+
+#     if atlas.shape != brain_mask.shape:
+#         raise ValueError(f"atlas and brain_mask must have the same shape, got {atlas.shape} and {brain_mask.shape}")
+
+#     # Masked atlas (ignore background=0 and outside brain)
+#     atlas_masked = atlas[brain_mask == 1]
+
+#     # Get unique regions excluding background
+#     regions = np.unique(atlas_masked)
+#     regions = regions[regions != 0]
+#     if len(regions) == 0:
+#         raise ValueError("No valid regions found in the atlas after masking.")
+
+#     n_subjects, n_timepoints, n_voxels = data_batch.shape
+
+#     # Preallocate output
+#     region_timeseries = np.zeros((n_subjects, n_timepoints, n_voxels))
+
+#     for region_label in regions:
+#         region_voxel_indices = np.where(atlas_masked == region_label)[0]
+#         if len(region_voxel_indices) == 0:
+#             continue
+
+#         # Extract data for region: (n_subjects, n_timepoints, n_region_voxels)
+#         region_data = data_batch[:, :, region_voxel_indices]
+
+#         # Average across voxels (last axis) → (n_subjects, n_timepoints)
+#         region_mean = np.mean(region_data, axis=2)
+
+#         # Assign mean back to all voxels in the region
+#         region_timeseries[:, :, region_voxel_indices] = region_mean[:, :, None]
+
+#     return region_timeseries
 
 
 
