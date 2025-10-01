@@ -243,6 +243,39 @@ def reconstruct_img(data_2D, img_shape, affine,
 
     return reconstructed_nifti_img
 
+def reconstruct_img_fr_region(data_region, img_shape, affine, atlas, save_nifti=False, save_path=None):
+    """
+    """
+    # Initialize the full 2D image with non-brain voxels excluded previously
+    if len(img_shape) == 3:
+        x,y,z = img_shape
+        t = 1
+    elif len(img_shape) == 4:
+        x,y,z,t = img_shape
+        
+    data_2D_full = np.zeros(shape = (t, x*y*z))
+
+    # Add axis in case data_2D is 1 dim
+    if len(data_region.shape) == 1:
+        data_region = data_region[np.newaxis, :]
+
+    atlas = atlas.flatten()
+    
+    # Fill the full 2D image with the hyperaligned data
+    for i, region_label in enumerate(np.unique(atlas)[1:]): #skip Background
+        region_voxel_indices = np.where(atlas == region_label)[0]
+        data_2D_full[:, region_voxel_indices] = data_region[:, i][:, np.newaxis]
+    
+    # Convert 2D to 4D
+    reconstructed_img = data_2D_full.T.reshape(img_shape)
+    reconstructed_img = np.squeeze(reconstructed_img)
+    reconstructed_nifti_img = nib.Nifti1Image(reconstructed_img, affine=affine)
+
+    if save_nifti:
+        nib.save(reconstructed_nifti_img, save_path)
+
+    return reconstructed_nifti_img
+
 
 def save_interactive_viewers(images, titles, filename, cmap='jet', bg_img='MNI152',
                              threshold=1e-06, vmin=None, vmax=None):
