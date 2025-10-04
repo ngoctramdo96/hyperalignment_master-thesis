@@ -2,6 +2,7 @@ import numpy as np
 import h5py
 import nibabel as nib
 from nilearn import plotting
+import os
 
 def normalize(data_batch, method='zscore', within='columns'):
     """
@@ -437,7 +438,6 @@ def region_average(data_batch, atlas, brain_mask):
 
         # Average across voxels (last axis) → (n_subjects, n_timepoints)
         region_mean = np.mean(region_data, axis=2)
-        print(region_mean.shape)
 
         # Assign mean back to all voxels in the region
         region_timeseries[:, :, i] = region_mean
