@@ -13,12 +13,12 @@ save_base = "/media/tram/Elements/nsd_farbod/natural-scenes-dataset"
 # Subjects and sessions
 subjects = range(8)      # subj01 to subj08
 sessions = range(21, 25) # session21 to session24
-runs = range(1, 14)      
+runs = range(1, 14)   
+start, end = 10, 15
 
 
 #%%
 ##### PROCESS DATA SUBSETS #####
-start, end = 10, 15
 
 for subj in subjects:
     for session in sessions:
@@ -64,8 +64,27 @@ for subj in subjects:
 
 #%%
 # PROCESS ATLAS AND BRAIN MASK SUBSET 
-
-# Load MNI templates
+# Load and cut MNI templates
 resolution = 5
 mni_template = datasets.load_mni152_template(resolution=resolution)
 mni_brain_mask = datasets.load_mni152_brain_mask(resolution=resolution)
+
+brain_mask_cut = nib.Nifti1Image(mni_brain_mask.get_fdata[start:end, start:end, start:end], 
+                                 affine=mni_brain_mask.affine, 
+                                 header=mni_brain_mask.header)
+
+save_path = os.path.join(save_base,
+                         "nsddata", "templates",
+                         f"mni_brain_mask.nii.gz"
+                         )
+
+os.makedirs(os.path.dirname(save_path), exist_ok=True)
+nib.save(brain_mask_cut, save_path)
+print(f"Saved reduced file: {save_path}")
+
+# load and cut atlas 
+atlas = np.load(os.path.join(base_path,"harvard_oxford_atlas_5mm.npy")) 
+atlas_cut = atlas[start:end, start:end, start:end]
+
+save_path = os.path.join(save_base,"nsddata", "templates", "harvard_oxford_atlas_5mm.npy")
+np.save(atlas_cut, save_path)
