@@ -347,16 +347,19 @@ def save_interactive_viewers(images, titles, filename, cmap='jet', bg_img='MNI15
 
 
 
-def calculate_isc_rep_geometry(data_batch, ref_subject="common", fisher_z=True):
+def calculate_isc_rep_geometry(data_batch, ref_subject="common", fisher_z=True, cal_corr=True):
     n_subjects, n_t, n_voxels = data_batch.shape
 
     # Create empty correlation matrices for each subject
     targets = np.empty((n_subjects, n_voxels, n_voxels), dtype=np.float32)
 
     for i in range(n_subjects):
-        corr = np.corrcoef(data_batch[i], rowvar=False)  # shape (n_vox, n_vox)
-        targets[i] = corr
-    
+        if cal_corr: 
+            corr = np.corrcoef(data_batch[i], rowvar=False)  # shape (n_vox, n_vox)
+            targets[i] = corr
+        else:
+            targets[i] = data_batch[i] #case where input are voxel x voxel or region x region already 
+            
     # Create empty isc array: 
     isc = np.empty(n_subjects)
 
