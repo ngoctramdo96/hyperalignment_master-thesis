@@ -1,4 +1,5 @@
-# PAPER TITLE - tbd. 
+# Cross-Modal Hyperalignment
+# Bridging Resting-State and Task fMRI Data
 
 ## Goals
 The main goals of this project are:
