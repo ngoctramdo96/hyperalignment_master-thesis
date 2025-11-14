@@ -25,7 +25,7 @@ class HyperAlign:
         self.hyp_mode = hyp_mode
 
         self.image_shape = image_shape if image_shape is not None else data_batch.shape[1:-1]
-        self.n_subjects = n_subjects if n_subjects is not None else data_batch.shape[0] # t is timepoint/target
+        self.n_subjects = n_subjects if n_subjects is not None else data_batch.shape[0]
 
         if self.brain_mask is not None:
             self.n_voxels = cp.sum(self.brain_mask)
@@ -329,7 +329,6 @@ class SL_HyperAlign(HyperAlign):
             common_model_path = os.path.join(output_dir, f'common-model_{self.hyp_mode}.h5')
             common_model_file = h5py.File(common_model_path, 'w')
             common_model_file.create_dataset('common-model', data=np.zeros(shape=shape, dtype='float32'))
-
 
         # performance metrics
         perf_metrics = {}
