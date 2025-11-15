@@ -1,3 +1,10 @@
+# Python cache
+__pycache__/
+*.pyc
+
+# Jupyter Notebook checkpoints
+.ipynb_checkpoints/
+
 analysis/interactive
 analysis/images
 data_input/
